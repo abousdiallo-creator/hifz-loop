@@ -1,9 +1,16 @@
 import { loadData, rangeWords, pageRange, pageOf, flat, pageWord, juz, lines, wordAt, rangeName, ayahWords, names, counts } from "./data.js";
 import { db, save, day, logRound, logFirst, forget } from "./store.js";
-import { Round } from "./round.js";
+import { Round, VOWEL } from "./round.js";
 
 const $ = (i) => document.getElementById(i), P = db.prefs, audio = $("audio");
 const RECITERS = [["Husary_128kbps", "Al-Husary (slow, clear)"], ["Husary_Muallim_128kbps", "Al-Husary, teaching style"], ["Minshawy_Murattal_128kbps", "Al-Minshawi"], ["Alafasy_128kbps", "Mishary Alafasy"], ["Abdul_Basit_Murattal_192kbps", "Abdul Basit"]];
+const SOUND = { a: "fatha (a)", i: "kasra (i)", u: "damma (u)", "ā": "long aa", "ī": "long ee", "ū": "long oo" };
+/** Which vowel was heard, and which one belongs there. */
+function vowelWhy(r, i) {
+  const e = [...r.events.values()].find((x) => r.idx(x.location) === i && VOWEL.has(x.errorClass) && x.state === "confirmed"), a = [...(e?.expected || "")], b = [...(e?.observed || "")];
+  const k = a.length === b.length ? a.findIndex((c, j) => c !== b[j]) : -1, want = SOUND[a[k]], got = SOUND[b[k]];
+  return want && got ? "Check the vowel. It should be " + want + ". It heard " + got + "." : "Check the vowels in this word. One sounded different.";
+}
 const WHY = { wrong_word: "It heard a different word here.", omitted_word: "This word was missed.", added_word: "It heard an extra word here.", skipped_passage: "This part was skipped.", off: "You said something else here.", self: "You marked this one." };
 const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
 const el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; };
@@ -177,7 +184,7 @@ function restart() { if (!S?.round || S.round.done) return; clearInterval(S.time
 /** Start the engine on this round. from: the word to pick up at; replay: ms of sound it is about to hear a second time. */
 function hear(me, r, part, from = null, replay = 0) {
   const start = from === null ? part.range.from : { surah: r.words[from].s, ayah: r.words[from].a };
-  const ses = me.session = me.engine.startMemorization({ from: start, to: part.range.to }, { confirm: { after: "next-word" }, minConfidence: 0.6 }), pcm = me.chunks, base = me.pcm / 16 - replay; let skip = replay * 16;
+  const ses = me.session = me.engine.startMemorization({ from: start, to: part.range.to }, { confirm: { after: "next-word" }, minConfidence: 0.6, pronunciation: { classes: ["short_vowel", "long_vowel"] } }), pcm = me.chunks, base = me.pcm / 16 - replay; let skip = replay * 16;
   ses.onAudio((x) => { if (skip > 0) { skip -= x.length; return; } const o = new Int16Array(x.length); for (let i = 0; i < x.length; i++) o[i] = Math.max(-1, Math.min(1, x[i])) * 32767; pcm.push(o); me.pcm += o.length; });
   ses.subscribe((e) => {
     if (me.session !== ses) return; const kind = e.type === "position" ? e.state : e.type; me.dbg.ev[kind] = (me.dbg.ev[kind] || 0) + 1;
@@ -381,7 +388,7 @@ $("mushaf").addEventListener("click", (e) => {
   const q = el("p", { className: "q", lang: "ar", dir: "rtl", textContent: w.text });
   const maybe = r.maybe.has(i) && !bad;
   const heardMe = r === S.round && S.chunks?.length && (bad || maybe) && r.t.size;
-  ask(maybe ? "Not sure about this one. Did you say it right?" : bad ? WHY[r.miss.get(i)] || "Marked as a mistake." : r.hints.has(i) ? "You used a hint here." : "Did you miss this word?", names[w.s - 1][0] + " " + w.s + ":" + w.a, [
+  ask(maybe ? "Not sure about this one. Did you say it right?" : bad ? (VOWEL.has(r.miss.get(i)) ? vowelWhy(r, i) : WHY[r.miss.get(i)]) || "Marked as a mistake." : r.hints.has(i) ? "You used a hint here." : "Did you miss this word?", names[w.s - 1][0] + " " + w.s + ":" + w.a, [
     ...(heardMe ? [["Hear me say it", () => { const [a, b] = r.clip(i), all = S.chunks, out = []; let n = 0; for (const c of all) { const ms = n / 16; if (ms + c.length / 16 > a && ms < b) out.push(c); n += c.length; } if (out.length) { S.clip && URL.revokeObjectURL(S.clip); play([S.clip = L.wav(out)], el("button"), ""); } }, 1]] : []),
     ["Hear reciter say the ayah", () => { const g = groups.get(w.s + ":" + w.a); play([[url(w.s, w.a), g]], el("button"), ""); }, heardMe ? 0 : 1],
     ...(maybe ? [["I said it right", () => { r.clear(i); fix(r, i); }]] : []), bad ? ["I said it right, clear it", () => { r.clear(i); fix(r, i); }] : ["Mark it as a mistake", () => { r.st[i] === "hid" && (r.st[i] = "show"); r.mark(i, "self"); fix(r, i); }], ["Close"]], q);
