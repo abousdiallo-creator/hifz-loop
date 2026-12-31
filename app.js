@@ -667,7 +667,7 @@ function report(r, g) {
     let i = r.idx(e.location);
     return (i === void 0 ? "outside" : e.location.ayah + ":" + e.location.word + " " + r.words[i].text) + " " + e.errorClass.replace("_", " ") + " (" + e.state + ")";
   });
-  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 13.";
+  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 14.";
 }
 var foot2 = (r) => el("div", { className: "two" }, small("Stop", home), ...S.input === "mic" ? [heard(r)] : []), small = (t, fn) => el("button", { className: "small", textContent: t, onclick: fn }), heard = (r) => small("See my mistakes", () => mistakes(r));
 function mistakes(r) {
