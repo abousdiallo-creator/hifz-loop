@@ -22,6 +22,16 @@ function fillAyahs() {
   P.from = Math.min(P.from, n); P.to = Math.min(Math.max(P.to, P.from), n);
   $("from").replaceChildren(...opts(1)); $("to").replaceChildren(...opts(P.from)); $("from").value = P.from; $("to").value = P.to;
 }
+/** Next, the page and juz, Back. Shown under the page whenever nothing is running. */
+const NAV = { pg: 1, juz: 1, next: el("button", { id: "next", ariaLabel: "Next page", textContent: "‹ Next", onclick: () => turn(1) }), prev: el("button", { id: "prev", ariaLabel: "Page before", textContent: "Back ›", onclick: () => turn(-1) }), mid: el("button", { id: "goto", className: "mid", ariaLabel: "Go to a page or juz", onclick: () => goCard() }) };
+NAV.box = el("div", { className: "nav" }, NAV.next, NAV.mid, NAV.prev);
+function goCard() {
+  const j = el("select", { id: "juz" }), p = el("input", { id: "page", type: "number", inputMode: "numeric", min: 1, max: 604, value: NAV.pg }), go = () => goPage(+p.value || NAV.pg);
+  j.replaceChildren(...juz.map((_, i) => new Option("Juz " + (i + 1), i + 1))); j.value = NAV.juz;
+  j.onchange = () => { const w = juz[j.value - 1]; shut(); goPage(pageWord.findLastIndex((x) => x <= w) + 1); };
+  p.onfocus = () => p.select(); p.onkeydown = (e) => { if (e.key === "Enter") { p.blur(); shut(); go(); } };
+  ask("Go to", "", [["Go", go, 1], ["Close"]]); $("card").querySelector("p").replaceWith(el("label", { className: "go" }, "Juz", j), el("label", { className: "go" }, "Or type a page, 1 to 604", p));
+}
 const theme = () => { document.documentElement.dataset.theme = P.dark === "1" ? "dark" : "light"; };
 function paintBar() {
   const { from: f, to: t } = range(), pg = P.by === "page" ? P.page : pageOf(f.surah, f.ayah);
@@ -29,8 +39,8 @@ function paintBar() {
     P.surah = f.surah; P.from = f.ayah; P.to = t.surah === f.surah ? t.ayah : counts[f.surah]; $("surah").value = P.surah; fillAyahs();
     if (t.surah !== f.surah) { $("to").append(new Option("end", "end")); $("to").value = "end"; }
   }
-  $("page").value = pg; $("next").disabled = pg >= 604; $("prev").disabled = pg <= 1;
-  const last = pageWord[pg] ?? flat.length; $("juz").value = juz.filter((x) => x < last).length;
+  const last = pageWord[pg] ?? flat.length; NAV.pg = pg; NAV.juz = juz.filter((x) => x < last).length; NAV.next.disabled = pg >= 604; NAV.prev.disabled = pg <= 1;
+  NAV.mid.replaceChildren("Page " + pg, el("span", { textContent: " · Juz " + NAV.juz }), " ▾");
   save();
   $("tFirst").setAttribute("aria-checked", P.first === "1"); $("tLoop").setAttribute("aria-checked", P.loop === "1"); $("tVowel").setAttribute("aria-checked", P.vowels === "1");
 }
@@ -40,7 +50,7 @@ function goPage(n, dir = 0) {
   P.by = "page"; P.page = Math.min(604, Math.max(1, Math.round(n) || 1)); home(); scrollTo(0, 0);
   if (dir && !matchMedia("(prefers-reduced-motion: reduce)").matches) $("mushaf").animate([{ transform: "translateX(" + -40 * dir + "px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 180, easing: "ease-out" });
 }
-const turn = (d) => { const p = +$("page").value + d; if (p >= 1 && p <= 604) goPage(p, d); };
+const turn = (d) => { const p = NAV.pg + d; if (p >= 1 && p <= 604) goPage(p, d); };
 const MIC = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>';
 /** Resting: the text is showing, nothing is running. */
 function home() {
@@ -118,7 +128,7 @@ async function begin(input, find = false) {
 let L = null; const lib = PREVIEW ? null : import("./listen.js").then((m) => (L = m), () => {});
 const await0 = () => { if (!L) throw new Error("loading"); return L; };
 async function getReady(me) {
-  spans.forEach((s) => s.classList.add("hid")); dock(el("p", { textContent: "Getting ready…" }));
+  spans.forEach((s) => s.classList.add("hid")); live(el("p", { textContent: "Getting ready…" }), bigStop(home));
   const bar = el("progress", { max: 1, value: 0 }); let shown = false;
   const box = setTimeout(() => { shown = true; ask("Getting the listener ready", "First time only: about 55 MB, so use Wi-Fi. After that it stays on your phone.", [["Cancel", home]], bar); }, 600);
   try {
@@ -138,7 +148,7 @@ function micFail(e) {
     [["Practice by tapping", () => begin("tap"), 1], ["Close"]]);
 }
 function newRound() {
-  stopAudio(); clearInterval(S.timer); const me = S, part = S.step ? S.step[S.k] : S.from || { words: S.words, off: 0, range: S.range }, r = new Round(part.words, (i) => { if (S === me && S.round === r) { paint(r, i); } }, part.ends);
+  S.halt = false; stopAudio(); clearInterval(S.timer); const me = S, part = S.step ? S.step[S.k] : S.from || { words: S.words, off: 0, range: S.range }, r = new Round(part.words, (i) => { if (S === me && S.round === r) { paint(r, i); } }, part.ends);
   r.base = part.off; r.name = S.step ? "Ayah " + part.words[0].a : ""; S.round = r; S.view = null; S.chunks = []; S.rounds.push(r); chips(); paintAll(r); follow(0, r);
   status(S.step ? "Your turn. " + r.name : (P.loop === "1" ? "Round " + S.rounds.length + ". " : "") + (S.input === "mic" ? "Listening, go ahead" : "Say each word, then tap"));
   if (S.input === "mic") {
@@ -162,9 +172,9 @@ function newRound() {
     }, 200);
     me.heard = el("div", { className: "heard" }, el("div", { className: "meter" }, meter), say, pickMic);
   }
-  const hint = el("button", { textContent: "Hint", onclick: giveHint }), done = el("button", { textContent: S.input === "mic" ? "I'm done" : "Finish", onclick: finish });
-  if (S.input === "mic") dock(S.heard, row(el("button", { textContent: "Restart", onclick: restart }), done));
-  else dock(row(el("button", { className: "fill", textContent: "Next word", onclick: next }), el("button", { textContent: "I missed it", onclick: () => { if (r.cur + 1 < r.words.length) { r.show(r.cur + 1); r.mark(r.cur, "self"); follow(r.cur); ended(); } } })), row(hint, done));
+  const hint = el("button", { textContent: "Hint", onclick: giveHint }), done = el("button", { textContent: "Stop", onclick: halt });
+  if (S.input === "mic") live(S.heard, bigStop(halt));
+  else live(row(el("button", { className: "fill", textContent: "Next word", onclick: next }), el("button", { textContent: "I missed it", onclick: () => { if (r.cur + 1 < r.words.length) { r.show(r.cur + 1); r.mark(r.cur, "self"); follow(r.cur); ended(); } } })), row(hint, done));
 }
 const next = () => { const r = S.round; r.show(Math.min(r.cur + 1, r.words.length - 1)); follow(r.cur); ended(); };
 const ended = () => { if (S.input === "tap" && S.round.cur >= S.round.goal) finish(); };
@@ -182,7 +192,7 @@ function finding() {
   me.mic.onAudio = TEST && window.__mute ? null : (d, rate) => { if (S !== me || found || me.hold) return; const m = d.length / rate * 1000; ring.push([d, rate, m]); ms += m; while (ms > 20000) ms -= ring.shift()[2]; ses.pushAudio(d, rate).catch(() => {}); };
   me.mic.onLevel = (v) => { meter.style.width = Math.max(0, Math.min(1, (20 * Math.log10(v + 1e-6) + 65) / 50)) * 100 + "%"; };
   me.timer = setInterval(() => { if (Date.now() - t0 > 12000) say.textContent = "Keep reciting, I'm finding the page."; }, 1000);
-  dock(el("div", { className: "heard" }, el("div", { className: "meter" }, meter), say), row(el("button", { textContent: "Stop", onclick: home })));
+  live(el("div", { className: "heard" }, el("div", { className: "meter" }, meter), say), bigStop(home));
 }
 function goTo(me, at, heard) {
   const pg = pageOf(at.surah, at.ayah), a = pageRange(pg), z = pageRange(Math.min(604, pg + 9)); // ten pages ahead, so there is plenty of room to keep going
@@ -195,8 +205,6 @@ function goTo(me, at, heard) {
   for (const [d, rate, m] of heard) { me.dbg.sec += m / 1000; feed(me, S.round, d, rate, m); } // hear the opening again, now against the right page
 }
 
-/** Start this round over, even from the middle. The mic stays open. */
-function restart() { if (!S?.round || S.round.done) return; clearInterval(S.timer); const old = S.session; S.session = null; S.rounds.pop(); S.round = null; if (S.mic) S.mic.onAudio = null; old?.dispose(); newRound(); }
 /** Start the engine on this round. from: the word to pick up at; replay: ms of sound it is about to hear a second time. */
 function hear(me, r, part, from = null, replay = 0) {
   const start = from === null ? part.range.from : { surah: r.words[from].s, ayah: r.words[from].a };
@@ -227,7 +235,7 @@ function giveHint() { if (!S?.round || S.round.done) return; S.round.hint(); fol
 async function finish() {
   const me = S, r = S?.round; if (!r || r.done) return; r.finish(); clearInterval(S.timer);
   if (S.mic) S.mic.onAudio = null;
-  if (S.session) { status("Checking…"); dock(el("p", { textContent: "Checking your recitation…" })); try { await S.session.end(); } catch {} if (S !== me) return; S.session = null; }
+  if (S.session) { status("Checking…"); live(el("p", { textContent: "Checking your recitation…" })); try { await S.session.end(); } catch {} if (S !== me) return; S.session = null; }
   r.settle(); // stopped early? only the part that was recited gets graded
   if (r.cur < 0) { S.rounds.pop(); chips(); closeMic(); status("Nothing heard yet"); return dock(el("p", {}, "I didn't hear any words from this range."), row(el("button", { className: "fill", textContent: "Try again", onclick: () => again() }), S.step ? el("button", { textContent: "Hear reciter", onclick: () => again(stepListen) }) : el("button", { textContent: "Stop", onclick: home }))); }
   r.graded = true; S.streak = r.clean && !r.stopped ? S.streak + 1 : 0;
@@ -250,9 +258,9 @@ function chips() {
 function refresh(r) { if (S.session !== null) return; if ((S.view || S.round) === r) { status(sum(r)); chips(); } }
 function review(r) {
   S.view = r; status(sum(r)); chips(); if (r.miss.size) follow(Math.min(...r.miss.keys()));
-  if (P.loop === "1" && !r.stopped && !S.free) {
+  if (P.loop === "1" && !r.stopped && !S.free && !S.halt) {
     let n = r.clean ? 3 : 6; const small = el("small"), tick = () => { if (S.hold) return; small.textContent = "Hiding it again in " + n; if (n-- <= 0) { clearInterval(S.timer); S.view = null; again(); } };
-    dock(verdict(r, small, S.streak), row(el("button", { className: "fill", textContent: "Go now", onclick: () => { clearInterval(S.timer); again(); } }), el("button", { textContent: r.clean ? "Wait" : "Hear reciter", onclick: () => { pause(); if (!r.clean) $("hear").click(); } })), ...(r.clean ? [] : [el("button", { className: "plain", textContent: "Wait", onclick: pause })]));
+    live(verdict(r, small, S.streak), row(el("button", { className: "fill", textContent: "Go now", onclick: () => { clearInterval(S.timer); again(); } }), el("button", { textContent: r.clean ? "Stop" : "Hear reciter", onclick: () => { pause(); if (!r.clean) $("hear").click(); } })), ...(r.clean ? [] : [bigStop(pause)]));
     tick(); S.timer = setInterval(tick, 1000); return;
   }
   pause();
@@ -272,7 +280,15 @@ function verdict(r, note, streak = 0) {
   const more = [bad && r.hints.size ? plural(r.hints.size, "hint") : "", (bad || r.hints.size) && n ? plural(n, "word") + " to check" : "", nFixed(r) ? "you slipped and fixed " + plural(nFixed(r), "word") : ""].filter(Boolean).join(", ").replace(/^y/, "Y");
   return el("div", { className: "verdict " + cls }, el("b", { textContent: big }), ...(more ? [el("small", { textContent: more })] : []), typeof note === "string" ? el("small", { textContent: note }) : note);
 }
-const where = (w) => names[w.s - 1][0] + " " + w.a, row = (...b) => el("div", { className: "btns" }, ...b), dock = (...k) => $("dock").replaceChildren(...k);
+const where = (w) => names[w.s - 1][0] + " " + w.a, row = (...b) => el("div", { className: "btns" }, ...b), dock = (...k) => { mode(false); $("dock").replaceChildren(NAV.box, ...k); }, live = (...k) => { mode(true); $("dock").replaceChildren(...k); };
+/** Reciting: the top bar goes away. Hold the text still when it comes or goes. */
+function mode(on) {
+  const c = document.body.classList; if (c.contains("live") === on) return; const m = $("mushaf"), y = m.getBoundingClientRect().top, down = scrollY > 0;
+  c.toggle("live", on); if (down) scrollBy(0, m.getBoundingClientRect().top - y);
+}
+const bigStop = (fn) => el("button", { className: "stop", textContent: "Stop", onclick: fn });
+/** Stop: grade what was said, then rest. No countdown, no next ayah. */
+function halt() { S.halt = true; finish(); }
 
 const keepRec = (r) => { if (S.input === "mic" && S.chunks?.length && S.recFor !== r) { if (S.rec) URL.revokeObjectURL(S.rec); S.rec = L.wav(S.chunks); S.recFor = r; } };
 
@@ -282,7 +298,7 @@ function steps() {
   const stops = [...out.slice(1).map((x) => x.off - 1), S.words.length - 1];
   out.forEach((x, k) => { x.words = S.words.slice(x.off); x.len = stops[k] - x.off + 1; x.ends = stops.slice(k).map((e) => e - x.off); x.range.to = S.range.to; }); return out;
 }
-/* ---------- the two switches: they work any time ---------- */
+/* ---------- the switches ---------- */
 /** Off: vowel marks go away at once. On: they count from the next time the listener starts. */
 function flipVowel() {
   P.vowels = P.vowels === "1" ? "0" : "1"; paintBar(); const r = S?.round; if (!r) return;
@@ -290,41 +306,29 @@ function flipVowel() {
   if (r.vowels && S.session) status("Vowels will be checked from the next round");
 }
 function flipLoop() { P.loop = P.loop === "1" ? "0" : "1"; paintBar(); } // read at the end of a round, so nothing is interrupted
-function flipFirst() {
-  P.first = P.first === "1" ? "0" : "1"; paintBar(); if (!S?.mic && !S?.round && !S?.step) return; if (S.input !== "mic") return;
-  const r = S.round;
-  // Turned off while reciting: just carry on to the end of the range.
-  if (P.first === "0" && S.step && r && !r.done) { S.from = S.k ? { ...S.step[S.k], ends: [r.last] } : null; S.step = null; r.ends = [r.last]; r.goal = r.last; r.atEnd = 0; r.name = ""; status("Keep going to the end"); return; }
-  switchTo();
-}
-function switchTo() {
-  const r = S.round, all = steps(), at = r ? r.base + Math.max(0, r.cur) : S.step ? S.step[S.k].off : 0; let k = 0; all.forEach((x, i) => { if (x.off <= at) k = i; });
-  clearInterval(S.timer); stopAudio(); const old = S.session; S.session = null; if (r && !r.done) S.rounds.pop(); if (S.mic) S.mic.onAudio = null; old?.dispose(); S.round = S.view = null;
-  S.streak = 0; S.step = S.from = null; S.free = false;
-  if (P.first === "1") { unlock(); S.step = all; S.k = k; S.slips = 0; return again(stepListen); }
-  if (k) S.from = { ...all[k], ends: [all[k].words.length - 1] };
-  again();
-}
+/** Only reachable while resting, so it never starts the mic: back to the page, and Start uses the new setting. */
+function flipFirst() { P.first = P.first === "1" ? "0" : "1"; paintBar(); if (S?.round || S?.step) home(); }
 const list = () => Object.values(db.ranges).sort((a, b) => a.due < b.due ? -1 : 1);
 function saved() { if (!list().length) return ask("My saved ranges", "Nothing here yet. When you finish a range, it gets saved here with the day to do it again.", [["Close", null, 1]]); ask("My saved ranges", "Tap one to open it.", [...list().map((e) => [rangeName(e.range) + ", " + (e.due <= day() ? "today" : when(e.due)), () => ask(rangeName(e.range), e.misses ? "Last time: " + plural(e.misses, "word") + " to fix." : "Last time: clean.", [["Open", () => { pick(e.range); home(); }, 1], ["Take it off my list", () => { forget(e.range); home(); }], ["Close"]])]), ["Close", null, 1]]); }
 /** iPhones only let a page start sound by itself if a tap already started some. */
 function unlock() { audio.src = "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQIAAAAAAA=="; audio.play().catch(() => {}); }
 const stepUrl = () => { const w = S.step[S.k].words[0]; return [url(w.s, w.a), groups.get(w.s + ":" + w.a)]; };
 function stepListen() {
-  const me = S, k = S.k, st = S.step[k]; clearInterval(S.timer); if (S.mic) S.mic.onAudio = null; S.round = S.view = null; chips();
+  S.halt = false; const me = S, k = S.k, st = S.step[k]; clearInterval(S.timer); if (S.mic) S.mic.onAudio = null; S.round = S.view = null; chips();
   for (let i = st.off; i < spans.length; i++) spans[i].className = i < st.off + st.len ? "w" : "w hid";
   const here = () => S === me && S.step && S.k === k && !S.round, turn = () => { stopAudio(); if (here()) again(); };
   status("Listen. Ayah " + st.words[0].a + (S.step.length > 1 ? " (" + (k + 1) + " of " + S.step.length + ")" : ""));
   const b = el("button", { textContent: "Play again", onclick: () => go() });
   const go = () => play([stepUrl()], b, "Play again", () => setTimeout(() => here() && !playing && turn(), 350));
-  dock(el("p", {}, el("b", { textContent: "Listen first, then it's your turn." })), row(b, el("button", { className: "fill", textContent: "My turn now", onclick: turn }))); go();
+  live(el("p", {}, el("b", { textContent: "Listen first, then it's your turn." })), row(b, el("button", { textContent: "My turn now", onclick: turn })), bigStop(stepPause)); go();
 }
 function stepReview(r) {
   S.view = r; chips(); status(sum(r)); S.slips += r.clean ? 0 : 1; if (r.miss.size) follow(Math.min(...r.miss.keys()));
   r.kEnd = S.k + Math.max(0, r.ends.indexOf(r.goal)); if (r.kEnd > S.k) { r.name = "Ayah " + S.step[S.k].words[0].a + " to " + S.step[r.kEnd].words[0].a; chips(); }
   if (r.clean && !r.stopped) {
     if (r.kEnd >= S.step.length - 1) return stepDone();
-    dock(verdict(r, "Next: ayah " + S.step[r.kEnd + 1].words[0].a + ". The reciter goes first."), row(el("button", { textContent: "Wait", onclick: stepPause })));
+    if (S.halt) return stepPause();
+    live(verdict(r, "Next: ayah " + S.step[r.kEnd + 1].words[0].a + ". The reciter goes first."), bigStop(stepPause));
     const me = S; S.timer = setInterval(() => { if (me.hold) return; clearInterval(me.timer); if (S === me) nextStep(); }, r.maybe.size ? 5000 : 1800); return;
   }
   stepPause();
@@ -344,9 +348,9 @@ function stepDone() {
   clearInterval(S.timer); S.log = logFirst(S.range, S.slips); const n = S.step.length; S.streak = S.slips ? 0 : S.streak + 1; S.slips = 0;
   const big = el("b", { textContent: n > 1 ? "You did all " + n + " ayahs." : "Clean!" }), small = el("small"), box = el("div", { className: "verdict yes" }, big, small);
   const over = () => { clearInterval(S.timer); S.k = 0; S.rounds = []; again(stepListen); };
-  if (P.loop === "1") {
+  if (P.loop === "1" && !S.halt) {
     let left = 3; const tick = () => { if (S.hold) return; small.textContent = "Starting over in " + left; if (left-- <= 0) over(); };
-    dock(box, row(el("button", { textContent: "Stop", onclick: home }), el("button", { className: "fill", textContent: "Go now", onclick: over }))); tick(); S.timer = setInterval(tick, 1000); return;
+    live(box, row(el("button", { textContent: "Stop", onclick: home }), el("button", { className: "fill", textContent: "Go now", onclick: over }))); tick(); S.timer = setInterval(tick, 1000); return;
   }
   closeMic(); status(""); small.textContent = "Now try it without the reciter.";
   dock(box, row(el("button", { textContent: "Hear it again", onclick: over }), el("button", { className: "fill", textContent: "Reciter off, my turn", onclick: () => { P.first = "0"; paintBar(); S.step = null; S.rounds = []; S.streak = 0; again(); } })), el("button", { className: "plain", textContent: "Stop", onclick: home }));
@@ -358,7 +362,7 @@ function report(r, g) {
   const marks = [...r.events.values()].map((e) => { const i = r.idx(e.location); return (i === undefined ? "outside" : e.location.ayah + ":" + e.location.word + " " + r.words[i].text) + " " + e.errorClass.replace("_", " ") + " (" + e.state + (e.confidence ? " " + Math.round(e.confidence * 100) + "%" : "") + ")"; });
   return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1000).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version " + VERSION + ".";
 }
-const foot2 = (r) => el("div", { className: "two" }, small("Stop", home), ...(S.input === "mic" ? [heard(r)] : []));
+const foot2 = (r) => el("div", { className: "two" }, small("Close", home), ...(S.input === "mic" ? [heard(r)] : []));
 const small = (t, fn) => el("button", { className: "small", textContent: t, onclick: fn }), heard = (r) => small("See my mistakes", () => mistakes(r));
 /** Plain list of what went wrong; the tech line at the bottom is only for a screenshot when something looks off. */
 function mistakes(r) {
@@ -421,14 +425,10 @@ function fix(r, i) { paint(r, i); if (!S.step && !S.free && !r.base && r === S.r
 async function boot() {
   try { await loadData(); } catch (e) { console.error(e); $("status").textContent = "The Quran text didn't load. Check your internet and reload."; return; }
   $("surah").replaceChildren(...names.map((n, i) => new Option(i + 1 + ". " + n[0], i + 1))); $("surah").value = P.surah;
-  $("juz").replaceChildren(...juz.map((_, i) => new Option("Juz " + (i + 1), i + 1))); fillAyahs();
+  fillAyahs();
   $("surah").onchange = (e) => { P.by = "ayah"; P.surah = +e.target.value; P.from = P.to = 1; fillAyahs(); home(); };
   $("from").onchange = (e) => { P.by = "ayah"; { const one = P.from === P.to; P.from = +e.target.value; if (one) P.to = P.from; } fillAyahs(); home(); };
   $("to").onchange = (e) => { if (e.target.value === "end") return; P.by = "ayah"; P.to = +e.target.value; home(); };
-  $("page").onchange = (e) => { goPage(+e.target.value || +$("page").defaultValue); e.target.blur(); };
-  $("page").onfocus = (e) => e.target.select();
-  $("juz").onchange = (e) => { const w = juz[e.target.value - 1]; goPage(pageWord.findLastIndex((x) => x <= w) + 1); };
-  $("next").onclick = () => turn(1); $("prev").onclick = () => turn(-1);
   // Swipe like a real mushaf: drag to the right for the next page. Never while reciting.
   let sx = 0, sy = 0, st = 0;
   $("mushaf").addEventListener("touchstart", (e) => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = e.touches.length === 1 && sx > 24 && sx < innerWidth - 24 ? Date.now() : 0; }, { passive: true });
