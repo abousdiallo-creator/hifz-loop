@@ -1,13 +1,17 @@
 // Quran text (Tanzil, Hafs) comes from the same reference file the listening engine uses,
 // so word numbers always match what the engine reports.
-export let ref, pages, names;
+export let ref, pages, names, lines;
+export const flat = [], pageWord = []; // every word in order; the first word of each page
+const first = new Map();
 const ayahs = new Map(); // "s:a" -> [word text]
 export const counts = [];
 export async function loadData() {
   const get = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(u + " " + r.status); return r.json(); };
-  [ref, pages, names] = await Promise.all([get("data/ref.json"), get("data/pages.json"), get("data/surahs.json")]);
-  for (const [s, a, ids] of ref.packedAyahs) { ayahs.set(s + ":" + a, ids.map((i) => ref.dict[i][0])); counts[s] = a; }
+  [ref, pages, names, lines] = await Promise.all([get("data/ref.json"), get("data/pages.json"), get("data/surahs.json"), get("data/lines.json")]);
+  for (const [s, a, ids] of ref.packedAyahs) { ayahs.set(s + ":" + a, ids.map((i) => ref.dict[i][0])); counts[s] = a; first.set(s + ":" + a, flat.length); ids.forEach((d, i) => flat.push({ s, a, text: ref.dict[d][0], end: i === ids.length - 1 })); }
+  let at = 0; for (const p of lines) { pageWord.push(at); for (const l of p) at += typeof l === "string" ? 0 : l[0] ?? l; }
 }
+export const wordAt = (s, a) => first.get(s + ":" + a);
 export const ayahWords = (s, a) => ayahs.get(s + ":" + a);
 /** {from:{surah,ayah},to:{surah,ayah}} -> flat list of words */
 export function rangeWords(r) {

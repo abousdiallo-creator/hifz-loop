@@ -11,18 +11,23 @@ var __export = (target, all) => {
 };
 
 // src/data.js
-var ref, pages, names, ayahs = /* @__PURE__ */ new Map(), counts = [];
+var ref, pages, names, lines, flat = [], pageWord = [], first = /* @__PURE__ */ new Map(), ayahs = /* @__PURE__ */ new Map(), counts = [];
 async function loadData() {
   let get = async (u) => {
     let r = await fetch(u);
     if (!r.ok) throw new Error(u + " " + r.status);
     return r.json();
   };
-  [ref, pages, names] = await Promise.all([get("data/ref.json"), get("data/pages.json"), get("data/surahs.json")]);
+  [ref, pages, names, lines] = await Promise.all([get("data/ref.json"), get("data/pages.json"), get("data/surahs.json"), get("data/lines.json")]);
   for (let [s, a, ids] of ref.packedAyahs)
-    ayahs.set(s + ":" + a, ids.map((i) => ref.dict[i][0])), counts[s] = a;
+    ayahs.set(s + ":" + a, ids.map((i) => ref.dict[i][0])), counts[s] = a, first.set(s + ":" + a, flat.length), ids.forEach((d, i) => flat.push({ s, a, text: ref.dict[d][0], end: i === ids.length - 1 }));
+  let at = 0;
+  for (let p of lines) {
+    pageWord.push(at);
+    for (let l of p) at += typeof l == "string" ? 0 : l[0] ?? l;
+  }
 }
-var ayahWords = (s, a) => ayahs.get(s + ":" + a);
+var wordAt = (s, a) => first.get(s + ":" + a), ayahWords = (s, a) => ayahs.get(s + ":" + a);
 function rangeWords(r) {
   let out = [];
   for (let s = r.from.surah; s <= r.to.surah; s++)
@@ -50,8 +55,12 @@ export {
   __export,
   ref,
   names,
+  lines,
+  flat,
+  pageWord,
   counts,
   loadData,
+  wordAt,
   ayahWords,
   rangeWords,
   pageRange,

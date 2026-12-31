@@ -1,4 +1,4 @@
-import { loadData, rangeWords, pageRange, pageOf, rangeName, ayahWords, names, counts } from "./data.js";
+import { loadData, rangeWords, pageRange, pageOf, flat, pageWord, lines, wordAt, rangeName, ayahWords, names, counts } from "./data.js";
 import { db, save, day, logRound, logFirst, forget } from "./store.js";
 import { Round } from "./round.js";
 
@@ -22,7 +22,7 @@ function paintBar() {
 const MIC = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>';
 /** Resting: the text is showing, nothing is running. */
 function home() {
-  open("mic"); paintBar(); $("foot").hidden = false; status(plural(S.words.length, "word"));
+  open("mic"); paintBar(); requestAnimationFrame(() => spans.length && follow(0, { base: 0 })); $("foot").hidden = false; status(plural(S.words.length, "word"));
   const due = Object.values(db.ranges).filter((e) => e.due <= day()); $("rounds").replaceChildren(...due.map((e) => el("button", { textContent: "Today: " + rangeName(e.range), onclick: () => { pick(e.range); home(); } })));
   const b = el("button", { textContent: "Hear reciter", onclick: (e) => play(ayahUrls(), e.target, "Hear reciter") });
   dock(row(b, el("button", { id: "start", className: "fill", textContent: "Start", onclick: () => begin("mic") }), el("button", { id: "find", title: "Recite from anywhere", ariaLabel: "Recite from anywhere", innerHTML: MIC, onclick: () => begin("mic", true) })), small("Practice without the mic", () => begin("tap")));
@@ -43,17 +43,28 @@ $("veil").onclick = (e) => { if (e.target === $("veil") && !$("card").querySelec
 let S = null; // the sitting: range, words, rounds, mic...
 let spans = [], groups = new Map(), lock;
 function stopAll() { stopAudio(); if (!S) return; clearInterval(S.timer); S.mic?.close(); S.session?.dispose(); if (S.rec) URL.revokeObjectURL(S.rec); lock?.release?.().catch(() => {}); lock = null; S = null; }
+const digits = (n) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
+/** Real mushaf pages: same words on the same 15 lines as the Madani print. Words outside the range are there, but faint. */
 function draw() {
-  const box = $("mushaf"); box.replaceChildren(); spans = []; groups = new Map(); let g;
-  S.words.forEach((w, i) => {
-    if (w.w === 1) {
-      if (w.a === 1) { box.append(el("span", { className: "sname", textContent: names[w.s - 1][1] })); if (w.s !== 1 && w.s !== 9) box.append(el("span", { className: "basmala", textContent: ayahWords(1, 1).join(" ") })); }
-      g = el("span"); groups.set(w.s + ":" + w.a, g); box.append(g);
+  const box = $("mushaf"), f = S.range.from, t = S.range.to, start = wordAt(f.surah, f.ayah), end = start + S.words.length; box.replaceChildren(); spans = []; groups = new Map();
+  for (let p = pageOf(f.surah, f.ayah); p <= pageOf(t.surah, t.ayah); p++) {
+    let at = pageWord[p - 1]; const frame = el("div", { className: "frame" }), top = flat[at];
+    for (const l of lines[p - 1]) {
+      if (l === "b") { frame.append(el("div", { className: "ln mid", textContent: ayahWords(1, 1).join(" ") })); continue; }
+      if (typeof l === "string") { frame.append(el("div", { className: "ln sname", textContent: names[+l.slice(1) - 1][1] })); continue; }
+      const [n, kind] = Array.isArray(l) ? l : [l, 0], ln = el("div", { className: "ln" + (kind === 1 ? " mid" : "") }); if (kind > 1) ln.style.setProperty("--k", kind);
+      for (const stop = at + n; at < stop; at++) {
+        const w = flat[at], i = at - start, on = at >= start && at < end, sp = el("span", { className: on ? "w" : "o", textContent: w.text }); ln.append(sp, " ");
+        if (on) { sp.dataset.i = i; spans.push(sp); const k = w.s + ":" + w.a; if (!groups.has(k)) groups.set(k, group()); groups.get(k).list.push(sp); }
+        if (w.end) ln.append(el("span", { className: on ? "n" : "n o", textContent: "\u06dd" + digits(w.a) }), " ");
+      }
+      frame.append(ln);
     }
-    const sp = el("span", { className: "w", textContent: w.text }); sp.dataset.i = i; spans.push(sp); g.append(sp, " ");
-    if (w.w === ayahWords(w.s, w.a).length) g.append(el("span", { className: "n", textContent: "\u06dd" + String(w.a).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]) }), " ");
-  });
+    box.append(el("section", { className: "pg" + (p < 3 ? " open" : "") }, el("div", { className: "ph" }, el("span", { textContent: names[top.s - 1][1] }), el("span", { textContent: digits(p) })), frame));
+  }
 }
+/** An ayah runs over several lines, so it is handled as a list of words. */
+const group = () => { const list = []; return { list, classList: { add: (c) => list.forEach((x) => x.classList.add(c)), remove: (c) => list.forEach((x) => x.classList.remove(c)) }, scrollIntoView: () => list[0].scrollIntoView({ block: "center", behavior: "smooth" }) }; };
 /* A round can cover one ayah of the range; r.base is where its first word sits on the page. */
 const paint = (r, i) => { const c = spans[i + r.base].classList; c.toggle("hid", r.st[i] === "hid"); c.toggle("hint", r.st[i] === "hint" && !r.miss.has(i)); c.toggle("here", !r.done && r.pos === i); c.toggle("miss", r.miss.has(i)); c.toggle("maybe", r.maybe.has(i) && !r.miss.has(i)); };
 const paintAll = (r) => r.words.forEach((_, i) => paint(r, i));
@@ -102,7 +113,7 @@ function micFail(e) {
 }
 function newRound() {
   stopAudio(); clearInterval(S.timer); const me = S, part = S.step ? S.step[S.k] : S.from || { words: S.words, off: 0, range: S.range }, r = new Round(part.words, (i) => { if (S === me && S.round === r) { paint(r, i); } }, part.ends);
-  r.base = part.off; r.name = S.step ? "Ayah " + part.words[0].a : ""; S.round = r; S.view = null; S.chunks = []; S.rounds.push(r); chips(); paintAll(r); if (S.step) follow(0, r); else scrollTo({ top: 0 });
+  r.base = part.off; r.name = S.step ? "Ayah " + part.words[0].a : ""; S.round = r; S.view = null; S.chunks = []; S.rounds.push(r); chips(); paintAll(r); follow(0, r);
   status(S.step ? "Your turn. " + r.name : (P.loop === "1" ? "Round " + S.rounds.length + ". " : "") + (S.input === "mic" ? "Listening, go ahead" : "Say each word, then tap"));
   if (S.input === "mic") {
     me.wait = 0; me.dbg = { sec: 0, peak: 0, lag: 0, ev: {}, think: [], late: [] }; 

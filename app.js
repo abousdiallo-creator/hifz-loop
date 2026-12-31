@@ -1,13 +1,17 @@
 import {
   ayahWords,
   counts,
+  flat,
+  lines,
   loadData,
   names,
   pageOf,
   pageRange,
+  pageWord,
   rangeName,
-  rangeWords
-} from "./chunk-BGVGBY3J.js";
+  rangeWords,
+  wordAt
+} from "./chunk-CNTUHOD6.js";
 
 // src/store.js
 var KEY = "hifzloop.v1", GAPS = [1, 1, 3, 7, 14, 30], db = { prefs: { by: "ayah", surah: 5, from: 1, to: 1, page: 106, first: "1", reciter: "Husary_128kbps" }, ranges: {} };
@@ -220,7 +224,7 @@ function paintBar() {
 }
 var MIC = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>';
 function home() {
-  open("mic"), paintBar(), $("foot").hidden = !1, status(plural(S.words.length, "word"));
+  open("mic"), paintBar(), requestAnimationFrame(() => spans.length && follow(0, { base: 0 })), $("foot").hidden = !1, status(plural(S.words.length, "word"));
   let due = Object.values(db.ranges).filter((e) => e.due <= day());
   $("rounds").replaceChildren(...due.map((e) => el("button", { textContent: "Today: " + rangeName(e.range), onclick: () => {
     pick(e.range), home();
@@ -254,17 +258,41 @@ function stopAll() {
   stopAudio(), S && (clearInterval(S.timer), S.mic?.close(), S.session?.dispose(), S.rec && URL.revokeObjectURL(S.rec), lock?.release?.().catch(() => {
   }), lock = null, S = null);
 }
+var digits = (n) => String(n).replace(/\d/g, (d) => "\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669"[d]);
 function draw() {
-  let box = $("mushaf");
+  let box = $("mushaf"), f = S.range.from, t = S.range.to, start = wordAt(f.surah, f.ayah), end = start + S.words.length;
   box.replaceChildren(), spans = [], groups = /* @__PURE__ */ new Map();
-  let g;
-  S.words.forEach((w, i) => {
-    w.w === 1 && (w.a === 1 && (box.append(el("span", { className: "sname", textContent: names[w.s - 1][1] })), w.s !== 1 && w.s !== 9 && box.append(el("span", { className: "basmala", textContent: ayahWords(1, 1).join(" ") }))), g = el("span"), groups.set(w.s + ":" + w.a, g), box.append(g));
-    let sp = el("span", { className: "w", textContent: w.text });
-    sp.dataset.i = i, spans.push(sp), g.append(sp, " "), w.w === ayahWords(w.s, w.a).length && g.append(el("span", { className: "n", textContent: "\u06DD" + String(w.a).replace(/\d/g, (d) => "\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669"[d]) }), " ");
-  });
+  for (let p = pageOf(f.surah, f.ayah); p <= pageOf(t.surah, t.ayah); p++) {
+    let at = pageWord[p - 1], frame = el("div", { className: "frame" }), top = flat[at];
+    for (let l of lines[p - 1]) {
+      if (l === "b") {
+        frame.append(el("div", { className: "ln mid", textContent: ayahWords(1, 1).join(" ") }));
+        continue;
+      }
+      if (typeof l == "string") {
+        frame.append(el("div", { className: "ln sname", textContent: names[+l.slice(1) - 1][1] }));
+        continue;
+      }
+      let [n, kind] = Array.isArray(l) ? l : [l, 0], ln = el("div", { className: "ln" + (kind === 1 ? " mid" : "") });
+      kind > 1 && ln.style.setProperty("--k", kind);
+      for (let stop = at + n; at < stop; at++) {
+        let w = flat[at], i = at - start, on = at >= start && at < end, sp = el("span", { className: on ? "w" : "o", textContent: w.text });
+        if (ln.append(sp, " "), on) {
+          sp.dataset.i = i, spans.push(sp);
+          let k = w.s + ":" + w.a;
+          groups.has(k) || groups.set(k, group()), groups.get(k).list.push(sp);
+        }
+        w.end && ln.append(el("span", { className: on ? "n" : "n o", textContent: "\u06DD" + digits(w.a) }), " ");
+      }
+      frame.append(ln);
+    }
+    box.append(el("section", { className: "pg" + (p < 3 ? " open" : "") }, el("div", { className: "ph" }, el("span", { textContent: names[top.s - 1][1] }), el("span", { textContent: digits(p) })), frame));
+  }
 }
-var paint = (r, i) => {
+var group = () => {
+  let list2 = [];
+  return { list: list2, classList: { add: (c) => list2.forEach((x) => x.classList.add(c)), remove: (c) => list2.forEach((x) => x.classList.remove(c)) }, scrollIntoView: () => list2[0].scrollIntoView({ block: "center", behavior: "smooth" }) };
+}, paint = (r, i) => {
   let c = spans[i + r.base].classList;
   c.toggle("hid", r.st[i] === "hid"), c.toggle("hint", r.st[i] === "hint" && !r.miss.has(i)), c.toggle("here", !r.done && r.pos === i), c.toggle("miss", r.miss.has(i)), c.toggle("maybe", r.maybe.has(i) && !r.miss.has(i));
 }, paintAll = (r) => r.words.forEach((_, i) => paint(r, i)), status = (t) => {
@@ -296,7 +324,7 @@ async function begin(input, find = !1) {
     newRound();
   }
 }
-var L = null, lib = import("./listen-H2YURKM3.js").then((m) => L = m, () => {
+var L = null, lib = import("./listen-AQ3JTOEF.js").then((m) => L = m, () => {
 }), await0 = () => {
   if (!L) throw new Error("loading");
   return L;
@@ -330,7 +358,7 @@ function newRound() {
   let me = S, part = S.step ? S.step[S.k] : S.from || { words: S.words, off: 0, range: S.range }, r = new Round(part.words, (i) => {
     S === me && S.round === r && paint(r, i);
   }, part.ends);
-  if (r.base = part.off, r.name = S.step ? "Ayah " + part.words[0].a : "", S.round = r, S.view = null, S.chunks = [], S.rounds.push(r), chips(), paintAll(r), S.step ? follow(0, r) : scrollTo({ top: 0 }), status(S.step ? "Your turn. " + r.name : (P.loop === "1" ? "Round " + S.rounds.length + ". " : "") + (S.input === "mic" ? "Listening, go ahead" : "Say each word, then tap")), S.input === "mic") {
+  if (r.base = part.off, r.name = S.step ? "Ayah " + part.words[0].a : "", S.round = r, S.view = null, S.chunks = [], S.rounds.push(r), chips(), paintAll(r), follow(0, r), status(S.step ? "Your turn. " + r.name : (P.loop === "1" ? "Round " + S.rounds.length + ". " : "") + (S.input === "mic" ? "Listening, go ahead" : "Say each word, then tap")), S.input === "mic") {
     me.wait = 0, me.dbg = { sec: 0, peak: 0, lag: 0, ev: {}, think: [], late: [] }, me.ring = [], me.ringMs = 0, me.pcm = 0, hear(me, r, part), S.mic.onAudio = (d, rate) => {
       if (S !== me || S.round !== r || r.done || me.hold) return;
       let ms = d.length / rate * 1e3;
@@ -638,7 +666,7 @@ function report(r, g) {
     let i = r.idx(e.location);
     return (i === void 0 ? "outside" : e.location.ayah + ":" + e.location.word + " " + r.words[i].text) + " " + e.errorClass.replace("_", " ") + " (" + e.state + ")";
   });
-  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 11.";
+  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 12.";
 }
 var foot2 = (r) => el("div", { className: "two" }, small("Stop", home), ...S.input === "mic" ? [heard(r)] : []), small = (t, fn) => el("button", { className: "small", textContent: t, onclick: fn }), heard = (r) => small("See my mistakes", () => mistakes(r));
 function mistakes(r) {

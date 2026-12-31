@@ -75,5 +75,6 @@ TERMS OF USE:
 - This copyright notice shall be included in all verbatim copies of the text, and shall be reproduced appropriately in all files derived from or containing substantial portion of this text.
 Please check updates at: https://tanzil.net/updates/
 
+Page lines: Madani mushaf (1405H layout), line numbers from github.com/zonetecde/mushaf-layout (Quran.com data).
 onnxruntime-web: MIT, Microsoft.
 Fonts: Amiri Quran and Readex Pro, SIL Open Font License 1.1.
