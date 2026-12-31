@@ -8,7 +8,7 @@ export class Round {
   constructor(words, onChange, ends = [words.length - 1]) {
     this.ends = ends; this.goal = ends[0];
     this.words = words; this.at = new Map(words.map((w, i) => [w.s + ":" + w.a + ":" + w.w, i])); this.bare = words.map((w) => bare(w.text));
-    this.st = words.map(() => "hid"); this.miss = new Map(); this.maybe = new Map(); this.hints = new Set(); this.events = new Map();
+    this.st = words.map(() => "hid"); this.miss = new Map(); this.maybe = new Map(); this.fixed = new Set(); this.backs = []; this.n = 0; this.vowels = true; this.hints = new Set(); this.events = new Map();
     this.cur = -1; this.pos = -1; this.back = null; this.far = null; this.t = new Map(); this.offs = new Map(); this.sup = new Map(); this.away = null; this.onChange = onChange; this.done = false; this.settled = false; this.atEnd = 0; this.last = words.length - 1;
   }
   idx(r) { return r ? this.at.get(r.surah + ":" + r.ayah + ":" + r.word) : undefined; }
@@ -16,7 +16,7 @@ export class Round {
   /** Fill up to word i and stand there. */
   show(i) { this.reveal(this.cur + 1, i); if (i > this.cur) this.cur = i; this.stand(this.cur); this.far = null; }
   /** The word the voice is on right now. It can be behind the furthest word when the reader goes back. */
-  stand(i) { const old = this.pos; this.back = null; if (old === i) return; this.pos = i; if (old >= 0) this.onChange(old); if (i >= 0) this.onChange(i); }
+  stand(i) { const old = this.pos; this.back = null; if (old === i) return; if (i >= 0 && i < old) this.backs.push([i, this.n]); this.pos = i; if (old >= 0) this.onChange(old); if (i >= 0) this.onChange(i); }
   hint() { const i = this.st.indexOf("hid", this.cur + 1); if (i < 0) return; this.hints.add(i); this.st[i] = "hint"; this.cur = i; this.stand(i); this.onChange(i); }
   mark(i, why) { this.miss.set(i, why); this.onChange(i); }
   unmark(i) { this.miss.delete(i); this.onChange(i); }
@@ -84,7 +84,12 @@ export class Round {
       else if (i < goal - 1) this.atEnd = 0;
     }
     if (e.type === "checker" && this.gen && this.idx(e.location) <= this.judged) return false; // replayed sound, already judged
-    if (e.type === "checker") { this.events.set((this.gen || 0) + e.id, e); this.recheck(); }
+    if (e.type === "checker") {
+      const key = (this.gen || 0) + e.id, old = this.events.get(key), since = old?.since ?? this.n++, i = this.idx(e.location);
+      // "Resolved" can also mean the listener changed its mind. It is a fixed slip only if it was red already, or the reader went back over it.
+      if (e.state === "resolved" && old && i !== undefined && (this.miss.get(i) === e.errorClass || this.backs.some(([b, n]) => b <= i && n > since))) this.fixed.add(i);
+      this.events.set(key, { ...e, since }); this.recheck();
+    }
     return false;
   }
   /** Red words come only from places the reader has really reached. */
@@ -92,7 +97,8 @@ export class Round {
     const want = new Map(), maybe = new Map();
     for (const e of this.events.values()) {
       const i = this.idx(e.location); if (i === undefined || (i > this.cur && this.st[i] === "hid")) continue;
-      if (VOWEL.has(e.errorClass)) { if (e.state === "confirmed" && this.st[i] !== "hid" && !want.has(i)) want.set(i, e.errorClass); continue; } // only when it is sure
+      if (e.errorClass === "missing_shadda") { if (this.vowels && e.state === "confirmed" && this.st[i] !== "hid") maybe.set(i, e.errorClass); continue; } // the listener is shaky on these, so only orange
+      if (VOWEL.has(e.errorClass)) { if (!this.vowels) continue; if (e.state === "confirmed" && this.st[i] !== "hid" && !want.has(i)) want.set(i, e.errorClass); continue; } // only when it is sure
       if (e.state !== "confirmed" && !(e.state === "suspected" && e.due)) { // Not sure yet, or never sure: orange, as soon as the reader has moved on.
         if ((e.state === "uncertain" || (e.state === "suspected" && i < this.cur)) && e.errorClass !== "skipped_passage" && this.st[i] !== "hid") maybe.set(i, e.errorClass); continue; }
       if (e.errorClass === "skipped_passage") { for (let k = i; k < this.cur && this.st[k] === "hid"; k++) want.set(k, e.errorClass); }
@@ -114,7 +120,7 @@ export class Round {
     const near = (k, step) => { for (; k >= 0 && k <= this.last; k += step) if (this.t.has(k)) return this.t.get(k); };
     const a = near(i - 1, -1) ?? 0, b = near(i + 1, 1); return [Math.max(0, a - 500), Math.min((b ?? a + 2500) + 1100, a + 9000)];
   }
-  clear(i) { (this.cleared ??= new Set()).add(i); this.maybe.delete(i); this.unmark(i); }
+  clear(i) { (this.cleared ??= new Set()).add(i); this.fixed.delete(i); this.maybe.delete(i); this.unmark(i); }
   /** The listener was started again from this spot: keep what is settled, forget its half-made guesses. */
   fresh() {
     this.far = null; this.back = null; this.away = null; this.strayAt = null; this.atEnd = 0; this.gen = (this.gen || 0) + 1; this.judged = this.cur;
