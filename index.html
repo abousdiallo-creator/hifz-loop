@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <main id="home">
@@ -36,9 +36,11 @@
   <section>
     <h2>How do you want to practice?</h2>
     <div class="modes" id="mode">
-      <button data-v="learn"><b>First time</b><span>Recite to the end, then stop. See your red words, listen back, try again.</span></button>
+      <button data-v="learn"><b>First time</b><span>For new ayahs. Hear it, say it back, fix your red words.</span></button>
       <button data-v="loop"><b>Loop</b><span>At the end it shows your mistakes, hides everything, and starts over.</span></button>
     </div>
+    <div id="learnOpts"><p class="lab">Reciter goes first</p>
+      <div class="seg" id="first"><button data-v="1">Before every ayah</button><button data-v="0">No, I'll start</button></div></div>
     <div id="loopOpts"><p class="lab">Stop when I get it clean</p>
       <div class="seg" id="stop"><button data-v="1">1 time</button><button data-v="3">3 in a row</button><button data-v="0">Never stop</button></div></div>
     <label class="full">Reciter to listen to<select id="reciter"></select></label>
@@ -50,7 +52,7 @@
     <p id="note"></p>
   </section>
   <section id="laterBox" hidden><h2>Coming up</h2><div id="later"></div></section>
-  <footer>Quran text: Tanzil Project (tanzil.net), Hafs. Listening: Tilawa, runs on your phone, so your voice is never sent anywhere. It checks words, not tajweed, and it can miss a mistake. Keep reciting to your teacher. Version 4.</footer>
+  <footer>Quran text: Tanzil Project (tanzil.net), Hafs. Listening: Tilawa, runs on your phone, so your voice is never sent anywhere. It checks words, not tajweed, and it can miss a mistake. Keep reciting to your teacher. Version 5.</footer>
 </main>
 
 <main id="practice" hidden>
@@ -62,6 +64,6 @@
 
 <div id="veil" hidden><div id="card"></div></div>
 <audio id="audio" playsinline></audio>
-<script type="module" src="app.js?v=4"></script>
+<script type="module" src="app.js?v=5"></script>
 </body>
 </html>

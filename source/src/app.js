@@ -1,5 +1,5 @@
 import { loadData, rangeWords, pageRange, rangeName, ayahWords, names, counts } from "./data.js";
-import { db, save, day, logRound, forget } from "./store.js";
+import { db, save, day, logRound, logFirst, forget } from "./store.js";
 import { Round } from "./round.js";
 
 const $ = (i) => document.getElementById(i), P = db.prefs, audio = $("audio");
@@ -20,8 +20,8 @@ function home() {
 }
 function paintHome() {
   save();
-  for (const id of ["by", "mode", "stop"]) for (const b of $(id).children) { const on = b.dataset.v === P[id]; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }
-  $("byAyah").hidden = P.by !== "ayah"; $("byPage").hidden = P.by !== "page"; $("loopOpts").hidden = P.mode !== "loop";
+  for (const id of ["by", "mode", "stop", "first"]) for (const b of $(id).children) { const on = b.dataset.v === P[id]; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }
+  $("byAyah").hidden = P.by !== "ayah"; $("byPage").hidden = P.by !== "page"; $("loopOpts").hidden = P.mode !== "loop"; $("learnOpts").hidden = P.mode !== "learn";
   const r = range(), n = rangeWords(r).length, first = ayahWords(r.from.surah, r.from.ayah);
   $("preview").textContent = first.slice(0, 9).join(" "); $("previewNote").textContent = rangeName(r) + ", " + plural(n, "word");
   const list = Object.values(db.ranges).sort((a, b) => a.due < b.due ? -1 : 1), item = (e) => {
@@ -58,10 +58,11 @@ function draw() {
     if (w.w === ayahWords(w.s, w.a).length) g.append(el("span", { className: "n", textContent: "\u06dd" + String(w.a).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]) }), " ");
   });
 }
-const paint = (r, i) => { const c = spans[i].classList; c.toggle("hid", r.st[i] === "hid"); c.toggle("hint", r.st[i] === "hint" && !r.miss.has(i)); c.toggle("here", !r.done && r.pos === i); c.toggle("miss", r.miss.has(i)); c.toggle("maybe", r.maybe.has(i) && !r.miss.has(i)); };
-const paintAll = (r) => spans.forEach((_, i) => paint(r, i));
+/* A round can cover one ayah of the range; r.base is where its first word sits on the page. */
+const paint = (r, i) => { const c = spans[i + r.base].classList; c.toggle("hid", r.st[i] === "hid"); c.toggle("hint", r.st[i] === "hint" && !r.miss.has(i)); c.toggle("here", !r.done && r.pos === i); c.toggle("miss", r.miss.has(i)); c.toggle("maybe", r.maybe.has(i) && !r.miss.has(i)); };
+const paintAll = (r) => r.words.forEach((_, i) => paint(r, i));
 const status = (t) => { $("status").textContent = t; };
-function follow(i) { const b = spans[i].getBoundingClientRect(); if (b.bottom > innerHeight - $("dock").offsetHeight - 50 || b.top < 90) scrollBy({ top: b.top - innerHeight * .35, behavior: "smooth" }); }
+function follow(i, r = S.view || S.round) { const b = spans[i + (r?.base || 0)].getBoundingClientRect(); if (b.bottom > innerHeight - $("dock").offsetHeight - 50 || b.top < 90) scrollBy({ top: b.top - innerHeight * .35, behavior: "smooth" }); }
 
 function open(input) {
   stopAll(); const r = range();
@@ -75,7 +76,9 @@ async function begin(input) {
   if (input === "mic") { try { mic = (await0()).openMic(P.mic); } catch (e) { return micFail(e); } }
   open(input); S.mic = mic;
   if (input === "listen") return listening();
+  const step = mic && P.mode === "learn" && P.first === "1"; if (step) unlock();
   if (mic && !(await getReady(S))) return;
+  if (step) { S.step = steps(); S.k = 0; S.slips = 0; return stepListen(); }
   newRound();
 }
 /* The engine chunk is fetched ahead of the first tap, so the microphone can open inside the tap itself. */
@@ -102,12 +105,12 @@ function micFail(e) {
     [["Practice by tapping", () => begin("tap"), 1], ["Close"]]);
 }
 function newRound() {
-  stopAudio(); clearInterval(S.timer); const me = S, r = new Round(S.words, (i) => { if (S === me && S.round === r) { paint(r, i); } });
-  S.round = r; S.view = null; S.chunks = []; S.rounds.push(r); chips(); paintAll(r); scrollTo({ top: 0 });
-  status((S.mode === "loop" ? "Round " + S.rounds.length + ". " : "") + (S.input === "mic" ? "Listening, go ahead" : "Say each word, then tap"));
+  stopAudio(); clearInterval(S.timer); const me = S, part = S.step ? S.step[S.k] : { words: S.words, off: 0, range: S.range }, r = new Round(part.words, (i) => { if (S === me && S.round === r) { paint(r, i); } });
+  r.base = part.off; r.name = S.step ? "Ayah " + part.words[0].a : ""; S.round = r; S.view = null; S.chunks = []; S.rounds.push(r); chips(); paintAll(r); if (S.step) follow(0, r); else scrollTo({ top: 0 });
+  status(S.step ? "Your turn. " + r.name : (S.mode === "loop" ? "Round " + S.rounds.length + ". " : "") + (S.input === "mic" ? "Listening, go ahead" : "Say each word, then tap"));
   if (S.input === "mic") {
     me.wait = 0; me.dbg = { sec: 0, peak: 0, lag: 0, ev: {}, think: [], late: [] }; 
-    const pcm = S.chunks, ses = S.session = S.engine.startMemorization({ from: S.range.from, to: S.range.to }, { confirm: { after: "next-word" }, minConfidence: 0.45 });
+    const pcm = S.chunks, ses = S.session = S.engine.startMemorization({ from: part.range.from, to: part.range.to }, { confirm: { after: "next-word" }, minConfidence: 0.45 });
     ses.onAudio((x) => { const o = new Int16Array(x.length); for (let i = 0; i < x.length; i++) o[i] = Math.max(-1, Math.min(1, x[i])) * 32767; pcm.push(o); });
     ses.subscribe((e) => {
       me.dbg.ev[e.type === "position" ? e.state : e.type] = (me.dbg.ev[e.type === "position" ? e.state : e.type] || 0) + 1;
@@ -129,10 +132,10 @@ function newRound() {
   }
   const hint = el("button", { textContent: "Hint", onclick: giveHint }), done = el("button", { textContent: S.input === "mic" ? "I'm done" : "Finish", onclick: finish });
   if (S.input === "mic") dock(S.heard, row(hint, done));
-  else dock(row(el("button", { className: "fill", textContent: "Next word", onclick: next }), el("button", { textContent: "I missed it", onclick: () => { if (r.cur + 1 < S.words.length) { r.show(r.cur + 1); r.mark(r.cur, "self"); follow(r.cur); ended(); } } })), row(hint, done));
+  else dock(row(el("button", { className: "fill", textContent: "Next word", onclick: next }), el("button", { textContent: "I missed it", onclick: () => { if (r.cur + 1 < r.words.length) { r.show(r.cur + 1); r.mark(r.cur, "self"); follow(r.cur); ended(); } } })), row(hint, done));
 }
-const next = () => { const r = S.round; r.show(Math.min(r.cur + 1, S.words.length - 1)); follow(r.cur); ended(); };
-const ended = () => { if (S.input === "tap" && S.round.cur >= S.words.length - 1) finish(); };
+const next = () => { const r = S.round; r.show(Math.min(r.cur + 1, r.words.length - 1)); follow(r.cur); ended(); };
+const ended = () => { if (S.input === "tap" && S.round.cur >= S.round.words.length - 1) finish(); };
 function giveHint() { if (!S?.round || S.round.done) return; S.round.hint(); follow(S.round.cur); ended(); }
 
 async function finish() {
@@ -140,20 +143,21 @@ async function finish() {
   if (S.mic) S.mic.onAudio = null;
   if (S.session) { status("Checking…"); dock(el("p", { textContent: "Checking your recitation…" })); try { await S.session.end(); } catch {} if (S !== me) return; S.session = null; }
   r.settle(); // stopped early? only the part that was recited gets graded
-  if (r.cur < 0) { S.rounds.pop(); chips(); closeMic(); status("Nothing heard yet"); return dock(el("p", {}, "I didn't hear any words from this range."), row(el("button", { className: "fill", textContent: "Try again", onclick: again }), el("button", { textContent: "Back", onclick: home }))); }
+  if (r.cur < 0) { S.rounds.pop(); chips(); closeMic(); status("Nothing heard yet"); return dock(el("p", {}, "I didn't hear any words from this range."), row(el("button", { className: "fill", textContent: "Try again", onclick: () => again() }), S.step ? el("button", { textContent: "Hear reciter", onclick: () => again(stepListen) }) : el("button", { textContent: "Back", onclick: home }))); }
   r.graded = true; S.streak = r.clean && !r.stopped ? S.streak + 1 : 0;
+  if (S.step) return stepReview(r);
   if (!r.stopped) S.log = logRound(S.range, r.clean, r.miss.size + r.hints.size);
   review(r);
 }
 function closeMic() { S.mic?.close(); S.mic = null; }
-async function again() {
+async function again(then = newRound) {
   if (!S) return; const me = S;
   if (S.input === "mic" && !S.mic) { try { S.mic = L.openMic(P.mic); await S.mic.ready; } catch (e) { home(); return micFail(e); } if (S !== me) return; }
-  newRound();
+  then();
 }
 const sum = (r) => { const p = []; if (r.miss.size) p.push(plural(r.miss.size, "red word")); if (r.hints.size) p.push(plural(r.hints.size, "hint")); if (r.maybe.size) p.push(plural(r.maybe.size, "maybe")); return p.join(", ") || "No mistakes caught"; };
 function chips() {
-  $("rounds").replaceChildren(...S.rounds.filter((r) => r.graded).map((r, i) => el("button", { className: ((S.view || S.round) === r ? "on " : "") + (r.clean ? "" : "bad"), textContent: "Round " + (i + 1) + ": " + (r.clean ? "clean" : r.miss.size + r.hints.size), onclick: () => { if (!S.round.done) return; pause(); S.view = r; paintAll(r); chips(); status("Round " + (i + 1) + ". " + sum(r)); } })));
+  $("rounds").replaceChildren(...S.rounds.filter((r) => r.graded).map((r, i) => el("button", { className: ((S.view || S.round) === r ? "on " : "") + (r.clean ? "" : "bad"), textContent: (r.name || "Round " + (i + 1)) + ": " + (r.clean ? "clean" : r.miss.size + r.hints.size), onclick: () => { if (S.round && !S.round.done) return; if (S.step) { if (!S.round) return; paintAll(S.round); clearInterval(S.timer); if (S.mic) stepPause(); } else pause(); S.view = r; paintAll(r); chips(); status((r.name || "Round " + (i + 1)) + ". " + sum(r)); } })));
 }
 function refresh(r) { if (S.session !== null) return; if ((S.view || S.round) === r) { status(sum(r)); chips(); } }
 function review(r) {
@@ -161,22 +165,67 @@ function review(r) {
   const goal = +P.stop, hit = goal && S.streak >= goal;
   if (S.mode === "loop" && !r.stopped && !hit) {
     let n = r.clean ? 3 : 6; const small = el("small"), tick = () => { small.textContent = "Hiding it again in " + n; if (n-- <= 0) { clearInterval(S.timer); S.view = null; again(); } };
-    dock(el("p", {}, el("b", { textContent: sum(r) }), small), row(el("button", { className: "fill", textContent: "Go now", onclick: () => { clearInterval(S.timer); again(); } }), el("button", { textContent: "Let me look", onclick: pause })));
+    dock(el("p", {}, el("b", { textContent: sum(r) }), small), row(el("button", { className: "fill", textContent: "Go now", onclick: () => { clearInterval(S.timer); again(); } }), el("button", { textContent: r.clean ? "Let me look" : "Hear reciter", onclick: () => { pause(); if (!r.clean) $("hear").click(); } })), ...(r.clean ? [] : [el("button", { className: "plain", textContent: "Let me look", onclick: pause })]));
     tick(); S.timer = setInterval(tick, 1000); return;
   }
   pause();
 }
 /** Review with no countdown. The mic closes here so playback comes out loud on iPhone. */
 function pause() {
+  if (S.step) return stepPause();
   clearInterval(S.timer); closeMic(); const r = S.round;
-  if (S.input === "mic" && S.chunks.length && !S.recFor?.has?.(r)) { if (S.rec) URL.revokeObjectURL(S.rec); S.rec = L.wav(S.chunks); S.recFor = new Set([r]); }
+  keepRec(r);
   const clean = r.clean && !r.stopped, msg = el("p", {}, el("b", { textContent: clean ? "Clean round. Nice work." : sum(r) }), el("small", { textContent: clean ? "Best next step: rest it and come back " + when(S.log.due).toLowerCase() + "." : r.stopped ? "You stopped early, so this one isn't saved." : "Tap any word to mark it, unmark it, or hear it." }));
   const me = el("button", { textContent: "Hear me", onclick: (e) => S.rec && play([S.rec], e.target, "Hear me") });
-  dock(msg, row(...(S.rec ? [me] : []), el("button", { textContent: "Hear reciter", onclick: (e) => play(ayahUrls(), e.target, "Hear reciter") })),
+  dock(msg, row(...(S.rec ? [me] : []), el("button", { id: "hear", textContent: "Hear reciter", onclick: (e) => play(slipUrls(r), e.target, "Hear reciter") })),
     ...(S.input === "mic" && r.events.size + (S.dbg?.sec || 0) ? [el("button", { className: "plain", textContent: "What did it hear?", onclick: () => ask("What it heard", report(S.round, S.dbg), [["Close", null, 1]]) })] : []),
-    row(el("button", { className: "fill", textContent: clean ? "One more round" : "Try again", onclick: again }), el("button", { textContent: "Done for now", onclick: home })));
+    row(el("button", { className: "fill", textContent: clean ? "One more round" : "Try again", onclick: () => again() }), el("button", { textContent: "Done for now", onclick: home })));
 }
 const row = (...b) => el("div", { className: "btns" }, ...b), dock = (...k) => $("dock").replaceChildren(...k);
+
+const keepRec = (r) => { if (S.input === "mic" && S.chunks?.length && S.recFor !== r) { if (S.rec) URL.revokeObjectURL(S.rec); S.rec = L.wav(S.chunks); S.recFor = r; } };
+
+/* ---------- reciter first, one ayah at a time ---------- */
+function steps() {
+  const out = []; S.words.forEach((w, i) => { if (w.w === 1) out.push({ words: [], off: i, range: { from: { surah: w.s, ayah: w.a }, to: { surah: w.s, ayah: w.a } } }); out.at(-1).words.push(w); }); return out;
+}
+/** iPhones only let a page start sound by itself if a tap already started some. */
+function unlock() { audio.src = "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQIAAAAAAA=="; audio.play().catch(() => {}); }
+const stepUrl = () => { const w = S.step[S.k].words[0]; return [url(w.s, w.a), groups.get(w.s + ":" + w.a)]; };
+function stepListen() {
+  const me = S, k = S.k, st = S.step[k]; clearInterval(S.timer); if (S.mic) S.mic.onAudio = null; S.round = S.view = null; chips();
+  st.words.forEach((_, i) => { spans[st.off + i].className = "w"; });
+  const here = () => S === me && S.step && S.k === k && !S.round, turn = () => { stopAudio(); if (here()) again(); };
+  status("Listen. Ayah " + st.words[0].a + (S.step.length > 1 ? " (" + (k + 1) + " of " + S.step.length + ")" : ""));
+  const b = el("button", { textContent: "Play again", onclick: () => go() });
+  const go = () => play([stepUrl()], b, "Play again", () => setTimeout(() => here() && !playing && turn(), 350));
+  dock(el("p", {}, el("b", { textContent: "Listen first, then it's your turn." })), row(b, el("button", { className: "fill", textContent: "My turn now", onclick: turn }))); go();
+}
+function stepReview(r) {
+  S.view = r; chips(); status(sum(r)); S.slips += r.clean ? 0 : 1; if (r.miss.size) follow(Math.min(...r.miss.keys()));
+  if (r.clean && !r.maybe.size && !r.stopped) {
+    if (S.k >= S.step.length - 1) return stepDone();
+    dock(el("p", {}, el("b", { textContent: "Clean." }), el("small", { textContent: "Next ayah coming up." })), row(el("button", { textContent: "Wait", onclick: stepPause })));
+    const me = S; S.timer = setInterval(() => { clearInterval(me.timer); if (S === me) nextStep(); }, 1800); return;
+  }
+  stepPause();
+}
+function nextStep() { if (S.k >= S.step.length - 1) return stepDone(); S.k++; again(stepListen); }
+function stepPause() {
+  clearInterval(S.timer); stopAudio(); closeMic(); const r = S.round;
+  // Left the page while the reciter was playing.
+  if (!r) return dock(el("p", {}, el("b", { textContent: "Paused." })), row(el("button", { className: "fill", textContent: "Keep going", onclick: () => again(stepListen) }), el("button", { textContent: "Done for now", onclick: home })));
+  keepRec(r); const ok = r.clean && !r.stopped, last = S.k >= S.step.length - 1;
+  const retry = el("button", { className: ok ? "" : "fill", textContent: "Say it again", onclick: () => again() }), on = el("button", { className: ok ? "fill" : "", textContent: last ? "Finish" : "Next ayah", onclick: nextStep });
+  dock(el("p", {}, el("b", { textContent: r.stopped && r.clean ? "You stopped before the end." : sum(r) }), el("small", { textContent: ok ? (r.maybe.size ? "Tap an orange word if you said it right." : "Ready for the next one.") : "Hear it again, then say it again." })),
+    row(...(S.rec ? [el("button", { textContent: "Hear me", onclick: (e) => play([S.rec], e.target, "Hear me") })] : []), el("button", { id: "hear", textContent: "Hear reciter", onclick: (e) => play([stepUrl()], e.target, "Hear reciter") })),
+    el("button", { className: "plain", textContent: "What did it hear?", onclick: () => ask("What it heard", report(r, S.dbg), [["Close", null, 1]]) }), row(retry, on));
+}
+function stepDone() {
+  clearInterval(S.timer); closeMic(); S.log = logFirst(S.range, S.slips); const n = S.step.length;
+  status("All done"); dock(el("p", {}, el("b", { textContent: n > 1 ? "You did all " + n + " ayahs." : "You got it." }), el("small", { textContent: n > 1 ? "Now try them together, with no reciter." : "Now say it once with no reciter first." })),
+    row(el("button", { className: "fill", textContent: n > 1 ? "Say them together" : "Say it alone", onclick: () => { S.step = null; S.rounds = []; S.streak = 0; again(); } }), el("button", { textContent: "Done for now", onclick: home })));
+}
 
 const mine = (r) => { const t = (k) => r.words[k].a + ":" + r.words[k].w + " " + r.words[k].text, a = [...r.miss].filter(([, w]) => w === "self").map(([k]) => t(k)), b = [...(r.cleared || [])].map(t); return (a.length ? ". It missed: " + a.join("; ") : "") + (b.length ? ". Wrong marks: " + b.join("; ") : ""); };
 const avg = (a) => (a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : 0);
@@ -202,14 +251,16 @@ function listening() {
 
 /* ---------- sound ---------- */
 const p3 = (n) => String(n).padStart(3, "0"), url = (s, a) => "https://everyayah.com/data/" + P.reciter + "/" + p3(s) + p3(a) + ".mp3";
+/** Only the ayahs with a slip in them, or the whole range if there were none. */
+const slipUrls = (r) => { const k = new Set([...r.miss.keys(), ...r.hints].map((i) => r.words[i].s + ":" + r.words[i].a)), all = ayahUrls(); return k.size ? all.filter((_, i) => k.has([...groups.keys()][i])) : all; };
 const ayahUrls = () => [...groups].map(([k, g]) => { const [s, a] = k.split(":"); return [url(s, a), g]; });
 let playing = null;
 function stopAudio() { if (!playing) return; const q = playing; playing = null; audio.onended = audio.onerror = null; audio.pause(); q.g?.classList.remove("playing"); if (q.b) q.b.textContent = q.label; }
-function play(list, b, label) {
+function play(list, b, label, done) {
   const same = playing && playing.b === b; stopAudio(); if (same) return;
   const q = playing = { b, label }; let i = 0; b.textContent = "Stop";
   const go = () => {
-    if (playing !== q) return; q.g?.classList.remove("playing"); if (i >= list.length) return stopAudio();
+    if (playing !== q) return; q.g?.classList.remove("playing"); if (i >= list.length) { stopAudio(); return done?.(); }
     const [src, g] = Array.isArray(list[i]) ? list[i] : [list[i]]; i++; q.g = g; if (g) { g.classList.add("playing"); g.scrollIntoView({ block: "center", behavior: "smooth" }); }
     audio.src = src; audio.play().catch((e) => { if (e.name !== "AbortError") fail(); });
   };
@@ -222,7 +273,7 @@ let lastTap = 0;
 $("mushaf").addEventListener("click", (e) => {
   if (!S?.round) return;
   if (!S.round.done) { const now = Date.now(); if (now - lastTap < 380) { lastTap = 0; giveHint(); } else lastTap = now; return; }
-  const sp = e.target.closest(".w"); if (!sp) return; const i = +sp.dataset.i, r = S.view || S.round, w = S.words[i], bad = r.miss.has(i);
+  const sp = e.target.closest(".w"); if (!sp) return; const r = S.view || S.round, i = +sp.dataset.i - r.base, w = r.words[i]; if (!w) return; const bad = r.miss.has(i);
   if (S.timer) pause();
   const q = el("p", { className: "q", lang: "ar", dir: "rtl", textContent: w.text });
   const maybe = r.maybe.has(i) && !bad;
@@ -230,7 +281,7 @@ $("mushaf").addEventListener("click", (e) => {
     ["Hear this ayah", () => { const g = groups.get(w.s + ":" + w.a); play([[url(w.s, w.a), g]], el("button"), ""); }, 1],
     ...(maybe ? [["I said it right", () => { r.clear(i); fix(r, i); }]] : []), bad ? ["Not a mistake, clear it", () => { r.clear(i); fix(r, i); }] : ["Mark it as a mistake", () => { r.st[i] === "hid" && (r.st[i] = "show"); r.mark(i, "self"); fix(r, i); }], ["Close"]], q);
 });
-function fix(r, i) { paint(r, i); if (r === S.round && !r.stopped) S.log = logRound(S.range, r.clean, r.miss.size + r.hints.size); S.view = r; refresh(r); if (r === S.round) pause(); }
+function fix(r, i) { paint(r, i); if (!S.step && r === S.round && !r.stopped) S.log = logRound(S.range, r.clean, r.miss.size + r.hints.size); S.view = r; refresh(r); if (r === S.round) pause(); }
 
 /* ---------- start up ---------- */
 async function boot() {
@@ -242,10 +293,10 @@ async function boot() {
   $("to").onchange = (e) => { P.to = +e.target.value; paintHome(); };
   $("page").onchange = (e) => { P.page = Math.min(604, Math.max(1, Math.round(+e.target.value) || 1)); e.target.value = P.page; paintHome(); };
   $("reciter").onchange = (e) => { P.reciter = e.target.value; save(); };
-  for (const id of ["by", "mode", "stop"]) $(id).onclick = (e) => { const b = e.target.closest("button"); if (b) { P[id] = b.dataset.v; paintHome(); } };
+  for (const id of ["by", "mode", "stop", "first"]) $(id).onclick = (e) => { const b = e.target.closest("button"); if (b) { P[id] = b.dataset.v; paintHome(); } };
   $("start").onclick = () => begin("mic"); $("tapStart").onclick = () => begin("tap"); $("listenFirst").onclick = () => begin("listen"); $("back").onclick = home;
   $("note").textContent = PREVIEW ? "Preview: the microphone and sound only work on the real link." : "The first start downloads the listener, about 55 MB. Use Wi-Fi.";
-  document.addEventListener("visibilitychange", () => { if (document.hidden && S?.mic && S.round && !S.round.done) finish().then(() => S && pause()); else if (document.hidden && S?.mic) pause(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden && S?.mic && S.round && !S.round.done) finish().then(() => S && pause()); else if (document.hidden && S?.mic) { if (S.engine) pause(); } });
   paintHome(); if (TEST) window.__t = { get S() { return S; } };
 }
 boot();

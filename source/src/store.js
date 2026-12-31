@@ -1,6 +1,6 @@
 // Everything saved lives on this phone only.
 const KEY = "hifzloop.v1", GAPS = [1, 1, 3, 7, 14, 30];
-export const db = { prefs: { by: "ayah", surah: 5, from: 1, to: 1, page: 106, mode: "learn", stop: "1", reciter: "Husary_128kbps" }, ranges: {} };
+export const db = { prefs: { by: "ayah", surah: 5, from: 1, to: 1, page: 106, mode: "learn", stop: "1", first: "1", reciter: "Husary_128kbps" }, ranges: {} };
 try { const d = JSON.parse(localStorage.getItem(KEY)); if (d) { Object.assign(db.prefs, d.prefs); db.ranges = d.ranges || {}; } } catch {}
 export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch {} };
 export const day = (plus = 0) => { const d = new Date(); d.setDate(d.getDate() + plus); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
@@ -13,4 +13,6 @@ export function logRound(range, clean, misses) {
   else if (!clean && old.cleanOn !== day()) { e.step = -1; e.due = day(1); }
   db.ranges[k] = e; save(); return e;
 }
+/** Learned it ayah by ayah today: just make sure it comes back tomorrow. */
+export function logFirst(range, misses) { const k = id(range), old = db.ranges[k]; db.ranges[k] = old ? { ...old, last: day(), misses } : { range, step: -1, due: day(1), last: day(), misses }; save(); return db.ranges[k]; }
 export const forget = (range) => { delete db.ranges[id(range)]; save(); };

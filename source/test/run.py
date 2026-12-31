@@ -7,7 +7,9 @@ with sync_playwright() as p:
     b=p.chromium.launch(executable_path="/usr/bin/google-chrome",args=["--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream"])
     c=b.new_context(viewport={"width":390,"height":844},device_scale_factor=2,is_mobile=True,has_touch=True); g=c.new_page()
     g.on("console",lambda m:print("LOG",m.type,m.text[:300]) if m.type in("error","warning") else None); g.on("pageerror",lambda e:print("ERR",e))
-    g.goto("http://localhost:8123/"); g.add_script_tag(url="synth.js"); g.wait_for_selector("#surah option",state="attached"); g.wait_for_timeout(600); g.select_option("#to","3"); g.screenshot(path="s_home.png",full_page=True)
+    import wave,io,struct
+    bio=io.BytesIO(); wv=wave.open(bio,"wb"); wv.setnchannels(1); wv.setsampwidth(2); wv.setframerate(8000); wv.writeframes(struct.pack("<h",0)*8000); wv.close(); asked=[]
+    c.route("https://everyayah.com/**",lambda ro:(asked.append(ro.request.url[-10:]),ro.fulfill(body=bio.getvalue(),content_type="audio/wav"))); g.goto("http://localhost:8123/"); g.add_script_tag(url="synth.js"); g.wait_for_selector("#surah option",state="attached"); g.wait_for_timeout(600); g.select_option("#to","3"); g.screenshot(path="s_home.png",full_page=True); g.click("#first [data-v='0']")
     # learn mode 5:1-3 with a wrong and an omitted word
     g.click("#start"); g.wait_for_function("()=>window.__t.S&&__t.S.round",timeout=20000); g.wait_for_timeout(1500); print("start",g.evaluate(CNT))
     g.wait_for_timeout(3000); print("mic state",g.evaluate("()=>[__t.S.dbg,__t.S.wait,__t.S.mic.label]")); print("mic audio chunks",g.evaluate("()=>__t.S.chunks.length")); g.screenshot(path="s_listen.png")
@@ -28,6 +30,16 @@ with sync_playwright() as p:
     run([["omit",[5,2,8]]],"LOOP r1","loop"); g.screenshot(path="s_loop.png"); g.wait_for_timeout(5500); print("LOOP auto r2",g.evaluate(CNT))
     g.evaluate(FEED,[[5,1,1],[5,3,len3],[]]); g.wait_for_timeout(5000); print("LOOP r2 clean",g.evaluate(CNT)); g.screenshot(path="s_clean.png"); g.click("text=Done for now"); print("later:",g.inner_text("#later"))
     g.evaluate("()=>{window.__mute=0}"); g.click("#mode [data-v=learn]"); g.click("#start"); g.wait_for_timeout(2500); g.locator("#mushaf").dblclick(position={"x":150,"y":300}); g.click("text=I'm done"); g.wait_for_timeout(1500); print("hear me",g.evaluate(CNT)["dock"]); g.click("text=Hear me"); g.wait_for_timeout(500); print("sound",g.evaluate("()=>[audio.src.slice(0,5),audio.duration,audio.paused,audio.error]")); g.click("#back")
+    # reciter first
+    ln=lambda a:g.evaluate("async(a)=>{const r=await(await fetch('data/ref.json')).json();return r.packedAyahs.find(x=>x[0]==5&&x[1]==a)[2].length}",a)
+    asked.clear(); g.evaluate("()=>{window.__mute=1}"); g.click("#first [data-v='1']"); g.click("#start"); g.wait_for_selector("text=My turn now"); g.wait_for_timeout(300); print("STEP listen",g.evaluate(CNT),asked); g.screenshot(path="s_step1.png")
+    g.wait_for_function("()=>__t.S.round&&!__t.S.round.done",timeout=8000); print("STEP turn (auto)",g.evaluate(CNT)); g.wait_for_timeout(200)
+    g.evaluate(FEED,[[5,1,1],[5,1,ln(1)],[["wrong",[5,1,4]]]]); g.wait_for_timeout(5000); print("STEP slip",g.evaluate(CNT)); g.screenshot(path="s_step2.png")
+    n=len(asked); g.click("#hear"); g.wait_for_timeout(500); print("  heard",asked[n:],g.inner_text("#hear")); g.wait_for_timeout(1200); g.click("button:text-is(\"Say it again\")"); g.wait_for_function("()=>__t.S.round&&!__t.S.round.done"); g.wait_for_timeout(200)
+    g.evaluate(FEED,[[5,1,1],[5,1,ln(1)],[]]); g.wait_for_timeout(4600); print("STEP clean",g.evaluate(CNT)); g.wait_for_function("()=>__t.S.k===1&&!__t.S.round",timeout=6000); g.wait_for_timeout(200); print("STEP ayah 2",g.evaluate(CNT),asked[-1])
+    for a in (2,3):
+        g.wait_for_function("(k)=>__t.S.k===k&&__t.S.round&&!__t.S.round.done",arg=a-1,timeout=12000); g.wait_for_timeout(200); g.evaluate(FEED,[[5,a,1],[5,a,ln(a)],[]]); g.wait_for_timeout(300)
+    g.wait_for_selector("text=You did all 3",timeout=9000); print("STEP done",g.evaluate(CNT)); g.screenshot(path="s_step3.png"); g.click("text=Say them together"); g.wait_for_timeout(700); print("together",g.evaluate(CNT)); g.click("#back"); print("later:",g.inner_text("#later"))
     # page mode + tap
     g.click("#by [data-v=page]"); g.fill("#page","604"); g.press("#page","Enter"); g.click("text=Practice by tapping"); 
     for _ in range(9): g.click("text=Next word")
