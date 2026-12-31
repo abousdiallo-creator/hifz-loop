@@ -1,0 +1,16 @@
+// Everything saved lives on this phone only.
+const KEY = "hifzloop.v1", GAPS = [1, 1, 3, 7, 14, 30];
+export const db = { prefs: { by: "ayah", surah: 5, from: 1, to: 3, page: 106, mode: "learn", stop: "1", reciter: "Husary_128kbps" }, ranges: {} };
+try { const d = JSON.parse(localStorage.getItem(KEY)); if (d) { Object.assign(db.prefs, d.prefs); db.ranges = d.ranges || {}; } } catch {}
+export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch {} };
+export const day = (plus = 0) => { const d = new Date(); d.setDate(d.getDate() + plus); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+const id = (r) => [r.from.surah, r.from.ayah, r.to.surah, r.to.ayah].join("-");
+/** A clean round today pushes the next visit further out. No clean round yet: come back tomorrow. */
+export function logRound(range, clean, misses) {
+  const k = id(range), old = db.ranges[k] || { range, step: -1, due: day(1) };
+  const e = { ...old, range, last: day(), misses };
+  if (clean && old.cleanOn !== day()) { e.step = Math.min(old.step + 1, GAPS.length - 1); e.cleanOn = day(); e.due = day(GAPS[e.step]); }
+  else if (!clean && old.cleanOn !== day()) { e.step = -1; e.due = day(1); }
+  db.ranges[k] = e; save(); return e;
+}
+export const forget = (range) => { delete db.ranges[id(range)]; save(); };

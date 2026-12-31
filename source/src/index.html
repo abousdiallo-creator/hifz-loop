@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hifz Loop</title>
+<meta name="claude:search" content="Quran memorization practice for the phone. Pick a range of ayahs or a mushaf page, recite with the words hidden, and see them appear one by one with missed words in red. Has a first-time mode and a loop mode that hides everything again after each round. Also called a hifz, muraja'ah or Quran revision app.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hifz Loop">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1c3a94">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="home">
+  <header class="field">
+    <h1>Hifz Loop</h1>
+    <p id="preview" lang="ar" dir="rtl"></p>
+    <p id="previewNote"></p>
+  </header>
+  <section id="dueBox" hidden><h2>Bring back today</h2><div id="due"></div></section>
+  <section>
+    <h2>What are you working on?</h2>
+    <div class="seg" id="by"><button data-v="ayah">By ayah</button><button data-v="page">By page</button></div>
+    <div id="byAyah" class="row">
+      <label class="wide">Surah<select id="surah"></select></label>
+      <label>From ayah<select id="from"></select></label>
+      <label>To ayah<select id="to"></select></label>
+    </div>
+    <div id="byPage" class="row" hidden><label class="wide">Mushaf page (1 to 604)<input id="page" type="number" inputmode="numeric" min="1" max="604"></label></div>
+  </section>
+  <section>
+    <h2>How do you want to practice?</h2>
+    <div class="modes" id="mode">
+      <button data-v="learn"><b>First time</b><span>Recite to the end, then stop. See your red words, listen back, try again.</span></button>
+      <button data-v="loop"><b>Loop</b><span>At the end it shows your mistakes, hides everything, and starts over.</span></button>
+    </div>
+    <div id="loopOpts"><p class="lab">Stop when I get it clean</p>
+      <div class="seg" id="stop"><button data-v="1">1 time</button><button data-v="3">3 in a row</button><button data-v="0">Never stop</button></div></div>
+    <label class="full">Reciter to listen to<select id="reciter"></select></label>
+  </section>
+  <section class="go">
+    <button class="big" id="start">Start reciting</button>
+    <button class="plain" id="listenFirst">Listen to it first</button>
+    <button class="plain" id="tapStart">Practice by tapping, no mic</button>
+    <p id="note"></p>
+  </section>
+  <section id="laterBox" hidden><h2>Coming up</h2><div id="later"></div></section>
+  <footer>Quran text: Tanzil Project (tanzil.net), Hafs. Listening: Tilawa, runs on your phone, so your voice is never sent anywhere. It checks words, not tajweed, and it can miss a mistake. Keep reciting to your teacher.</footer>
+</main>
+
+<main id="practice" hidden>
+  <div id="bar"><button id="back" aria-label="Back">Back</button><div><b id="title"></b><span id="status" role="status"></span></div><i id="level"></i></div>
+  <div id="rounds"></div>
+  <div id="mushaf" lang="ar" dir="rtl"></div>
+  <div id="dock"></div>
+</main>
+
+<div id="veil" hidden><div id="card"></div></div>
+<audio id="audio" playsinline></audio>
+<script type="module" src="app.js"></script>
+</body>
+</html>

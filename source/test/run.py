@@ -1,0 +1,35 @@
+import subprocess,time
+from playwright.sync_api import sync_playwright
+srv=subprocess.Popen(["python3","-m","http.server","8123","-d","disttest"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
+CNT="()=>({hid:document.querySelectorAll('.w.hid').length,miss:[...document.querySelectorAll('.w.miss')].map(x=>x.dataset.i+':'+x.textContent),hint:document.querySelectorAll('.w.hint').length,status:document.getElementById('status').textContent,dock:document.getElementById('dock').innerText.replace(/\\n+/g,' | '),rounds:document.getElementById('rounds').innerText})"
+FEED="""async ([f,t,e])=>{const S=__t.S;S.mic.onAudio=null;const ev=await synth(f,t,e);const log=[];for(const c of ev){if(S.round.done)break;S.session.pushEvidence(c);if(log.length<6)log.push([S.round.cur,document.querySelectorAll('.w.hid').length].join('/'));await new Promise(r=>setTimeout(r,4))}window.__last=__t.S&&__t.S.round.atEnd;return log}"""
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path="/usr/bin/google-chrome",args=["--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream"])
+    c=b.new_context(viewport={"width":390,"height":844},device_scale_factor=2,is_mobile=True,has_touch=True); g=c.new_page()
+    g.on("console",lambda m:print("LOG",m.type,m.text[:300]) if m.type in("error","warning") else None); g.on("pageerror",lambda e:print("ERR",e))
+    g.goto("http://localhost:8123/"); g.add_script_tag(url="synth.js"); g.wait_for_selector("#surah option",state="attached"); g.wait_for_timeout(600); g.screenshot(path="s_home.png",full_page=True)
+    # learn mode 5:1-3 with a wrong and an omitted word
+    g.click("#start"); g.wait_for_function("()=>window.__t.S&&__t.S.round",timeout=20000); g.wait_for_timeout(1500); print("start",g.evaluate(CNT))
+    print("mic audio chunks",g.evaluate("()=>__t.S.chunks.length")); g.screenshot(path="s_listen.png")
+    g.click("text=I'm done"); g.wait_for_timeout(1500); print("noise only",g.evaluate(CNT)); g.evaluate("()=>{window.__mute=1}"); g.click("#back"); g.click("#start"); g.wait_for_function("()=>window.__t.S&&__t.S.round"); g.wait_for_timeout(400)
+    print("partial",g.evaluate(FEED,[[5,1,1],[5,1,9],[["wrong",[5,1,4]]]])); g.wait_for_timeout(300); print(g.evaluate(CNT)); 
+    g.locator("#mushaf").dblclick(position={"x":150,"y":300}); print("after dbltap",g.evaluate(CNT)["hint"]); g.screenshot(path="s_mid.png")
+    g.click("text=I'm done"); g.wait_for_timeout(1500); print("stopped early",g.evaluate(CNT)); g.click("text=Done for now")
+    def run(ed,label,mode):
+        g.click(f"#mode [data-v={mode}]"); g.click("#start"); g.wait_for_function("()=>window.__t.S&&__t.S.round"); g.wait_for_timeout(300)
+        g.evaluate(FEED,[[5,1,1],[5,3,len3],ed]); g.wait_for_timeout(5000); print(label,g.evaluate('()=>window.__last'),g.evaluate(CNT))
+    len3=g.evaluate("async()=>{const r=await(await fetch('data/ref.json')).json();return r.packedAyahs.find(a=>a[0]==5&&a[1]==3)[2].length}")
+    run([["wrong",[5,1,4]],["omit",[5,2,8]]],"LEARN","learn"); g.screenshot(path="s_review.png")
+    print("rec",g.evaluate("()=>!!__t.S.rec")); g.locator(".w.miss").first.click(); g.wait_for_timeout(200); g.screenshot(path="s_card.png"); g.click("text=Not a mistake"); print("cleared",g.evaluate(CNT)["status"]); g.click("text=Done for now")
+    g.wait_for_timeout(200); print("later:",g.inner_text("#later"))
+    run([["omit",[5,2,8]]],"LOOP r1","loop"); g.screenshot(path="s_loop.png"); g.wait_for_timeout(5500); print("LOOP auto r2",g.evaluate(CNT))
+    g.evaluate(FEED,[[5,1,1],[5,3,len3],[]]); g.wait_for_timeout(5000); print("LOOP r2 clean",g.evaluate(CNT)); g.screenshot(path="s_clean.png"); g.click("text=Done for now"); print("later:",g.inner_text("#later"))
+    g.evaluate("()=>{window.__mute=0}"); g.click("#mode [data-v=learn]"); g.click("#start"); g.wait_for_timeout(2500); g.locator("#mushaf").dblclick(position={"x":150,"y":300}); g.click("text=I'm done"); g.wait_for_timeout(1500); print("hear me",g.evaluate(CNT)["dock"]); g.click("text=Hear me"); g.wait_for_timeout(500); print("sound",g.evaluate("()=>[audio.src.slice(0,5),audio.duration,audio.paused,audio.error]")); g.click("#back")
+    # page mode + tap
+    g.click("#by [data-v=page]"); g.fill("#page","604"); g.press("#page","Enter"); g.click("text=Practice by tapping"); 
+    for _ in range(9): g.click("text=Next word")
+    g.click("text=I missed it"); print("tap",g.evaluate(CNT)); g.screenshot(path="s_page.png"); g.click("#back")
+    print("overflow",g.evaluate("()=>document.documentElement.scrollWidth")); 
+    d=b.new_context(viewport={"width":390,"height":844},color_scheme="dark",device_scale_factor=2).new_page(); d.goto("http://localhost:8123/"); d.wait_for_selector("#surah option",state="attached"); d.click("text=Practice by tapping"); [d.click("text=Next word") for _ in range(5)]; d.click("text=I missed it"); d.wait_for_timeout(400); d.screenshot(path="s_dark.png")
+    b.close()
+srv.kill()
