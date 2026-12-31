@@ -10,7 +10,7 @@ export class Round {
   constructor(words, onChange, ends = [words.length - 1]) {
     this.ends = ends; this.goal = ends[0];
     this.words = words; this.at = new Map(words.map((w, i) => [w.s + ":" + w.a + ":" + w.w, i])); this.bare = words.map((w) => bare(w.text));
-    this.st = words.map(() => "hid"); this.miss = new Map(); this.maybe = new Map(); this.fixed = new Set(); this.backs = []; this.n = 0; this.vowels = true; this.hints = new Set(); this.events = new Map();
+    this.st = words.map(() => "hid"); this.miss = new Map(); this.maybe = new Map(); this.fixed = new Set(); this.backs = []; this.n = 0; this.hints = new Set(); this.events = new Map();
     this.cur = -1; this.pos = -1; this.back = null; this.far = null; this.t = new Map(); this.offs = new Map(); this.sup = new Map(); this.away = null; this.onChange = onChange; this.done = false; this.settled = false; this.atEnd = 0; this.last = words.length - 1;
   }
   idx(r) { return r ? this.at.get(r.surah + ":" + r.ayah + ":" + r.word) : undefined; }
@@ -99,9 +99,9 @@ export class Round {
     const want = new Map(), maybe = new Map();
     for (const e of this.events.values()) {
       const i = this.idx(e.location); if (i === undefined || (i > this.cur && this.st[i] === "hid")) continue;
-      if (e.errorClass === "missing_shadda") { if (this.vowels && e.state === "confirmed" && this.st[i] !== "hid") maybe.set(i, e.errorClass); continue; } // the listener is shaky on these, so only orange
+      if (e.errorClass === "missing_shadda") { if (e.state === "confirmed" && this.st[i] !== "hid") maybe.set(i, e.errorClass); continue; } // the listener is shaky on these, so only orange
       if (VOWEL.has(e.errorClass)) { // sure: red. Not sure: orange, never silent.
-        if (!this.vowels || this.st[i] === "hid" || (e.errorClass === "consonant_other" && !glide(e))) continue;
+        if (this.st[i] === "hid" || (e.errorClass === "consonant_other" && !glide(e))) continue;
         if (e.state === "confirmed" && /^(short|long)_vowel$/.test(e.errorClass)) { if (!want.has(i)) want.set(i, e.errorClass); } else if (e.state === "confirmed" || e.state === "uncertain") maybe.set(i, e.errorClass);
         continue;
       }

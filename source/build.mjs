@@ -1,5 +1,5 @@
 import * as esbuild from "esbuild"; import fs from "node:fs"; 
-const VERSION="19";
+const VERSION="20";
 const T="/home/claude/ref/tilawa";
 const names=()=>{const q=JSON.parse(fs.readFileSync(T+"/web/frontend/public/quran.json"));const o=[];for(const a of q)o[a.surah-1]??=[a.surah_name_en,a.surah_name];return o};
 for (const [out,PREVIEW,TEST] of [["dist","false","false"],["preview","true","false"],["disttest","false","true"]]) {

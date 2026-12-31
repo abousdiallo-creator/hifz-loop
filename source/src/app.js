@@ -42,7 +42,7 @@ function paintBar() {
   const last = pageWord[pg] ?? flat.length; NAV.pg = pg; NAV.juz = juz.filter((x) => x < last).length; NAV.next.disabled = pg >= 604; NAV.prev.disabled = pg <= 1;
   NAV.mid.replaceChildren("Page " + pg, el("span", { textContent: " · Juz " + NAV.juz }), " ▾");
   save();
-  $("tFirst").setAttribute("aria-checked", P.first === "1"); $("tLoop").setAttribute("aria-checked", P.loop === "1"); $("tVowel").setAttribute("aria-checked", P.vowels === "1");
+  $("tFirst").setAttribute("aria-checked", P.first === "1"); $("tLoop").setAttribute("aria-checked", P.loop === "1");
 }
 /** Jump to a mushaf page. The whole page becomes the range. dir slides it in: 1 = the next page, coming from the left. */
 function goPage(n, dir = 0) {
@@ -208,7 +208,7 @@ function goTo(me, at, heard) {
 /** Start the engine on this round. from: the word to pick up at; replay: ms of sound it is about to hear a second time. */
 function hear(me, r, part, from = null, replay = 0) {
   const start = from === null ? part.range.from : { surah: r.words[from].s, ayah: r.words[from].a };
-  const ses = me.session = me.engine.startMemorization({ from: start, to: part.range.to }, { confirm: { after: "next-word" }, minConfidence: 0.6, pronunciation: P.vowels === "1" && { classes: ["short_vowel", "long_vowel", "vowel_length", "consonant_other", "missing_shadda"] } }), pcm = me.chunks, base = me.pcm / 16 - replay; let skip = replay * 16;
+  const ses = me.session = me.engine.startMemorization({ from: start, to: part.range.to }, { confirm: { after: "next-word" }, minConfidence: 0.6, pronunciation: { classes: ["short_vowel", "long_vowel", "vowel_length", "consonant_other", "missing_shadda"] } }), pcm = me.chunks, base = me.pcm / 16 - replay; let skip = replay * 16;
   ses.onAudio((x) => { if (skip > 0) { skip -= x.length; return; } const o = new Int16Array(x.length); for (let i = 0; i < x.length; i++) o[i] = Math.max(-1, Math.min(1, x[i])) * 32767; pcm.push(o); me.pcm += o.length; });
   ses.subscribe((e) => {
     if (me.session !== ses) return; const kind = e.type === "position" ? e.state : e.type; me.dbg.ev[kind] = (me.dbg.ev[kind] || 0) + 1;
@@ -299,12 +299,6 @@ function steps() {
   out.forEach((x, k) => { x.words = S.words.slice(x.off); x.len = stops[k] - x.off + 1; x.ends = stops.slice(k).map((e) => e - x.off); x.range.to = S.range.to; }); return out;
 }
 /* ---------- the switches ---------- */
-/** Off: vowel marks go away at once. On: they count from the next time the listener starts. */
-function flipVowel() {
-  P.vowels = P.vowels === "1" ? "0" : "1"; paintBar(); const r = S?.round; if (!r) return;
-  r.vowels = P.vowels === "1"; r.recheck(); if (r.done) return refresh(r);
-  if (r.vowels && S.session) status("Vowels will be checked from the next round");
-}
 function flipLoop() { P.loop = P.loop === "1" ? "0" : "1"; paintBar(); } // read at the end of a round, so nothing is interrupted
 /** Only reachable while resting, so it never starts the mic: back to the page, and Start uses the new setting. */
 function flipFirst() { P.first = P.first === "1" ? "0" : "1"; paintBar(); if (S?.round || S?.step) home(); }
@@ -436,9 +430,9 @@ async function boot() {
   document.addEventListener("keydown", (e) => { if (/^(INPUT|SELECT)$/.test(e.target.tagName) || e.altKey || e.metaKey || e.ctrlKey || !$("veil").hidden || S?.mic || (S?.round && !S.round.done)) return; if (e.key === "ArrowLeft") turn(1); if (e.key === "ArrowRight") turn(-1); });
   $("voice").replaceChildren(...RECITERS.map(([v, t]) => new Option(t, v))); $("voice").value = P.reciter;
   $("voice").onchange = (e) => { P.reciter = e.target.value; save(); if (S?.step && !S.round && S.mic) stepListen(); else if (playing) stopAudio(); }; // his turn right now? start the ayah over in the new voice
-  $("tFirst").onclick = flipFirst; $("tLoop").onclick = flipLoop; $("tVowel").onclick = flipVowel; $("bMic").onclick = micCard; $("bSaved").onclick = saved;
+  $("tFirst").onclick = flipFirst; $("tLoop").onclick = flipLoop; $("bMic").onclick = micCard; $("bSaved").onclick = saved;
   // On a phone, leaving the page ends the round. On a computer another window may just be on top, so keep listening.
   document.addEventListener("visibilitychange", () => { if (!matchMedia("(pointer: coarse)").matches) return; if (document.hidden && S?.mic && S.round && !S.round.done) finish().then(() => S && pause()); else if (document.hidden && S?.mic) { if (S.engine) pause(); } });
-  P.vowels ??= "1"; theme(); P.loop ??= P.mode === "loop" ? "1" : "0"; home(); if (TEST) window.__t = { get S() { return S; } };
+  delete P.vowels; theme(); P.loop ??= P.mode === "loop" ? "1" : "0"; home(); if (TEST) window.__t = { get S() { return S; } };
 }
 boot();
