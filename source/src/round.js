@@ -76,9 +76,10 @@ export class Round {
       const at = this.pos, here = this.move(o, i, begun);
       if (this.pos !== at && this.pos >= 0) this.t.set(this.pos, e.timeMs); // when each word was said, to play it back
       // Two words into the next ayah means the reader kept going, so keep going too.
-      while (this.goal < last && this.cur >= this.goal + 2) { this.goal = this.ends.find((x) => x > this.goal) ?? last; this.atEnd = 0; }
+      // Once the round is over the goal stays put, so late words never turn a finished ayah into an unfinished one.
+      while (!this.done && this.goal < last && this.cur >= this.goal + 2) { this.goal = this.ends.find((x) => x > this.goal) ?? last; this.atEnd = 0; }
       this.recheck(); const goal = this.goal;
-      if (here && i >= goal && this.cur >= goal - 1) { this.atEnd ||= Date.now(); if (full && e.audioMs - e.speechMs > (goal < last ? 1500 : 1100)) return true; }
+      if (here && i >= goal && this.cur >= goal - 1) { if (!this.atEnd || this.pos !== at) this.atEnd = Date.now(); if (full && e.audioMs - e.speechMs > (goal < last ? 2000 : 1100)) return true; }
       else if (i < goal - 1) this.atEnd = 0;
     }
     if (e.type === "checker") { this.events.set(e.id, e); this.recheck(); }

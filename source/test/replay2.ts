@@ -35,6 +35,8 @@ let red=0,org=0,non:string[]=[],tot=0; for(let k=2;k<=n1;k++) for(const f of [R(
 console.log("ONE AYAH swapped word:",tot,"red",red,"orange",org,"missed at word",non.join(" "));
 red=org=0;non=[]; for(let k=2;k<n1;k++){const r=one([P(R(5,1,1),R(5,1,k-1)),P(R(5,1,k+1),R(5,1,n1))]); if([k-2,k-1,k].some(x=>r.miss.has(x)))red++; else if([k-2,k-1,k].some(x=>r.maybe.has(x)))org++; else non.push(String(k));}
 console.log("ONE AYAH left-out word:",n1-2,"red",red,"orange",org,"missed at word",non.join(" "));
+for(const [name,nw] of [["1 word",1],["2 words",2],["4 words",4]] as any){ const s=T.startMemorization({from:{surah:5,ayah:1},to:{surah:5,ayah:3}},{confirm:{after:"next-word"}}); const r:any=new Round(words,()=>{},[n1-1,n1+51-1,words.length-1]); const go=(g:any,f:number)=>{const b=g.ph[0].start; for(let i=0;i<g.ph.length;i+=4) for(const e of s.pushEvidence({inventory:ix.inventoryId,frameMs:20,phonemes:g.ph.slice(i,i+4).map((p:any)=>({...p,start:p.start-b+f,end:p.end-b+f}))})) r.event(e); return f+g.ph.at(-1).end-b+3};
+const f=go(P(R(5,1,1),R(5,1,n1)),0); r.finish(); go(P(R(5,2,1),R(5,2,nw)),f+60); for(const e of s.endEvidence()) r.event(e); r.settle(); console.log("CUT: ended after ayah 1,",name,"of ayah 2 arrive late -> stopped",r.stopped,"clean",r.clean,"goal ok",r.goal===n1-1);}
 const r0=run([P(R(5,1,1),R(5,3,n3))]); console.log("clean read, oranges:",r0.maybe||"none"); console.log("rest of ayah 1 changed to 2:183, then ayah 2", run([P(R(5,1,1),R(5,1,5)),P(R(2,183,4),R(2,183,14)),P(R(5,2,1),R(5,2,20),20)],false));
 console.log("rest of ayah 1 changed, then stops", run([P(R(5,1,1),R(5,1,5)),P(R(2,183,4),R(2,183,14))],false));
 console.log("changed from the middle to 3:102, stops", run([P(R(5,1,1),R(5,1,3)),P(R(3,102,4),R(3,102,12))],false));
