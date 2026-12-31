@@ -1,4 +1,4 @@
-import { loadData, rangeWords, pageRange, pageOf, flat, pageWord, lines, wordAt, rangeName, ayahWords, names, counts } from "./data.js";
+import { loadData, rangeWords, pageRange, pageOf, flat, pageWord, juz, lines, wordAt, rangeName, ayahWords, names, counts } from "./data.js";
 import { db, save, day, logRound, logFirst, forget } from "./store.js";
 import { Round } from "./round.js";
 
@@ -51,16 +51,19 @@ function draw() {
     let at = pageWord[p - 1]; const frame = el("div", { className: "frame" }), top = flat[at];
     for (const l of lines[p - 1]) {
       if (l === "b") { frame.append(el("div", { className: "ln mid", textContent: ayahWords(1, 1).join(" ") })); continue; }
-      if (typeof l === "string") { frame.append(el("div", { className: "ln sname", textContent: names[+l.slice(1) - 1][1] })); continue; }
+      if (typeof l === "string") { frame.append(el("div", { className: "ln sname" }, el("b", { textContent: names[+l.slice(1) - 1][1] }))); continue; }
       const [n, kind] = Array.isArray(l) ? l : [l, 0], ln = el("div", { className: "ln" + (kind === 1 ? " mid" : "") }); if (kind > 1) ln.style.setProperty("--k", kind);
       for (const stop = at + n; at < stop; at++) {
-        const w = flat[at], i = at - start, on = at >= start && at < end, sp = el("span", { className: on ? "w" : "o", textContent: w.text }); ln.append(sp, " ");
+        const w = flat[at], i = at - start, on = at >= start && at < end, sp = el("span", { className: on ? "w" : "o", textContent: w.text });
+        if (w.pre) ln.append(el("span", { className: "gem", textContent: w.pre }), " ");
+        if (w.stop) sp.append(el("i", { className: "st", textContent: "\u00a0" + w.stop })); ln.append(sp, " ");
+        if (w.sajda) ln.append(el("span", { className: "gem", title: "Sajdah", textContent: "۩" }), " ");
         if (on) { sp.dataset.i = i; spans.push(sp); const k = w.s + ":" + w.a; if (!groups.has(k)) groups.set(k, group()); groups.get(k).list.push(sp); }
-        if (w.end) ln.append(el("span", { className: on ? "n" : "n o", textContent: "\u06dd" + digits(w.a) }), " ");
+        if (w.end) ln.append(el("span", { className: on ? "n" : "n o" }, el("b", { textContent: digits(w.a) })), " ");
       }
       frame.append(ln);
     }
-    box.append(el("section", { className: "pg" + (p < 3 ? " open" : "") }, el("div", { className: "ph" }, el("span", { textContent: names[top.s - 1][1] }), el("span", { textContent: digits(p) })), frame));
+    box.append(el("section", { className: "pg" + (p < 3 ? " open" : "") }, el("div", { className: "ph" }, el("span", { textContent: names[top.s - 1][1] }), el("span", { textContent: "الجُزۡءُ " + digits(juz.filter((x) => x <= pageWord[p - 1]).length) })), frame, el("div", { className: "pn" }, el("b", { textContent: digits(p) }))));
   }
 }
 /** An ayah runs over several lines, so it is handled as a list of words. */

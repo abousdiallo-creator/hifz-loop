@@ -77,4 +77,5 @@ Please check updates at: https://tanzil.net/updates/
 
 Page lines: Madani mushaf (1405H layout), line numbers from github.com/zonetecde/mushaf-layout (Quran.com data).
 onnxruntime-web: MIT, Microsoft.
-Fonts: Amiri Quran and Readex Pro, SIL Open Font License 1.1.
+Quran font and shown text: KFGQPC HAFS Uthmanic Script, King Fahd Glorious Quran Printing Complex, unmodified (see fonts/KFGQPC-LICENSE.txt), text and stop signs as indexed by Quran.ws.
+Readex Pro: SIL Open Font License 1.1.

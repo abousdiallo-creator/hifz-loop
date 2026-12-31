@@ -11,16 +11,26 @@ var __export = (target, all) => {
 };
 
 // src/data.js
-var ref, pages, names, lines, flat = [], pageWord = [], first = /* @__PURE__ */ new Map(), ayahs = /* @__PURE__ */ new Map(), counts = [];
+var ref, pages, names, lines, flat = [], pageWord = [], juz = [], first = /* @__PURE__ */ new Map(), ayahs = /* @__PURE__ */ new Map(), counts = [];
 async function loadData() {
   let get = async (u) => {
     let r = await fetch(u);
     if (!r.ok) throw new Error(u + " " + r.status);
     return r.json();
-  };
-  [ref, pages, names, lines] = await Promise.all([get("data/ref.json"), get("data/pages.json"), get("data/surahs.json"), get("data/lines.json")]);
+  }, disp;
+  [ref, pages, names, lines, disp] = await Promise.all([get("data/ref.json"), get("data/pages.json"), get("data/surahs.json"), get("data/lines.json"), get("data/disp.json")]);
+  let shown = disp.w.split(" ");
   for (let [s, a, ids] of ref.packedAyahs)
-    ayahs.set(s + ":" + a, ids.map((i) => ref.dict[i][0])), counts[s] = a, first.set(s + ":" + a, flat.length), ids.forEach((d, i) => flat.push({ s, a, text: ref.dict[d][0], end: i === ids.length - 1 }));
+    ayahs.set(s + ":" + a, ids.map((i) => ref.dict[i][0])), counts[s] = a, first.set(s + ":" + a, flat.length), ids.forEach((d, i) => flat.push({ s, a, text: shown[flat.length], end: i === ids.length - 1 }));
+  for (let [i, t] of disp.marks) {
+    let w = flat[i], sign = disp.signs[t];
+    disp.before.includes(t) ? w.pre = sign : sign === "\u06E9" ? w.sajda = !0 : w.stop = (w.stop || "") + sign;
+  }
+  juz.push(...disp.juz);
+  for (let [k, ids] of ayahs) {
+    let i = first.get(k);
+    ayahs.set(k, ids.map((_, n) => shown[i + n]));
+  }
   let at = 0;
   for (let p of lines) {
     pageWord.push(at);
@@ -58,6 +68,7 @@ export {
   lines,
   flat,
   pageWord,
+  juz,
   counts,
   loadData,
   wordAt,

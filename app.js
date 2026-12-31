@@ -2,6 +2,7 @@ import {
   ayahWords,
   counts,
   flat,
+  juz,
   lines,
   loadData,
   names,
@@ -11,7 +12,7 @@ import {
   rangeName,
   rangeWords,
   wordAt
-} from "./chunk-CNTUHOD6.js";
+} from "./chunk-TNTZ2YIF.js";
 
 // src/store.js
 var KEY = "hifzloop.v1", GAPS = [1, 1, 3, 7, 14, 30], db = { prefs: { by: "ayah", surah: 5, from: 1, to: 1, page: 106, first: "1", reciter: "Husary_128kbps" }, ranges: {} };
@@ -270,23 +271,23 @@ function draw() {
         continue;
       }
       if (typeof l == "string") {
-        frame.append(el("div", { className: "ln sname", textContent: names[+l.slice(1) - 1][1] }));
+        frame.append(el("div", { className: "ln sname" }, el("b", { textContent: names[+l.slice(1) - 1][1] })));
         continue;
       }
       let [n, kind] = Array.isArray(l) ? l : [l, 0], ln = el("div", { className: "ln" + (kind === 1 ? " mid" : "") });
       kind > 1 && ln.style.setProperty("--k", kind);
       for (let stop = at + n; at < stop; at++) {
         let w = flat[at], i = at - start, on = at >= start && at < end, sp = el("span", { className: on ? "w" : "o", textContent: w.text });
-        if (ln.append(sp, " "), on) {
+        if (w.pre && ln.append(el("span", { className: "gem", textContent: w.pre }), " "), w.stop && sp.append(el("i", { className: "st", textContent: "\xA0" + w.stop })), ln.append(sp, " "), w.sajda && ln.append(el("span", { className: "gem", title: "Sajdah", textContent: "\u06E9" }), " "), on) {
           sp.dataset.i = i, spans.push(sp);
           let k = w.s + ":" + w.a;
           groups.has(k) || groups.set(k, group()), groups.get(k).list.push(sp);
         }
-        w.end && ln.append(el("span", { className: on ? "n" : "n o", textContent: "\u06DD" + digits(w.a) }), " ");
+        w.end && ln.append(el("span", { className: on ? "n" : "n o" }, el("b", { textContent: digits(w.a) })), " ");
       }
       frame.append(ln);
     }
-    box.append(el("section", { className: "pg" + (p < 3 ? " open" : "") }, el("div", { className: "ph" }, el("span", { textContent: names[top.s - 1][1] }), el("span", { textContent: digits(p) })), frame));
+    box.append(el("section", { className: "pg" + (p < 3 ? " open" : "") }, el("div", { className: "ph" }, el("span", { textContent: names[top.s - 1][1] }), el("span", { textContent: "\u0627\u0644\u062C\u064F\u0632\u06E1\u0621\u064F " + digits(juz.filter((x) => x <= pageWord[p - 1]).length) })), frame, el("div", { className: "pn" }, el("b", { textContent: digits(p) }))));
   }
 }
 var group = () => {
@@ -324,7 +325,7 @@ async function begin(input, find = !1) {
     newRound();
   }
 }
-var L = null, lib = import("./listen-AQ3JTOEF.js").then((m) => L = m, () => {
+var L = null, lib = import("./listen-RUYYDULP.js").then((m) => L = m, () => {
 }), await0 = () => {
   if (!L) throw new Error("loading");
   return L;
@@ -666,7 +667,7 @@ function report(r, g) {
     let i = r.idx(e.location);
     return (i === void 0 ? "outside" : e.location.ayah + ":" + e.location.word + " " + r.words[i].text) + " " + e.errorClass.replace("_", " ") + " (" + e.state + ")";
   });
-  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 12.";
+  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 13.";
 }
 var foot2 = (r) => el("div", { className: "two" }, small("Stop", home), ...S.input === "mic" ? [heard(r)] : []), small = (t, fn) => el("button", { className: "small", textContent: t, onclick: fn }), heard = (r) => small("See my mistakes", () => mistakes(r));
 function mistakes(r) {

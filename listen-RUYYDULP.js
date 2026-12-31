@@ -2,7 +2,7 @@ import {
   __export,
   __require,
   ref
-} from "./chunk-CNTUHOD6.js";
+} from "./chunk-TNTZ2YIF.js";
 
 // node_modules/onnxruntime-web/dist/ort.wasm.bundle.min.mjs
 var ort_wasm_bundle_min_exports = {};
