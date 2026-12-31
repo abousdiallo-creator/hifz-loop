@@ -7,7 +7,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(executable_path="/usr/bin/google-chrome",args=["--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream"])
     c=b.new_context(viewport={"width":390,"height":844},device_scale_factor=2,is_mobile=True,has_touch=True); g=c.new_page()
     g.on("console",lambda m:print("LOG",m.type,m.text[:300]) if m.type in("error","warning") else None); g.on("pageerror",lambda e:print("ERR",e))
-    g.goto("http://localhost:8123/"); g.add_script_tag(url="synth.js"); g.wait_for_selector("#surah option",state="attached"); g.wait_for_timeout(600); g.screenshot(path="s_home.png",full_page=True)
+    g.goto("http://localhost:8123/"); g.add_script_tag(url="synth.js"); g.wait_for_selector("#surah option",state="attached"); g.wait_for_timeout(600); g.select_option("#to","3"); g.screenshot(path="s_home.png",full_page=True)
     # learn mode 5:1-3 with a wrong and an omitted word
     g.click("#start"); g.wait_for_function("()=>window.__t.S&&__t.S.round",timeout=20000); g.wait_for_timeout(1500); print("start",g.evaluate(CNT))
     g.wait_for_timeout(3000); print("mic state",g.evaluate("()=>[__t.S.dbg,__t.S.wait,__t.S.mic.label]")); print("mic audio chunks",g.evaluate("()=>__t.S.chunks.length")); g.screenshot(path="s_listen.png")
@@ -33,6 +33,6 @@ with sync_playwright() as p:
     for _ in range(9): g.click("text=Next word")
     g.click("text=I missed it"); print("tap",g.evaluate(CNT)); g.screenshot(path="s_page.png"); g.click("#back")
     print("overflow",g.evaluate("()=>document.documentElement.scrollWidth")); 
-    d=b.new_context(viewport={"width":390,"height":844},color_scheme="dark",device_scale_factor=2).new_page(); d.goto("http://localhost:8123/"); d.wait_for_selector("#surah option",state="attached"); d.click("text=Practice by tapping"); [d.click("text=Next word") for _ in range(5)]; d.click("text=I missed it"); d.wait_for_timeout(400); d.screenshot(path="s_dark.png")
+    d=b.new_context(viewport={"width":390,"height":844},color_scheme="dark",device_scale_factor=2).new_page(); d.goto("http://localhost:8123/"); d.wait_for_selector("#surah option",state="attached"); d.select_option("#to","3"); d.click("text=Practice by tapping"); [d.click("text=Next word") for _ in range(5)]; d.click("text=I missed it"); d.wait_for_timeout(400); d.screenshot(path="s_dark.png")
     b.close()
 srv.kill()

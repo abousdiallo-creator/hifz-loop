@@ -6,13 +6,15 @@ export class Round {
   constructor(words, onChange) {
     this.words = words; this.at = new Map(words.map((w, i) => [w.s + ":" + w.a + ":" + w.w, i])); this.bare = words.map((w) => bare(w.text));
     this.st = words.map(() => "hid"); this.miss = new Map(); this.maybe = new Map(); this.hints = new Set(); this.events = new Map();
-    this.cur = -1; this.far = null; this.offs = new Map(); this.sup = new Map(); this.away = null; this.onChange = onChange; this.done = false; this.settled = false; this.atEnd = 0; this.last = words.length - 1;
+    this.cur = -1; this.pos = -1; this.back = null; this.far = null; this.offs = new Map(); this.sup = new Map(); this.away = null; this.onChange = onChange; this.done = false; this.settled = false; this.atEnd = 0; this.last = words.length - 1;
   }
   idx(r) { return r ? this.at.get(r.surah + ":" + r.ayah + ":" + r.word) : undefined; }
   reveal(from, to) { for (let k = Math.max(0, from); k <= to; k++) if (this.st[k] === "hid") { this.st[k] = "show"; this.onChange(k); } }
   /** Fill up to word i and stand there. */
-  show(i) { this.reveal(this.cur + 1, i); if (i > this.cur) this.cur = i; this.far = null; }
-  hint() { const i = this.st.indexOf("hid", this.cur + 1); if (i < 0) return; this.hints.add(i); this.st[i] = "hint"; this.cur = i; this.onChange(i); }
+  show(i) { this.reveal(this.cur + 1, i); if (i > this.cur) this.cur = i; this.stand(this.cur); this.far = null; }
+  /** The word the voice is on right now. It can be behind the furthest word when the reader goes back. */
+  stand(i) { const old = this.pos; this.back = null; if (old === i) return; this.pos = i; if (old >= 0) this.onChange(old); if (i >= 0) this.onChange(i); }
+  hint() { const i = this.st.indexOf("hid", this.cur + 1); if (i < 0) return; this.hints.add(i); this.st[i] = "hint"; this.cur = i; this.stand(i); this.onChange(i); }
   mark(i, why) { this.miss.set(i, why); this.onChange(i); }
   unmark(i) { this.miss.delete(i); this.onChange(i); }
   /** The same words said near where the reader already is, e.g. two ayahs with the same opening. */
@@ -23,7 +25,12 @@ export class Round {
   }
   move(o, i, full) {
     const to = full ? i : i - 1, s = this.idx(o.span.start) ?? i, sure = o.per === undefined || o.per <= 0.34;
-    if (i <= this.cur) { this.far = null; return true; }
+    if (i <= this.cur) {
+      this.far = null;
+      // Going back: a few words is believed at once, further back needs two updates in a row there.
+      if (Math.abs(i - this.pos) <= NEAR || (this.back !== null && i >= this.back && i - this.back <= 2)) { if (full && this.st[i] === "hid") this.reveal(i, i); this.stand(i); } else this.back = i;
+      return true;
+    }
     if (to <= this.cur + NEAR) { this.show(to); return true; }
     // One update can cover several words, as long as it carries on from where we are.
     if (s <= this.cur + 1 && to - this.cur <= 12 && sure) { this.show(to); return true; }
@@ -34,7 +41,7 @@ export class Round {
     if (e >= 0) { if (e > this.cur) { const f = this.far; this.show(e); this.far = f; } return false; }
     if (!sure || i - this.far.start + 1 < RUN) return false;
     // They really went on from here. A short part left out shows in red now; a long one stays hidden until the end.
-    const from = this.cur + 1, till = this.far.start - 1; this.reveal(this.far.start, to); this.cur = to; this.far = null;
+    const from = this.cur + 1, till = this.far.start - 1; this.reveal(this.far.start, to); this.cur = to; this.stand(to); this.far = null;
     if (till >= from && till - from < 12) { for (let k = from; k <= till; k++) if (this.st[k] === "hid") this.offs.set(k, "skipped_passage"); this.reveal(from, till); }
     return true;
   }
@@ -43,7 +50,7 @@ export class Round {
     const i = this.cur + 1; if (i > this.last || this.cur < 0) return;
     if (where) this.where = where;
     if (!this.offs.has(i)) { this.offs.set(i, "off"); this.reveal(i, i); this.where = where || null; }
-    this.away = i;
+    this.away = i; this.stand(i);
   }
   /** Returns true when the last word of the range has been recited. */
   event(e) {
@@ -76,7 +83,8 @@ export class Round {
     const want = new Map(), maybe = new Map();
     for (const e of this.events.values()) {
       const i = this.idx(e.location); if (i === undefined || (i > this.cur && this.st[i] === "hid")) continue;
-      if (e.state !== "confirmed" && !(e.state === "suspected" && e.due)) { if (e.state === "uncertain" && e.errorClass !== "skipped_passage" && this.st[i] !== "hid") maybe.set(i, e.errorClass); continue; }
+      if (e.state !== "confirmed" && !(e.state === "suspected" && e.due)) { // Not sure yet, or never sure: orange, as soon as the reader has moved on.
+        if ((e.state === "uncertain" || (e.state === "suspected" && i < this.cur)) && e.errorClass !== "skipped_passage" && this.st[i] !== "hid") maybe.set(i, e.errorClass); continue; }
       if (e.errorClass === "skipped_passage") { for (let k = i; k < this.cur && this.st[k] === "hid"; k++) want.set(k, e.errorClass); }
       else { if (this.st[i] === "hid") { if (e.errorClass !== "omitted_word") continue; this.reveal(i, i); } want.set(i, e.errorClass); }
     }
@@ -84,16 +92,18 @@ export class Round {
     if (this.settled) this.st.forEach((s, k) => { if (this.gap?.has(k)) want.set(k, "skipped_passage"); });
     for (const [k, why] of this.miss) if (why !== "self" && !want.has(k)) this.unmark(k);
     for (const [k, why] of want) if (!this.miss.has(k) && !this.cleared?.has(k)) this.mark(k, why);
-    // A word we moved past while hearing less than half of its sounds.
-    for (const [k, v] of this.sup) if (v < 0.5 && k < this.cur - 1 && this.st[k] === "show" && !maybe.has(k) && !this.miss.has(k - 1) && !this.miss.has(k + 1)) maybe.set(k, "unclear");
+    // A word we moved past without hearing most of its sounds.
+    for (const [k, v] of this.sup) if (v < 0.65 && (k < this.cur - 1 || (this.settled && !this.stopped)) && this.st[k] === "show" && !maybe.has(k) && !this.miss.has(k - 1) && !this.miss.has(k + 1)) maybe.set(k, "unclear");
+    // The end of the range has no next word to confirm it, so be strict there.
+    if (this.settled && !this.stopped && !this.sup.has(this.last) && this.sup.size && this.st[this.last] === "show" && !this.miss.has(this.last)) maybe.set(this.last, "unclear");
     const old = this.maybe; this.maybe = new Map([...maybe].filter(([k]) => !this.miss.has(k) && !this.cleared?.has(k)));
     for (const k of new Set([...old.keys(), ...this.maybe.keys()])) this.onChange(k);
   }
   clear(i) { (this.cleared ??= new Set()).add(i); this.maybe.delete(i); this.unmark(i); }
-  finish() { this.done = true; }
+  finish() { this.done = true; this.stand(-1); }
   /** After the engine's last word: anything still hidden before the furthest word was skipped. */
   settle() {
-    if (this.atEnd) this.show(this.last);
+    if (this.atEnd) this.show(this.last); this.stand(-1);
     let top = this.last; while (top >= 0 && this.st[top] === "hid") top--;
     this.gap = new Set(); for (let k = 0; k < top; k++) if (this.st[k] === "hid") this.gap.add(k);
     this.settled = true; this.reveal(0, top); this.reached = top + 1; this.stopped = top < this.last; this.recheck();

@@ -9,7 +9,7 @@ import {
 } from "./chunk-Q6A357KU.js";
 
 // src/store.js
-var KEY = "hifzloop.v1", GAPS = [1, 1, 3, 7, 14, 30], db = { prefs: { by: "ayah", surah: 5, from: 1, to: 3, page: 106, mode: "learn", stop: "1", reciter: "Husary_128kbps" }, ranges: {} };
+var KEY = "hifzloop.v1", GAPS = [1, 1, 3, 7, 14, 30], db = { prefs: { by: "ayah", surah: 5, from: 1, to: 1, page: 106, mode: "learn", stop: "1", reciter: "Husary_128kbps" }, ranges: {} };
 try {
   let d = JSON.parse(localStorage.getItem(KEY));
   d && (Object.assign(db.prefs, d.prefs), db.ranges = d.ranges || {});
@@ -35,7 +35,7 @@ var forget = (range2) => {
 // src/round.js
 var bare = (t) => t.replace(/[^\u0621-\u064a\u0671]/g, "").replace(/[\u0622\u0623\u0625\u0671]/g, "\u0627"), Round = class {
   constructor(words, onChange) {
-    this.words = words, this.at = new Map(words.map((w, i) => [w.s + ":" + w.a + ":" + w.w, i])), this.bare = words.map((w) => bare(w.text)), this.st = words.map(() => "hid"), this.miss = /* @__PURE__ */ new Map(), this.maybe = /* @__PURE__ */ new Map(), this.hints = /* @__PURE__ */ new Set(), this.events = /* @__PURE__ */ new Map(), this.cur = -1, this.far = null, this.offs = /* @__PURE__ */ new Map(), this.sup = /* @__PURE__ */ new Map(), this.away = null, this.onChange = onChange, this.done = !1, this.settled = !1, this.atEnd = 0, this.last = words.length - 1;
+    this.words = words, this.at = new Map(words.map((w, i) => [w.s + ":" + w.a + ":" + w.w, i])), this.bare = words.map((w) => bare(w.text)), this.st = words.map(() => "hid"), this.miss = /* @__PURE__ */ new Map(), this.maybe = /* @__PURE__ */ new Map(), this.hints = /* @__PURE__ */ new Set(), this.events = /* @__PURE__ */ new Map(), this.cur = -1, this.pos = -1, this.back = null, this.far = null, this.offs = /* @__PURE__ */ new Map(), this.sup = /* @__PURE__ */ new Map(), this.away = null, this.onChange = onChange, this.done = !1, this.settled = !1, this.atEnd = 0, this.last = words.length - 1;
   }
   idx(r) {
     return r ? this.at.get(r.surah + ":" + r.ayah + ":" + r.word) : void 0;
@@ -45,11 +45,16 @@ var bare = (t) => t.replace(/[^\u0621-\u064a\u0671]/g, "").replace(/[\u0622\u062
   }
   /** Fill up to word i and stand there. */
   show(i) {
-    this.reveal(this.cur + 1, i), i > this.cur && (this.cur = i), this.far = null;
+    this.reveal(this.cur + 1, i), i > this.cur && (this.cur = i), this.stand(this.cur), this.far = null;
+  }
+  /** The word the voice is on right now. It can be behind the furthest word when the reader goes back. */
+  stand(i) {
+    let old = this.pos;
+    this.back = null, old !== i && (this.pos = i, old >= 0 && this.onChange(old), i >= 0 && this.onChange(i));
   }
   hint() {
     let i = this.st.indexOf("hid", this.cur + 1);
-    i < 0 || (this.hints.add(i), this.st[i] = "hint", this.cur = i, this.onChange(i));
+    i < 0 || (this.hints.add(i), this.st[i] = "hint", this.cur = i, this.stand(i), this.onChange(i));
   }
   mark(i, why) {
     this.miss.set(i, why), this.onChange(i);
@@ -70,7 +75,7 @@ var bare = (t) => t.replace(/[^\u0621-\u064a\u0671]/g, "").replace(/[\u0622\u062
   move(o, i, full) {
     let to = full ? i : i - 1, s = this.idx(o.span.start) ?? i, sure = o.per === void 0 || o.per <= 0.34;
     if (i <= this.cur)
-      return this.far = null, !0;
+      return this.far = null, Math.abs(i - this.pos) <= 3 || this.back !== null && i >= this.back && i - this.back <= 2 ? (full && this.st[i] === "hid" && this.reveal(i, i), this.stand(i)) : this.back = i, !0;
     if (to <= this.cur + 3)
       return this.show(to), !0;
     if (s <= this.cur + 1 && to - this.cur <= 12 && sure)
@@ -86,7 +91,7 @@ var bare = (t) => t.replace(/[^\u0621-\u064a\u0671]/g, "").replace(/[\u0622\u062
     }
     if (!sure || i - this.far.start + 1 < 5) return !1;
     let from = this.cur + 1, till = this.far.start - 1;
-    if (this.reveal(this.far.start, to), this.cur = to, this.far = null, till >= from && till - from < 12) {
+    if (this.reveal(this.far.start, to), this.cur = to, this.stand(to), this.far = null, till >= from && till - from < 12) {
       for (let k = from; k <= till; k++) this.st[k] === "hid" && this.offs.set(k, "skipped_passage");
       this.reveal(from, till);
     }
@@ -95,7 +100,7 @@ var bare = (t) => t.replace(/[^\u0621-\u064a\u0671]/g, "").replace(/[\u0622\u062
   /** The reader is saying something else: show the word that should have come next, in red. */
   off(where) {
     let i = this.cur + 1;
-    i > this.last || this.cur < 0 || (where && (this.where = where), this.offs.has(i) || (this.offs.set(i, "off"), this.reveal(i, i), this.where = where || null), this.away = i);
+    i > this.last || this.cur < 0 || (where && (this.where = where), this.offs.has(i) || (this.offs.set(i, "off"), this.reveal(i, i), this.where = where || null), this.away = i, this.stand(i));
   }
   /** Returns true when the last word of the range has been recited. */
   event(e) {
@@ -131,7 +136,7 @@ var bare = (t) => t.replace(/[^\u0621-\u064a\u0671]/g, "").replace(/[\u0622\u062
       let i = this.idx(e.location);
       if (!(i === void 0 || i > this.cur && this.st[i] === "hid")) {
         if (e.state !== "confirmed" && !(e.state === "suspected" && e.due)) {
-          e.state === "uncertain" && e.errorClass !== "skipped_passage" && this.st[i] !== "hid" && maybe.set(i, e.errorClass);
+          (e.state === "uncertain" || e.state === "suspected" && i < this.cur) && e.errorClass !== "skipped_passage" && this.st[i] !== "hid" && maybe.set(i, e.errorClass);
           continue;
         }
         if (e.errorClass === "skipped_passage")
@@ -151,7 +156,8 @@ var bare = (t) => t.replace(/[^\u0621-\u064a\u0671]/g, "").replace(/[\u0622\u062
     });
     for (let [k, why] of this.miss) why !== "self" && !want.has(k) && this.unmark(k);
     for (let [k, why] of want) !this.miss.has(k) && !this.cleared?.has(k) && this.mark(k, why);
-    for (let [k, v] of this.sup) v < 0.5 && k < this.cur - 1 && this.st[k] === "show" && !maybe.has(k) && !this.miss.has(k - 1) && !this.miss.has(k + 1) && maybe.set(k, "unclear");
+    for (let [k, v] of this.sup) v < 0.65 && (k < this.cur - 1 || this.settled && !this.stopped) && this.st[k] === "show" && !maybe.has(k) && !this.miss.has(k - 1) && !this.miss.has(k + 1) && maybe.set(k, "unclear");
+    this.settled && !this.stopped && !this.sup.has(this.last) && this.sup.size && this.st[this.last] === "show" && !this.miss.has(this.last) && maybe.set(this.last, "unclear");
     let old = this.maybe;
     this.maybe = new Map([...maybe].filter(([k]) => !this.miss.has(k) && !this.cleared?.has(k)));
     for (let k of /* @__PURE__ */ new Set([...old.keys(), ...this.maybe.keys()])) this.onChange(k);
@@ -160,11 +166,11 @@ var bare = (t) => t.replace(/[^\u0621-\u064a\u0671]/g, "").replace(/[\u0622\u062
     (this.cleared ??= /* @__PURE__ */ new Set()).add(i), this.maybe.delete(i), this.unmark(i);
   }
   finish() {
-    this.done = !0;
+    this.done = !0, this.stand(-1);
   }
   /** After the engine's last word: anything still hidden before the furthest word was skipped. */
   settle() {
-    this.atEnd && this.show(this.last);
+    this.atEnd && this.show(this.last), this.stand(-1);
     let top = this.last;
     for (; top >= 0 && this.st[top] === "hid"; ) top--;
     this.gap = /* @__PURE__ */ new Set();
@@ -239,7 +245,7 @@ function draw() {
 }
 var paint = (r, i) => {
   let c = spans[i].classList;
-  c.toggle("hid", r.st[i] === "hid"), c.toggle("hint", r.st[i] === "hint" && !r.miss.has(i)), c.toggle("miss", r.miss.has(i)), c.toggle("maybe", r.maybe.has(i) && !r.miss.has(i));
+  c.toggle("hid", r.st[i] === "hid"), c.toggle("hint", r.st[i] === "hint" && !r.miss.has(i)), c.toggle("here", !r.done && r.pos === i), c.toggle("miss", r.miss.has(i)), c.toggle("maybe", r.maybe.has(i) && !r.miss.has(i));
 }, paintAll = (r) => spans.forEach((_, i) => paint(r, i)), status = (t) => {
   $("status").textContent = t;
 };
@@ -306,10 +312,10 @@ function newRound() {
       pcm.push(o);
     }), ses.subscribe((e) => {
       me.dbg.ev[e.type === "position" ? e.state : e.type] = (me.dbg.ev[e.type === "position" ? e.state : e.type] || 0) + 1;
-      let before = r.cur, end = r.event(e);
+      let before = r.cur, was = r.pos, end = r.event(e);
       if (!(S !== me || S.round !== r)) {
         if (r.done) return refresh(r);
-        r.cur > before && (me.lastWord = Date.now(), e.timeMs && me.dbg.late.push(me.dbg.sec * 1e3 - e.timeMs), follow(r.cur)), end && finish();
+        r.cur > before && (me.lastWord = Date.now(), e.timeMs && me.dbg.late.push(me.dbg.sec * 1e3 - e.timeMs)), r.pos !== was && r.pos >= 0 && (me.lastWord = Date.now(), follow(r.pos)), end && finish();
       }
     }), S.mic.onAudio = (d, rate) => {
       if (S !== me || S.round !== r || r.done) return;
@@ -421,13 +427,16 @@ function pause() {
     row(el("button", { className: "fill", textContent: clean ? "One more round" : "Try again", onclick: again }), el("button", { textContent: "Done for now", onclick: home }))
   );
 }
-var row = (...b) => el("div", { className: "btns" }, ...b), dock = (...k) => $("dock").replaceChildren(...k), avg = (a) => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : 0;
+var row = (...b) => el("div", { className: "btns" }, ...b), dock = (...k) => $("dock").replaceChildren(...k), mine = (r) => {
+  let t = (k) => r.words[k].a + ":" + r.words[k].w + " " + r.words[k].text, a = [...r.miss].filter(([, w]) => w === "self").map(([k]) => t(k)), b = [...r.cleared || []].map(t);
+  return (a.length ? ". It missed: " + a.join("; ") : "") + (b.length ? ". Wrong marks: " + b.join("; ") : "");
+}, avg = (a) => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : 0;
 function report(r, g) {
   let marks = [...r.events.values()].map((e) => {
     let i = r.idx(e.location);
     return (i === void 0 ? "outside" : e.location.ayah + ":" + e.location.word + " " + r.words[i].text) + " " + e.errorClass.replace("_", " ") + " (" + e.state + ")";
   });
-  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most. Suspected: " + (marks.join("; ") || "nothing") + ". Version 3.";
+  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most. Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 4.";
 }
 async function micCard() {
   let me = S, list = [];
@@ -519,9 +528,13 @@ async function boot() {
     return;
   }
   $("surah").replaceChildren(...names.map((n, i) => new Option(i + 1 + ". " + n[0] + "  " + n[1], i + 1))), $("surah").value = P.surah, $("reciter").replaceChildren(...RECITERS.map(([v, t]) => new Option(t, v))), $("reciter").value = P.reciter, $("page").value = P.page, fillAyahs(), $("surah").onchange = (e) => {
-    P.surah = +e.target.value, P.from = 1, P.to = Math.min(3, counts[P.surah]), fillAyahs(), paintHome();
+    P.surah = +e.target.value, P.from = P.to = 1, fillAyahs(), paintHome();
   }, $("from").onchange = (e) => {
-    P.from = +e.target.value, fillAyahs(), paintHome();
+    {
+      let one = P.from === P.to;
+      P.from = +e.target.value, one && (P.to = P.from);
+    }
+    fillAyahs(), paintHome();
   }, $("to").onchange = (e) => {
     P.to = +e.target.value, paintHome();
   }, $("page").onchange = (e) => {

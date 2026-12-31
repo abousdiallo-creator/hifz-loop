@@ -58,7 +58,7 @@ function draw() {
     if (w.w === ayahWords(w.s, w.a).length) g.append(el("span", { className: "n", textContent: "\u06dd" + String(w.a).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]) }), " ");
   });
 }
-const paint = (r, i) => { const c = spans[i].classList; c.toggle("hid", r.st[i] === "hid"); c.toggle("hint", r.st[i] === "hint" && !r.miss.has(i)); c.toggle("miss", r.miss.has(i)); c.toggle("maybe", r.maybe.has(i) && !r.miss.has(i)); };
+const paint = (r, i) => { const c = spans[i].classList; c.toggle("hid", r.st[i] === "hid"); c.toggle("hint", r.st[i] === "hint" && !r.miss.has(i)); c.toggle("here", !r.done && r.pos === i); c.toggle("miss", r.miss.has(i)); c.toggle("maybe", r.maybe.has(i) && !r.miss.has(i)); };
 const paintAll = (r) => spans.forEach((_, i) => paint(r, i));
 const status = (t) => { $("status").textContent = t; };
 function follow(i) { const b = spans[i].getBoundingClientRect(); if (b.bottom > innerHeight - $("dock").offsetHeight - 50 || b.top < 90) scrollBy({ top: b.top - innerHeight * .35, behavior: "smooth" }); }
@@ -111,10 +111,10 @@ function newRound() {
     ses.onAudio((x) => { const o = new Int16Array(x.length); for (let i = 0; i < x.length; i++) o[i] = Math.max(-1, Math.min(1, x[i])) * 32767; pcm.push(o); });
     ses.subscribe((e) => {
       me.dbg.ev[e.type === "position" ? e.state : e.type] = (me.dbg.ev[e.type === "position" ? e.state : e.type] || 0) + 1;
-      const before = r.cur, end = r.event(e);
+      const before = r.cur, was = r.pos, end = r.event(e);
       if (S !== me || S.round !== r) return; // late results from a finished round still count
       if (r.done) return refresh(r);
-      if (r.cur > before) { me.lastWord = Date.now(); if (e.timeMs) me.dbg.late.push(me.dbg.sec * 1000 - e.timeMs); follow(r.cur); } if (end) finish();
+      if (r.cur > before) { me.lastWord = Date.now(); if (e.timeMs) me.dbg.late.push(me.dbg.sec * 1000 - e.timeMs); } if (r.pos !== was && r.pos >= 0) { me.lastWord = Date.now(); follow(r.pos); } if (end) finish();
     });
     S.mic.onAudio = TEST && window.__mute ? null : (d, rate) => { if (S !== me || S.round !== r || r.done) return; const ms = d.length / rate * 1000; me.wait += ms; me.dbg.sec += ms / 1000; const t = performance.now(), alone = me.wait <= ms + 1; ses.pushAudio(d, rate).then(() => { me.wait -= ms; const took = performance.now() - t; if (alone && took > 4) me.dbg.think.push(took); }).catch((e) => { if (S === me && !r.done) { home(); micFail(e); } }); };
     me.lastWord = me.loudAt = me.t0 = Date.now(); const meter = el("i"), say = el("small", { textContent: "Go ahead, I'm listening." });
@@ -178,10 +178,11 @@ function pause() {
 }
 const row = (...b) => el("div", { className: "btns" }, ...b), dock = (...k) => $("dock").replaceChildren(...k);
 
+const mine = (r) => { const t = (k) => r.words[k].a + ":" + r.words[k].w + " " + r.words[k].text, a = [...r.miss].filter(([, w]) => w === "self").map(([k]) => t(k)), b = [...(r.cleared || [])].map(t); return (a.length ? ". It missed: " + a.join("; ") : "") + (b.length ? ". Wrong marks: " + b.join("; ") : ""); };
 const avg = (a) => (a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : 0);
 function report(r, g) {
   const marks = [...r.events.values()].map((e) => { const i = r.idx(e.location); return (i === undefined ? "outside" : e.location.ayah + ":" + e.location.word + " " + r.words[i].text) + " " + e.errorClass.replace("_", " ") + " (" + e.state + ")"; });
-  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1000).toFixed(1) + "s behind at most. Suspected: " + (marks.join("; ") || "nothing") + ". Version " + VERSION + ".";
+  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1000).toFixed(1) + "s behind at most. Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version " + VERSION + ".";
 }
 /* mic picker, with a small report to help find problems */
 async function micCard() {
@@ -236,8 +237,8 @@ async function boot() {
   try { await loadData(); } catch (e) { console.error(e); $("previewNote").textContent = "The Quran text didn't load. Check your internet and reload."; return; }
   $("surah").replaceChildren(...names.map((n, i) => new Option(i + 1 + ". " + n[0] + "  " + n[1], i + 1))); $("surah").value = P.surah;
   $("reciter").replaceChildren(...RECITERS.map(([v, t]) => new Option(t, v))); $("reciter").value = P.reciter; $("page").value = P.page; fillAyahs();
-  $("surah").onchange = (e) => { P.surah = +e.target.value; P.from = 1; P.to = Math.min(3, counts[P.surah]); fillAyahs(); paintHome(); };
-  $("from").onchange = (e) => { P.from = +e.target.value; fillAyahs(); paintHome(); };
+  $("surah").onchange = (e) => { P.surah = +e.target.value; P.from = P.to = 1; fillAyahs(); paintHome(); };
+  $("from").onchange = (e) => { { const one = P.from === P.to; P.from = +e.target.value; if (one) P.to = P.from; } fillAyahs(); paintHome(); };
   $("to").onchange = (e) => { P.to = +e.target.value; paintHome(); };
   $("page").onchange = (e) => { P.page = Math.min(604, Math.max(1, Math.round(+e.target.value) || 1)); e.target.value = P.page; paintHome(); };
   $("reciter").onchange = (e) => { P.reciter = e.target.value; save(); };
