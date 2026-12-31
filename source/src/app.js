@@ -24,9 +24,23 @@ function fillAyahs() {
 }
 const theme = () => { document.documentElement.dataset.theme = P.dark === "1" ? "dark" : "light"; };
 function paintBar() {
-  save(); $("byAyah").hidden = P.by !== "ayah"; $("byPage").hidden = P.by !== "page"; $("bBy").textContent = P.by === "page" ? "By ayah" : "By page";
+  const { from: f, to: t } = range(), pg = P.by === "page" ? P.page : pageOf(f.surah, f.ayah);
+  if (P.by === "page") { // the ayah pickers show what this page holds; "end" when it runs into another surah
+    P.surah = f.surah; P.from = f.ayah; P.to = t.surah === f.surah ? t.ayah : counts[f.surah]; $("surah").value = P.surah; fillAyahs();
+    if (t.surah !== f.surah) { $("to").append(new Option("end", "end")); $("to").value = "end"; }
+  }
+  $("page").value = pg; $("next").disabled = pg >= 604; $("prev").disabled = pg <= 1;
+  const last = pageWord[pg] ?? flat.length; $("juz").value = juz.filter((x) => x < last).length;
+  save();
   $("tFirst").setAttribute("aria-checked", P.first === "1"); $("tLoop").setAttribute("aria-checked", P.loop === "1"); $("tVowel").setAttribute("aria-checked", P.vowels === "1");
 }
+/** Jump to a mushaf page. The whole page becomes the range. dir slides it in: 1 = the next page, coming from the left. */
+function goPage(n, dir = 0) {
+  if (S?.mic || (S?.round && !S.round.done)) { status("Finish or stop this round first"); return paintBar(); }
+  P.by = "page"; P.page = Math.min(604, Math.max(1, Math.round(n) || 1)); home(); scrollTo(0, 0);
+  if (dir && !matchMedia("(prefers-reduced-motion: reduce)").matches) $("mushaf").animate([{ transform: "translateX(" + -40 * dir + "px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 180, easing: "ease-out" });
+}
+const turn = (d) => { const p = +$("page").value + d; if (p >= 1 && p <= 604) goPage(p, d); };
 const MIC = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>';
 /** Resting: the text is showing, nothing is running. */
 function home() {
@@ -36,7 +50,7 @@ function home() {
   dock(row(b, el("button", { id: "start", className: "fill", textContent: "Start", onclick: () => begin("mic") }), el("button", { id: "find", title: "Recite from anywhere", ariaLabel: "Recite from anywhere", innerHTML: MIC, onclick: () => begin("mic", true) })), el("div", { className: "two" }, small("Practice without the mic", () => begin("tap")), small(P.dark === "1" ? "Light page" : "Dark page", (e) => { P.dark = P.dark === "1" ? "0" : "1"; save(); theme(); e.target.textContent = P.dark === "1" ? "Light page" : "Dark page"; })));
 }
 const when = (d) => d === day(1) ? "Tomorrow" : new Date(d + "T12:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
-function pick(r) { if (r.page) { P.by = "page"; P.page = r.page; $("page").value = r.page; } else { P.by = "ayah"; P.surah = r.from.surah; P.from = r.from.ayah; P.to = r.to.ayah; $("surah").value = P.surah; fillAyahs(); } }
+function pick(r) { if (r.page) { P.by = "page"; P.page = r.page; } else { P.by = "ayah"; P.surah = r.from.surah; P.from = r.from.ayah; P.to = r.to.ayah; $("surah").value = P.surah; fillAyahs(); } }
 
 /* ---------- pop-up card ---------- */
 function ask(title, text, buttons, extra) {
@@ -81,7 +95,7 @@ const fixed = (r, i) => r.fixed.has(i) && !r.miss.has(i) && !r.maybe.has(i), nFi
 const paint = (r, i) => { const c = spans[i + r.base].classList; c.toggle("hid", r.st[i] === "hid"); c.toggle("hint", r.st[i] === "hint" && !r.miss.has(i)); c.toggle("here", !r.done && r.pos === i); c.toggle("miss", r.miss.has(i)); c.toggle("maybe", r.maybe.has(i) && !r.miss.has(i)); c.toggle("fixed", fixed(r, i)); };
 const paintAll = (r) => r.words.forEach((_, i) => paint(r, i));
 const status = (t) => { $("status").textContent = t; };
-function follow(i, r = S.view || S.round) { const b = spans[i + (r?.base || 0)].getBoundingClientRect(); if (b.bottom > innerHeight - $("dock").offsetHeight - 50 || b.top < 90) scrollBy({ top: b.top - innerHeight * .35, behavior: "smooth" }); }
+function follow(i, r = S.view || S.round) { const b = spans[i + (r?.base || 0)].getBoundingClientRect(); if (b.bottom > innerHeight - $("dock").offsetHeight - 50 || b.top < $("bar").offsetHeight + 8) scrollBy({ top: b.top - innerHeight * .35, behavior: "smooth" }); }
 
 function open(input) {
   stopAll(); $("foot").hidden = true; const r = range();
@@ -407,15 +421,22 @@ function fix(r, i) { paint(r, i); if (!S.step && !S.free && !r.base && r === S.r
 async function boot() {
   try { await loadData(); } catch (e) { console.error(e); $("status").textContent = "The Quran text didn't load. Check your internet and reload."; return; }
   $("surah").replaceChildren(...names.map((n, i) => new Option(i + 1 + ". " + n[0], i + 1))); $("surah").value = P.surah;
-  $("page").value = P.page; fillAyahs();
-  $("surah").onchange = (e) => { P.surah = +e.target.value; P.from = P.to = 1; fillAyahs(); home(); };
-  $("from").onchange = (e) => { { const one = P.from === P.to; P.from = +e.target.value; if (one) P.to = P.from; } fillAyahs(); home(); };
-  $("to").onchange = (e) => { P.to = +e.target.value; home(); };
-  $("page").onchange = (e) => { P.page = Math.min(604, Math.max(1, Math.round(+e.target.value) || 1)); e.target.value = P.page; home(); };
+  $("juz").replaceChildren(...juz.map((_, i) => new Option("Juz " + (i + 1), i + 1))); fillAyahs();
+  $("surah").onchange = (e) => { P.by = "ayah"; P.surah = +e.target.value; P.from = P.to = 1; fillAyahs(); home(); };
+  $("from").onchange = (e) => { P.by = "ayah"; { const one = P.from === P.to; P.from = +e.target.value; if (one) P.to = P.from; } fillAyahs(); home(); };
+  $("to").onchange = (e) => { if (e.target.value === "end") return; P.by = "ayah"; P.to = +e.target.value; home(); };
+  $("page").onchange = (e) => { goPage(+e.target.value || +$("page").defaultValue); e.target.blur(); };
+  $("page").onfocus = (e) => e.target.select();
+  $("juz").onchange = (e) => { const w = juz[e.target.value - 1]; goPage(pageWord.findLastIndex((x) => x <= w) + 1); };
+  $("next").onclick = () => turn(1); $("prev").onclick = () => turn(-1);
+  // Swipe like a real mushaf: drag to the right for the next page. Never while reciting.
+  let sx = 0, sy = 0, st = 0;
+  $("mushaf").addEventListener("touchstart", (e) => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = e.touches.length === 1 && sx > 24 && sx < innerWidth - 24 ? Date.now() : 0; }, { passive: true });
+  $("mushaf").addEventListener("touchend", (e) => { const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; if (st && Date.now() - st < 800 && Math.abs(dx) > 55 && Math.abs(dy) < Math.abs(dx) * .5 && !S?.mic && (!S?.round || S.round.done)) turn(dx > 0 ? 1 : -1); }, { passive: true });
+  document.addEventListener("keydown", (e) => { if (/^(INPUT|SELECT)$/.test(e.target.tagName) || e.altKey || e.metaKey || e.ctrlKey || !$("veil").hidden || S?.mic || (S?.round && !S.round.done)) return; if (e.key === "ArrowLeft") turn(1); if (e.key === "ArrowRight") turn(-1); });
   $("voice").replaceChildren(...RECITERS.map(([v, t]) => new Option(t, v))); $("voice").value = P.reciter;
   $("voice").onchange = (e) => { P.reciter = e.target.value; save(); if (S?.step && !S.round && S.mic) stepListen(); else if (playing) stopAudio(); }; // his turn right now? start the ayah over in the new voice
   $("tFirst").onclick = flipFirst; $("tLoop").onclick = flipLoop; $("tVowel").onclick = flipVowel; $("bMic").onclick = micCard; $("bSaved").onclick = saved;
-  $("bBy").onclick = () => { P.by = P.by === "page" ? "ayah" : "page"; home(); };
   // On a phone, leaving the page ends the round. On a computer another window may just be on top, so keep listening.
   document.addEventListener("visibilitychange", () => { if (!matchMedia("(pointer: coarse)").matches) return; if (document.hidden && S?.mic && S.round && !S.round.done) finish().then(() => S && pause()); else if (document.hidden && S?.mic) { if (S.engine) pause(); } });
   P.vowels ??= "1"; theme(); P.loop ??= P.mode === "loop" ? "1" : "0"; home(); if (TEST) window.__t = { get S() { return S; } };

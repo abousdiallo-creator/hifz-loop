@@ -243,9 +243,20 @@ var theme = () => {
   document.documentElement.dataset.theme = P.dark === "1" ? "dark" : "light";
 };
 function paintBar() {
-  save(), $("byAyah").hidden = P.by !== "ayah", $("byPage").hidden = P.by !== "page", $("bBy").textContent = P.by === "page" ? "By ayah" : "By page", $("tFirst").setAttribute("aria-checked", P.first === "1"), $("tLoop").setAttribute("aria-checked", P.loop === "1"), $("tVowel").setAttribute("aria-checked", P.vowels === "1");
+  let { from: f, to: t } = range(), pg = P.by === "page" ? P.page : pageOf(f.surah, f.ayah);
+  P.by === "page" && (P.surah = f.surah, P.from = f.ayah, P.to = t.surah === f.surah ? t.ayah : counts[f.surah], $("surah").value = P.surah, fillAyahs(), t.surah !== f.surah && ($("to").append(new Option("end", "end")), $("to").value = "end")), $("page").value = pg, $("next").disabled = pg >= 604, $("prev").disabled = pg <= 1;
+  let last = pageWord[pg] ?? flat.length;
+  $("juz").value = juz.filter((x) => x < last).length, save(), $("tFirst").setAttribute("aria-checked", P.first === "1"), $("tLoop").setAttribute("aria-checked", P.loop === "1"), $("tVowel").setAttribute("aria-checked", P.vowels === "1");
 }
-var MIC = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>';
+function goPage(n, dir = 0) {
+  if (S?.mic || S?.round && !S.round.done)
+    return status("Finish or stop this round first"), paintBar();
+  P.by = "page", P.page = Math.min(604, Math.max(1, Math.round(n) || 1)), home(), scrollTo(0, 0), dir && !matchMedia("(prefers-reduced-motion: reduce)").matches && $("mushaf").animate([{ transform: "translateX(" + -40 * dir + "px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 180, easing: "ease-out" });
+}
+var turn = (d) => {
+  let p = +$("page").value + d;
+  p >= 1 && p <= 604 && goPage(p, d);
+}, MIC = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>';
 function home() {
   open("mic"), paintBar(), requestAnimationFrame(() => spans.length && follow(0, { base: 0 })), $("foot").hidden = !1, status(plural(S.words.length, "word"));
   let due = Object.values(db.ranges).filter((e) => e.due <= day());
@@ -259,7 +270,7 @@ function home() {
 }
 var when = (d) => d === day(1) ? "Tomorrow" : (/* @__PURE__ */ new Date(d + "T12:00")).toLocaleDateString(void 0, { month: "short", day: "numeric" });
 function pick(r) {
-  r.page ? (P.by = "page", P.page = r.page, $("page").value = r.page) : (P.by = "ayah", P.surah = r.from.surah, P.from = r.from.ayah, P.to = r.to.ayah, $("surah").value = P.surah, fillAyahs());
+  r.page ? (P.by = "page", P.page = r.page) : (P.by = "ayah", P.surah = r.from.surah, P.from = r.from.ayah, P.to = r.to.ayah, $("surah").value = P.surah, fillAyahs());
 }
 function ask(title, text, buttons, extra) {
   let c = $("card");
@@ -325,7 +336,7 @@ var group = () => {
 };
 function follow(i, r = S.view || S.round) {
   let b = spans[i + (r?.base || 0)].getBoundingClientRect();
-  (b.bottom > innerHeight - $("dock").offsetHeight - 50 || b.top < 90) && scrollBy({ top: b.top - innerHeight * 0.35, behavior: "smooth" });
+  (b.bottom > innerHeight - $("dock").offsetHeight - 50 || b.top < $("bar").offsetHeight + 8) && scrollBy({ top: b.top - innerHeight * 0.35, behavior: "smooth" });
 }
 function open(input) {
   stopAll(), $("foot").hidden = !0;
@@ -636,12 +647,12 @@ function stepListen() {
   let me = S, k = S.k, st = S.step[k];
   clearInterval(S.timer), S.mic && (S.mic.onAudio = null), S.round = S.view = null, chips();
   for (let i = st.off; i < spans.length; i++) spans[i].className = i < st.off + st.len ? "w" : "w hid";
-  let here = () => S === me && S.step && S.k === k && !S.round, turn = () => {
+  let here = () => S === me && S.step && S.k === k && !S.round, turn2 = () => {
     stopAudio(), here() && again();
   };
   status("Listen. Ayah " + st.words[0].a + (S.step.length > 1 ? " (" + (k + 1) + " of " + S.step.length + ")" : ""));
-  let b = el("button", { textContent: "Play again", onclick: () => go() }), go = () => play([stepUrl()], b, "Play again", () => setTimeout(() => here() && !playing && turn(), 350));
-  dock(el("p", {}, el("b", { textContent: "Listen first, then it's your turn." })), row(b, el("button", { className: "fill", textContent: "My turn now", onclick: turn }))), go();
+  let b = el("button", { textContent: "Play again", onclick: () => go() }), go = () => play([stepUrl()], b, "Play again", () => setTimeout(() => here() && !playing && turn2(), 350));
+  dock(el("p", {}, el("b", { textContent: "Listen first, then it's your turn." })), row(b, el("button", { className: "fill", textContent: "My turn now", onclick: turn2 }))), go();
 }
 function stepReview(r) {
   if (S.view = r, chips(), status(sum(r)), S.slips += r.clean ? 0 : 1, r.miss.size && follow(Math.min(...r.miss.keys())), r.kEnd = S.k + Math.max(0, r.ends.indexOf(r.goal)), r.kEnd > S.k && (r.name = "Ayah " + S.step[S.k].words[0].a + " to " + S.step[r.kEnd].words[0].a, chips()), r.clean && !r.stopped) {
@@ -699,7 +710,7 @@ function report(r, g) {
     let i = r.idx(e.location);
     return (i === void 0 ? "outside" : e.location.ayah + ":" + e.location.word + " " + r.words[i].text) + " " + e.errorClass.replace("_", " ") + " (" + e.state + ")";
   });
-  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 16.";
+  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 17.";
 }
 var foot2 = (r) => el("div", { className: "two" }, small("Stop", home), ...S.input === "mic" ? [heard(r)] : []), small = (t, fn) => el("button", { className: "small", textContent: t, onclick: fn }), heard = (r) => small("See my mistakes", () => mistakes(r));
 function mistakes(r) {
@@ -804,23 +815,35 @@ async function boot() {
     console.error(e), $("status").textContent = "The Quran text didn't load. Check your internet and reload.";
     return;
   }
-  $("surah").replaceChildren(...names.map((n, i) => new Option(i + 1 + ". " + n[0], i + 1))), $("surah").value = P.surah, $("page").value = P.page, fillAyahs(), $("surah").onchange = (e) => {
-    P.surah = +e.target.value, P.from = P.to = 1, fillAyahs(), home();
+  $("surah").replaceChildren(...names.map((n, i) => new Option(i + 1 + ". " + n[0], i + 1))), $("surah").value = P.surah, $("juz").replaceChildren(...juz.map((_, i) => new Option("Juz " + (i + 1), i + 1))), fillAyahs(), $("surah").onchange = (e) => {
+    P.by = "ayah", P.surah = +e.target.value, P.from = P.to = 1, fillAyahs(), home();
   }, $("from").onchange = (e) => {
+    P.by = "ayah";
     {
       let one = P.from === P.to;
       P.from = +e.target.value, one && (P.to = P.from);
     }
     fillAyahs(), home();
   }, $("to").onchange = (e) => {
-    P.to = +e.target.value, home();
+    e.target.value !== "end" && (P.by = "ayah", P.to = +e.target.value, home());
   }, $("page").onchange = (e) => {
-    P.page = Math.min(604, Math.max(1, Math.round(+e.target.value) || 1)), e.target.value = P.page, home();
-  }, $("voice").replaceChildren(...RECITERS.map(([v, t]) => new Option(t, v))), $("voice").value = P.reciter, $("voice").onchange = (e) => {
+    goPage(+e.target.value || +$("page").defaultValue), e.target.blur();
+  }, $("page").onfocus = (e) => e.target.select(), $("juz").onchange = (e) => {
+    let w = juz[e.target.value - 1];
+    goPage(pageWord.findLastIndex((x) => x <= w) + 1);
+  }, $("next").onclick = () => turn(1), $("prev").onclick = () => turn(-1);
+  let sx = 0, sy = 0, st = 0;
+  $("mushaf").addEventListener("touchstart", (e) => {
+    let t = e.touches[0];
+    sx = t.clientX, sy = t.clientY, st = e.touches.length === 1 && sx > 24 && sx < innerWidth - 24 ? Date.now() : 0;
+  }, { passive: !0 }), $("mushaf").addEventListener("touchend", (e) => {
+    let t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    st && Date.now() - st < 800 && Math.abs(dx) > 55 && Math.abs(dy) < Math.abs(dx) * 0.5 && !S?.mic && (!S?.round || S.round.done) && turn(dx > 0 ? 1 : -1);
+  }, { passive: !0 }), document.addEventListener("keydown", (e) => {
+    /^(INPUT|SELECT)$/.test(e.target.tagName) || e.altKey || e.metaKey || e.ctrlKey || !$("veil").hidden || S?.mic || S?.round && !S.round.done || (e.key === "ArrowLeft" && turn(1), e.key === "ArrowRight" && turn(-1));
+  }), $("voice").replaceChildren(...RECITERS.map(([v, t]) => new Option(t, v))), $("voice").value = P.reciter, $("voice").onchange = (e) => {
     P.reciter = e.target.value, save(), S?.step && !S.round && S.mic ? stepListen() : playing && stopAudio();
-  }, $("tFirst").onclick = flipFirst, $("tLoop").onclick = flipLoop, $("tVowel").onclick = flipVowel, $("bMic").onclick = micCard, $("bSaved").onclick = saved, $("bBy").onclick = () => {
-    P.by = P.by === "page" ? "ayah" : "page", home();
-  }, document.addEventListener("visibilitychange", () => {
+  }, $("tFirst").onclick = flipFirst, $("tLoop").onclick = flipLoop, $("tVowel").onclick = flipVowel, $("bMic").onclick = micCard, $("bSaved").onclick = saved, document.addEventListener("visibilitychange", () => {
     matchMedia("(pointer: coarse)").matches && (document.hidden && S?.mic && S.round && !S.round.done ? finish().then(() => S && pause()) : document.hidden && S?.mic && S.engine && pause());
   }), P.vowels ??= "1", theme(), P.loop ??= P.mode === "loop" ? "1" : "0", home();
 }
