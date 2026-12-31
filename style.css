@@ -1,6 +1,6 @@
 @font-face{font-family:Quran;src:url(fonts/amiri-quran.woff2) format("woff2")}
 @font-face{font-family:Readex;src:url(fonts/readex.woff2) format("woff2");font-weight:160 700}
-:root{color-scheme:light dark;--page:light-dark(#fff,#0c1738);--ink:light-dark(#0f1c44,#eef1fd);--soft:light-dark(#53608a,#a9b5dc);--lapis:light-dark(#1c3a94,#1a3181);--bar:light-dark(#d5def5,#2b3c76);--line:light-dark(#c6d0ec,#2f4080);--red:light-dark(#c4122f,#ff8a94);--redbg:light-dark(#fde3e6,#4d1a33);--gold:light-dark(#ffd75e,#8a6a0c);--act:light-dark(#1c3a94,#9db5ff);--acti:light-dark(#fff,#0c1738)}
+:root{color-scheme:light dark;--page:light-dark(#fff,#0c1738);--ink:light-dark(#0f1c44,#eef1fd);--soft:light-dark(#53608a,#a9b5dc);--lapis:light-dark(#1c3a94,#1a3181);--bar:light-dark(#d5def5,#2b3c76);--line:light-dark(#c6d0ec,#2f4080);--red:light-dark(#c4122f,#ff8a94);--redbg:light-dark(#fde3e6,#4d1a33);--org:light-dark(#b45300,#ffb066);--gold:light-dark(#ffd75e,#8a6a0c);--act:light-dark(#1c3a94,#9db5ff);--acti:light-dark(#fff,#0c1738)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -49,6 +49,7 @@ footer{font-size:13px;color:var(--soft);padding-bottom:calc(env(safe-area-inset-
 .w.hid{color:transparent;background:linear-gradient(var(--bar),var(--bar)) center/100% 38% no-repeat}
 .w.hint{background:linear-gradient(var(--gold),var(--gold)) center/100% 56% no-repeat}
 .w.miss{color:var(--red);background:linear-gradient(var(--redbg),var(--redbg)) center/100% 62% no-repeat;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.42em}
+.w.maybe{color:var(--org);text-decoration:underline dashed;text-decoration-thickness:2px;text-underline-offset:.42em}
 .n{color:var(--act);white-space:nowrap}
 .playing .w{color:var(--act)}
 #dock{position:fixed;inset:auto 0 0;background:var(--page);border-top:1.5px solid var(--line);padding:12px 16px calc(env(safe-area-inset-bottom) + 12px);z-index:2}
@@ -65,3 +66,4 @@ progress{width:100%;height:10px;accent-color:var(--act);margin-bottom:14px}
 .heard{margin:0 auto 10px;text-align:center}.heard .meter{height:10px;border-radius:5px;background:var(--bar);overflow:hidden}.heard i{display:block;height:100%;width:0;background:var(--act);border-radius:5px;transition:width .1s}
 .heard small{margin-top:8px;color:var(--ink)!important}.heard button{min-height:44px;font-size:13px;color:var(--act);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #card{max-height:88vh;overflow-y:auto}
+#dock>.plain{min-height:40px;font-size:14px;margin:4px auto}#card p{overflow-wrap:anywhere}

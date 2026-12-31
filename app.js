@@ -35,7 +35,7 @@ var forget = (range2) => {
 // src/round.js
 var bare = (t) => t.replace(/[^\u0621-\u064a\u0671]/g, "").replace(/[\u0622\u0623\u0625\u0671]/g, "\u0627"), Round = class {
   constructor(words, onChange) {
-    this.words = words, this.at = new Map(words.map((w, i) => [w.s + ":" + w.a + ":" + w.w, i])), this.bare = words.map((w) => bare(w.text)), this.st = words.map(() => "hid"), this.miss = /* @__PURE__ */ new Map(), this.hints = /* @__PURE__ */ new Set(), this.events = /* @__PURE__ */ new Map(), this.cur = -1, this.far = null, this.onChange = onChange, this.done = !1, this.settled = !1, this.atEnd = 0, this.last = words.length - 1;
+    this.words = words, this.at = new Map(words.map((w, i) => [w.s + ":" + w.a + ":" + w.w, i])), this.bare = words.map((w) => bare(w.text)), this.st = words.map(() => "hid"), this.miss = /* @__PURE__ */ new Map(), this.maybe = /* @__PURE__ */ new Map(), this.hints = /* @__PURE__ */ new Set(), this.events = /* @__PURE__ */ new Map(), this.cur = -1, this.far = null, this.offs = /* @__PURE__ */ new Map(), this.sup = /* @__PURE__ */ new Map(), this.away = null, this.onChange = onChange, this.done = !1, this.settled = !1, this.atEnd = 0, this.last = words.length - 1;
   }
   idx(r) {
     return r ? this.at.get(r.surah + ":" + r.ayah + ":" + r.word) : void 0;
@@ -84,15 +84,40 @@ var bare = (t) => t.replace(/[^\u0621-\u064a\u0671]/g, "").replace(/[\u0622\u062
       }
       return !1;
     }
-    return !sure || i - this.far.start + 1 < 5 ? !1 : (this.reveal(this.far.start, to), this.cur = to, this.far = null, !0);
+    if (!sure || i - this.far.start + 1 < 5) return !1;
+    let from = this.cur + 1, till = this.far.start - 1;
+    if (this.reveal(this.far.start, to), this.cur = to, this.far = null, till >= from && till - from < 12) {
+      for (let k = from; k <= till; k++) this.st[k] === "hid" && this.offs.set(k, "skipped_passage");
+      this.reveal(from, till);
+    }
+    return !0;
+  }
+  /** The reader is saying something else: show the word that should have come next, in red. */
+  off(where) {
+    let i = this.cur + 1;
+    i > this.last || this.cur < 0 || (where && (this.where = where), this.offs.has(i) || (this.offs.set(i, "off"), this.reveal(i, i), this.where = where || null), this.away = i);
   }
   /** Returns true when the last word of the range has been recited. */
   event(e) {
+    if (e.type === "position") for (let x of [e.observed[0], e.previousWordSupport]) {
+      let i = this.idx(x?.word);
+      i !== void 0 && x.support?.length && this.sup.set(i, Math.max(this.sup.get(i) ?? 0, x.support.matched / x.support.length));
+    }
+    if (e.type === "position" && !this.done) {
+      let o = e.observed[0], here = this.idx(o?.word) ?? this.idx(o?.span.start), t = e.speechMs ?? e.timeMs;
+      if (e.state === "locked" && here !== void 0)
+        this.idx(o.word) <= this.cur + 3 && (this.strayAt = null, this.away = null);
+      else {
+        this.strayAt ??= t;
+        let run = e.state === "locked" && o ? o.span.start.ayah === o.word.ayah ? o.word.word - o.span.start.word + 1 : 3 : 0;
+        this.cur < this.last - 1 && (run >= 3 || t - this.strayAt > 3e3) && (this.off(run >= 3 ? o.word : null), this.recheck());
+      }
+    }
     if (e.type === "position" && e.state === "locked" && e.observed[0]) {
       let o = e.observed[0], i = this.idx(o.word), last = this.last;
       if (i === void 0)
         return this.idx(o.span.start) !== void 0 && this.cur >= last - 1 ? (this.show(last), !0) : !1;
-      let full = !o.support || !o.support.length || o.support.covered / o.support.length >= 0.5, here = this.move(o, i, full);
+      let p = o.support, begun = !p || !p.length || p.matched >= 1, full = !p || !p.length || p.covered / p.length >= 0.5, here = this.move(o, i, begun);
       if (this.recheck(), here && i === last && this.cur >= last - 1) {
         if (this.atEnd ||= Date.now(), full && e.audioMs - e.speechMs > 1100) return !0;
       } else i < last - 1 && (this.atEnd = 0);
@@ -101,11 +126,14 @@ var bare = (t) => t.replace(/[^\u0621-\u064a\u0671]/g, "").replace(/[\u0622\u062
   }
   /** Red words come only from places the reader has really reached. */
   recheck() {
-    let want = /* @__PURE__ */ new Map();
+    let want = /* @__PURE__ */ new Map(), maybe = /* @__PURE__ */ new Map();
     for (let e of this.events.values()) {
-      if (e.state !== "confirmed" && !(e.state === "suspected" && e.due)) continue;
       let i = this.idx(e.location);
-      if (!(i === void 0 || i > this.cur))
+      if (!(i === void 0 || i > this.cur && this.st[i] === "hid")) {
+        if (e.state !== "confirmed" && !(e.state === "suspected" && e.due)) {
+          e.state === "uncertain" && e.errorClass !== "skipped_passage" && this.st[i] !== "hid" && maybe.set(i, e.errorClass);
+          continue;
+        }
         if (e.errorClass === "skipped_passage")
           for (let k = i; k < this.cur && this.st[k] === "hid"; k++) want.set(k, e.errorClass);
         else {
@@ -115,15 +143,21 @@ var bare = (t) => t.replace(/[^\u0621-\u064a\u0671]/g, "").replace(/[\u0622\u062
           }
           want.set(i, e.errorClass);
         }
+      }
     }
+    for (let [k, why] of this.offs) want.set(k, why);
     this.settled && this.st.forEach((s, k) => {
       this.gap?.has(k) && want.set(k, "skipped_passage");
     });
     for (let [k, why] of this.miss) why !== "self" && !want.has(k) && this.unmark(k);
     for (let [k, why] of want) !this.miss.has(k) && !this.cleared?.has(k) && this.mark(k, why);
+    for (let [k, v] of this.sup) v < 0.5 && k < this.cur - 1 && this.st[k] === "show" && !maybe.has(k) && !this.miss.has(k - 1) && !this.miss.has(k + 1) && maybe.set(k, "unclear");
+    let old = this.maybe;
+    this.maybe = new Map([...maybe].filter(([k]) => !this.miss.has(k) && !this.cleared?.has(k)));
+    for (let k of /* @__PURE__ */ new Set([...old.keys(), ...this.maybe.keys()])) this.onChange(k);
   }
   clear(i) {
-    (this.cleared ??= /* @__PURE__ */ new Set()).add(i), this.unmark(i);
+    (this.cleared ??= /* @__PURE__ */ new Set()).add(i), this.maybe.delete(i), this.unmark(i);
   }
   finish() {
     this.done = !0;
@@ -143,7 +177,7 @@ var bare = (t) => t.replace(/[^\u0621-\u064a\u0671]/g, "").replace(/[\u0622\u062
 };
 
 // src/app.js
-var $ = (i) => document.getElementById(i), P = db.prefs, audio = $("audio"), RECITERS = [["Husary_128kbps", "Al-Husary (slow, clear)"], ["Husary_Muallim_128kbps", "Al-Husary, teaching style"], ["Minshawy_Murattal_128kbps", "Al-Minshawi"], ["Alafasy_128kbps", "Mishary Alafasy"], ["Abdul_Basit_Murattal_192kbps", "Abdul Basit"]], WHY = { wrong_word: "It heard a different word here.", omitted_word: "This word was missed.", added_word: "It heard an extra word here.", skipped_passage: "This part was skipped.", self: "You marked this one." }, plural = (n, w) => n + " " + w + (n === 1 ? "" : "s"), el = (t, p = {}, ...k) => {
+var $ = (i) => document.getElementById(i), P = db.prefs, audio = $("audio"), RECITERS = [["Husary_128kbps", "Al-Husary (slow, clear)"], ["Husary_Muallim_128kbps", "Al-Husary, teaching style"], ["Minshawy_Murattal_128kbps", "Al-Minshawi"], ["Alafasy_128kbps", "Mishary Alafasy"], ["Abdul_Basit_Murattal_192kbps", "Abdul Basit"]], WHY = { wrong_word: "It heard a different word here.", omitted_word: "This word was missed.", added_word: "It heard an extra word here.", skipped_passage: "This part was skipped.", off: "You said something else here.", self: "You marked this one." }, plural = (n, w) => n + " " + w + (n === 1 ? "" : "s"), el = (t, p = {}, ...k) => {
   let e = Object.assign(document.createElement(t), p);
   return e.append(...k), e;
 }, range = () => P.by === "page" ? pageRange(P.page) : { from: { surah: P.surah, ayah: P.from }, to: { surah: P.surah, ayah: P.to } };
@@ -205,7 +239,7 @@ function draw() {
 }
 var paint = (r, i) => {
   let c = spans[i].classList;
-  c.toggle("hid", r.st[i] === "hid"), c.toggle("hint", r.st[i] === "hint" && !r.miss.has(i)), c.toggle("miss", r.miss.has(i));
+  c.toggle("hid", r.st[i] === "hid"), c.toggle("hint", r.st[i] === "hint" && !r.miss.has(i)), c.toggle("miss", r.miss.has(i)), c.toggle("maybe", r.maybe.has(i) && !r.miss.has(i));
 }, paintAll = (r) => spans.forEach((_, i) => paint(r, i)), status = (t) => {
   $("status").textContent = t;
 };
@@ -229,7 +263,7 @@ async function begin(input) {
   if (open(input), S.mic = mic, input === "listen") return listening();
   mic && !await getReady(S) || newRound();
 }
-var L = null, lib = import("./listen-CXHOOT6M.js").then((m) => L = m, () => {
+var L = null, lib = import("./listen-QOTQNJPF.js").then((m) => L = m, () => {
 }), await0 = () => {
   if (!L) throw new Error("loading");
   return L;
@@ -264,8 +298,8 @@ function newRound() {
     S === me && S.round === r && paint(r, i);
   });
   if (S.round = r, S.view = null, S.chunks = [], S.rounds.push(r), chips(), paintAll(r), scrollTo({ top: 0 }), status((S.mode === "loop" ? "Round " + S.rounds.length + ". " : "") + (S.input === "mic" ? "Listening, go ahead" : "Say each word, then tap")), S.input === "mic") {
-    me.wait = 0, me.dbg = { sec: 0, peak: 0, lag: 0, ev: {} };
-    let pcm = S.chunks, ses = S.session = S.engine.startMemorization({ from: S.range.from, to: S.range.to }, { confirm: { after: "next-word" } });
+    me.wait = 0, me.dbg = { sec: 0, peak: 0, lag: 0, ev: {}, think: [], late: [] };
+    let pcm = S.chunks, ses = S.session = S.engine.startMemorization({ from: S.range.from, to: S.range.to }, { confirm: { after: "next-word" }, minConfidence: 0.45 });
     ses.onAudio((x) => {
       let o = new Int16Array(x.length);
       for (let i = 0; i < x.length; i++) o[i] = Math.max(-1, Math.min(1, x[i])) * 32767;
@@ -275,13 +309,17 @@ function newRound() {
       let before = r.cur, end = r.event(e);
       if (!(S !== me || S.round !== r)) {
         if (r.done) return refresh(r);
-        r.cur > before && (me.lastWord = Date.now(), follow(r.cur)), end && finish();
+        r.cur > before && (me.lastWord = Date.now(), e.timeMs && me.dbg.late.push(me.dbg.sec * 1e3 - e.timeMs), follow(r.cur)), end && finish();
       }
     }), S.mic.onAudio = (d, rate) => {
       if (S !== me || S.round !== r || r.done) return;
       let ms = d.length / rate * 1e3;
-      me.wait += ms, me.dbg.sec += ms / 1e3, ses.pushAudio(d, rate).then(() => {
+      me.wait += ms, me.dbg.sec += ms / 1e3;
+      let t = performance.now(), alone = me.wait <= ms + 1;
+      ses.pushAudio(d, rate).then(() => {
         me.wait -= ms;
+        let took = performance.now() - t;
+        alone && took > 4 && me.dbg.think.push(took);
       }).catch((e) => {
         S === me && !r.done && (home(), micFail(e));
       });
@@ -294,7 +332,7 @@ function newRound() {
       let now = Date.now();
       if (r.atEnd && now - r.atEnd > 3500 + me.wait) return finish();
       me.dbg.lag = Math.max(me.dbg.lag, me.wait);
-      let quiet = now - me.loudAt > 4e3, t = me.dbg.peak < 3e-3 && quiet ? "I can't hear anything. Try another mic." : me.wait > 2500 ? "I'm " + Math.round(me.wait / 1e3) + " seconds behind. Slow down a little." : quiet ? "Waiting for you. Stuck? Double-tap the page." : r.cur < 0 && now - me.t0 > 6e3 ? "I hear you. Start from the first word." : now - me.lastWord > 8e3 ? "I hear you, but I lost your place. Go back a few words." : "I hear you. Keep going.";
+      let quiet = now - me.loudAt > 4e3, t = me.dbg.peak < 3e-3 && quiet ? "I can't hear anything. Try another mic." : me.wait > 2500 ? "I'm " + Math.round(me.wait / 1e3) + " seconds behind. Slow down a little." : r.away !== null ? (r.where ? "That sounds like " + names[r.where.surah - 1][0] + " " + r.where.ayah + ". " : "That doesn't match. ") + "Go back to the red word." : quiet ? "Waiting for you. Stuck? Double-tap the page." : r.cur < 0 && now - me.t0 > 6e3 ? "I hear you. Start from the first word." : now - me.lastWord > 8e3 ? "I hear you, but I lost your place. Go back a few words." : "I hear you. Keep going.";
       say.textContent !== t && (say.textContent = t);
     }, 400), me.heard = el("div", { className: "heard" }, el("div", { className: "meter" }, meter), say, el("button", { textContent: "Mic: " + (S.mic.label.replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)$/i, "") || "Default"), onclick: micCard }));
   }
@@ -347,7 +385,7 @@ async function again() {
 }
 var sum = (r) => {
   let p = [];
-  return r.miss.size && p.push(plural(r.miss.size, "red word")), r.hints.size && p.push(plural(r.hints.size, "hint")), p.join(", ") || "No mistakes caught";
+  return r.miss.size && p.push(plural(r.miss.size, "red word")), r.hints.size && p.push(plural(r.hints.size, "hint")), r.maybe.size && p.push(plural(r.maybe.size, "maybe")), p.join(", ") || "No mistakes caught";
 };
 function chips() {
   $("rounds").replaceChildren(...S.rounds.filter((r) => r.graded).map((r, i) => el("button", { className: ((S.view || S.round) === r ? "on " : "") + (r.clean ? "" : "bad"), textContent: "Round " + (i + 1) + ": " + (r.clean ? "clean" : r.miss.size + r.hints.size), onclick: () => {
@@ -379,10 +417,18 @@ function pause() {
   dock(
     msg,
     row(...S.rec ? [me] : [], el("button", { textContent: "Hear reciter", onclick: (e) => play(ayahUrls(), e.target, "Hear reciter") })),
+    ...S.input === "mic" && r.events.size + (S.dbg?.sec || 0) ? [el("button", { className: "plain", textContent: "What did it hear?", onclick: () => ask("What it heard", report(S.round, S.dbg), [["Close", null, 1]]) })] : [],
     row(el("button", { className: "fill", textContent: clean ? "One more round" : "Try again", onclick: again }), el("button", { textContent: "Done for now", onclick: home }))
   );
 }
-var row = (...b) => el("div", { className: "btns" }, ...b), dock = (...k) => $("dock").replaceChildren(...k);
+var row = (...b) => el("div", { className: "btns" }, ...b), dock = (...k) => $("dock").replaceChildren(...k), avg = (a) => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : 0;
+function report(r, g) {
+  let marks = [...r.events.values()].map((e) => {
+    let i = r.idx(e.location);
+    return (i === void 0 ? "outside" : e.location.ayah + ":" + e.location.word + " " + r.words[i].text) + " " + e.errorClass.replace("_", " ") + " (" + e.state + ")";
+  });
+  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most. Suspected: " + (marks.join("; ") || "nothing") + ". Version 3.";
+}
 async function micCard() {
   let me = S, list = [];
   try {
@@ -393,7 +439,7 @@ async function micCard() {
   let now = me.mic?.label, g = me.dbg;
   ask(
     "Which mic should I use?",
-    "Now: " + (now || "none") + ". Picking a new one starts the round over. Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, " + (g.lag / 1e3).toFixed(1) + "s behind at most, " + (Object.entries(g.ev).map(([k, v]) => k + " " + v).join(", ") || "no words found") + ", version 2.",
+    "Now: " + (now || "none") + ". Picking a new one starts the round over. " + report(me.round, g),
     [...list.map((d) => [d.label || "Microphone", () => {
       if (P.mic = d.deviceId, save(), S !== me) return;
       clearInterval(S.timer);
@@ -445,12 +491,15 @@ $("mushaf").addEventListener("click", (e) => {
   if (!sp) return;
   let i = +sp.dataset.i, r = S.view || S.round, w = S.words[i], bad = r.miss.has(i);
   S.timer && pause();
-  let q = el("p", { className: "q", lang: "ar", dir: "rtl", textContent: w.text });
-  ask(bad ? WHY[r.miss.get(i)] || "Marked as a mistake." : r.hints.has(i) ? "You used a hint here." : "Did you miss this word?", names[w.s - 1][0] + " " + w.s + ":" + w.a, [
+  let q = el("p", { className: "q", lang: "ar", dir: "rtl", textContent: w.text }), maybe = r.maybe.has(i) && !bad;
+  ask(maybe ? "Not sure about this one. Did you say it right?" : bad ? WHY[r.miss.get(i)] || "Marked as a mistake." : r.hints.has(i) ? "You used a hint here." : "Did you miss this word?", names[w.s - 1][0] + " " + w.s + ":" + w.a, [
     ["Hear this ayah", () => {
       let g = groups.get(w.s + ":" + w.a);
       play([[url(w.s, w.a), g]], el("button"), "");
     }, 1],
+    ...maybe ? [["I said it right", () => {
+      r.clear(i), fix(r, i);
+    }]] : [],
     bad ? ["Not a mistake, clear it", () => {
       r.clear(i), fix(r, i);
     }] : ["Mark it as a mistake", () => {

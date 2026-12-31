@@ -11,7 +11,7 @@ export function loadEngine(onProgress) {
   }).catch((e) => { ready = null; throw e; });
   return ready;
 }
-const TAP = `registerProcessor("tap",class extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(2048);this.n=0}process(i){const c=i[0]&&i[0][0];if(c){for(const x of c){this.b[this.n++]=x;if(this.n===2048){this.port.postMessage(this.b.slice(0));this.n=0}}}return true}})`;
+const TAP = `registerProcessor("tap",class extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(1024);this.n=0}process(i){const c=i[0]&&i[0][0];if(c){for(const x of c){this.b[this.n++]=x;if(this.n===1024){this.port.postMessage(this.b.slice(0));this.n=0}}}return true}})`;
 
 /** Must be called straight from a tap: iPhones only start audio created during one. */
 export function openMic(deviceId) {

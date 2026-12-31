@@ -13,11 +13,14 @@ with sync_playwright() as p:
     g.wait_for_timeout(3000); print("mic state",g.evaluate("()=>[__t.S.dbg,__t.S.wait,__t.S.mic.label]")); print("mic audio chunks",g.evaluate("()=>__t.S.chunks.length")); g.screenshot(path="s_listen.png")
     g.click(".heard button"); g.wait_for_timeout(300); g.screenshot(path="s_mic.png"); print("card",g.inner_text("#card")); g.locator("#card button").first.click(); g.wait_for_timeout(2500); print("after switch",g.evaluate("()=>[__t.S.dbg,__t.S.wait,__t.S.rounds.length]")); g.click("text=I'm done"); g.wait_for_timeout(1500); print("noise only",g.evaluate(CNT)); g.evaluate("()=>{window.__mute=1}"); g.click("#back"); g.click("#start"); g.wait_for_function("()=>window.__t.S&&__t.S.round"); g.wait_for_timeout(400)
     print("partial",g.evaluate(FEED,[[5,1,1],[5,1,9],[["wrong",[5,1,4]]]])); g.wait_for_timeout(300); print(g.evaluate(CNT)); 
+    print("maybe",g.evaluate("()=>{const r=__t.S.round;r.event({type:'checker',id:'zz',state:'uncertain',errorClass:'wrong_word',location:{surah:5,ayah:1,word:2}});return [...document.querySelectorAll('.w.maybe')].map(x=>x.dataset.i)}"))
     g.locator("#mushaf").dblclick(position={"x":150,"y":300}); print("after dbltap",g.evaluate(CNT)["hint"]); g.screenshot(path="s_mid.png")
-    g.click("text=I'm done"); g.wait_for_timeout(1500); print("stopped early",g.evaluate(CNT)); g.click("text=Done for now")
+    g.click("text=I'm done"); g.wait_for_timeout(1500); print("stopped early",g.evaluate(CNT)); g.screenshot(path="s_maybe.png"); g.click("text=What did it hear"); print("REPORT",g.inner_text("#card")); g.click("text=Close"); g.click("text=Done for now")
     def run(ed,label,mode):
         g.click(f"#mode [data-v={mode}]"); g.click("#start"); g.wait_for_function("()=>window.__t.S&&__t.S.round"); g.wait_for_timeout(300)
         g.evaluate(FEED,[[5,1,1],[5,3,len3],ed]); g.wait_for_timeout(5000); print(label,g.evaluate('()=>window.__last'),g.evaluate(CNT))
+    g.click("#start"); g.wait_for_function("()=>window.__t.S&&__t.S.round"); g.wait_for_timeout(300)
+    g.evaluate("async()=>{const A=await synth([5,1,1],[5,1,5],[]),B=await synth([2,183,4],[2,183,14],[]);const n=A.at(-1).phonemes.at(-1).end+3;for(const c of [...A,...B.map(c=>({...c,phonemes:c.phonemes.map(p=>({...p,start:p.start+n,end:p.end+n}))}))]){__t.S.session.pushEvidence(c);await new Promise(r=>setTimeout(r,5))}}"); g.wait_for_timeout(700); print("CHANGED AYAH",g.evaluate(CNT)); g.screenshot(path="s_off.png"); g.click("#back")
     len3=g.evaluate("async()=>{const r=await(await fetch('data/ref.json')).json();return r.packedAyahs.find(a=>a[0]==5&&a[1]==3)[2].length}")
     run([["wrong",[5,1,4]],["omit",[5,2,8]]],"LEARN","learn"); g.screenshot(path="s_review.png")
     print("rec",g.evaluate("()=>!!__t.S.rec")); g.locator(".w.miss").first.click(); g.wait_for_timeout(200); g.screenshot(path="s_card.png"); g.click("text=Not a mistake"); print("cleared",g.evaluate(CNT)["status"]); g.click("text=Done for now")
