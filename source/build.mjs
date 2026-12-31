@@ -1,12 +1,13 @@
 import * as esbuild from "esbuild"; import fs from "node:fs"; 
+const VERSION="2";
 const T="/home/claude/ref/tilawa";
 const names=()=>{const q=JSON.parse(fs.readFileSync(T+"/web/frontend/public/quran.json"));const o=[];for(const a of q)o[a.surah-1]??=[a.surah_name_en,a.surah_name];return o};
 for (const [out,PREVIEW,TEST] of [["dist","false","false"],["preview","true","false"],["disttest","false","true"]]) {
   fs.rmSync(out,{recursive:true,force:true}); for (const d of ["data","fonts"]) fs.mkdirSync(out+"/"+d,{recursive:true});
-  await esbuild.build({entryPoints:["src/app.js"],bundle:true,format:"esm",splitting:true,outdir:out,define:{PREVIEW,TEST},minifySyntax:true,target:"safari16.4",
+  await esbuild.build({entryPoints:["src/app.js"],bundle:true,format:"esm",splitting:true,outdir:out,define:{PREVIEW,TEST,VERSION:JSON.stringify(VERSION)},minifySyntax:true,target:"safari16.4",
     alias:{"onnxruntime-web/all":"onnxruntime-web/wasm"},logLevel:"warning"});
   fs.copyFileSync("src/style.css",out+"/style.css"); 
-  let h=fs.readFileSync("src/index.html","utf8"); if(PREVIEW==="true") h=h.replace(/<link rel="(manifest|icon|apple-touch-icon)".*\n/g,""); fs.writeFileSync(out+"/index.html",h);
+  let h=fs.readFileSync("src/index.html","utf8"); if(PREVIEW==="true") h=h.replace(/<link rel="(manifest|icon|apple-touch-icon)".*\n/g,""); fs.writeFileSync(out+"/index.html",h.replaceAll("__V__",VERSION));
   fs.copyFileSync("node_modules/@fontsource/amiri-quran/files/amiri-quran-arabic-400-normal.woff2",out+"/fonts/amiri-quran.woff2");
   fs.copyFileSync("node_modules/@fontsource-variable/readex-pro/files/readex-pro-latin-wght-normal.woff2",out+"/fonts/readex.woff2");
   const ref=JSON.parse(fs.readFileSync("node_modules/@tilawa/core/assets/ref-v6-45.json"));

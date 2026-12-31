@@ -10,8 +10,8 @@ with sync_playwright() as p:
     g.goto("http://localhost:8123/"); g.add_script_tag(url="synth.js"); g.wait_for_selector("#surah option",state="attached"); g.wait_for_timeout(600); g.screenshot(path="s_home.png",full_page=True)
     # learn mode 5:1-3 with a wrong and an omitted word
     g.click("#start"); g.wait_for_function("()=>window.__t.S&&__t.S.round",timeout=20000); g.wait_for_timeout(1500); print("start",g.evaluate(CNT))
-    print("mic audio chunks",g.evaluate("()=>__t.S.chunks.length")); g.screenshot(path="s_listen.png")
-    g.click("text=I'm done"); g.wait_for_timeout(1500); print("noise only",g.evaluate(CNT)); g.evaluate("()=>{window.__mute=1}"); g.click("#back"); g.click("#start"); g.wait_for_function("()=>window.__t.S&&__t.S.round"); g.wait_for_timeout(400)
+    g.wait_for_timeout(3000); print("mic state",g.evaluate("()=>[__t.S.dbg,__t.S.wait,__t.S.mic.label]")); print("mic audio chunks",g.evaluate("()=>__t.S.chunks.length")); g.screenshot(path="s_listen.png")
+    g.click(".heard button"); g.wait_for_timeout(300); g.screenshot(path="s_mic.png"); print("card",g.inner_text("#card")); g.locator("#card button").first.click(); g.wait_for_timeout(2500); print("after switch",g.evaluate("()=>[__t.S.dbg,__t.S.wait,__t.S.rounds.length]")); g.click("text=I'm done"); g.wait_for_timeout(1500); print("noise only",g.evaluate(CNT)); g.evaluate("()=>{window.__mute=1}"); g.click("#back"); g.click("#start"); g.wait_for_function("()=>window.__t.S&&__t.S.round"); g.wait_for_timeout(400)
     print("partial",g.evaluate(FEED,[[5,1,1],[5,1,9],[["wrong",[5,1,4]]]])); g.wait_for_timeout(300); print(g.evaluate(CNT)); 
     g.locator("#mushaf").dblclick(position={"x":150,"y":300}); print("after dbltap",g.evaluate(CNT)["hint"]); g.screenshot(path="s_mid.png")
     g.click("text=I'm done"); g.wait_for_timeout(1500); print("stopped early",g.evaluate(CNT)); g.click("text=Done for now")

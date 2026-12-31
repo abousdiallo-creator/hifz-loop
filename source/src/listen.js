@@ -14,15 +14,16 @@ export function loadEngine(onProgress) {
 const TAP = `registerProcessor("tap",class extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(2048);this.n=0}process(i){const c=i[0]&&i[0][0];if(c){for(const x of c){this.b[this.n++]=x;if(this.n===2048){this.port.postMessage(this.b.slice(0));this.n=0}}}return true}})`;
 
 /** Must be called straight from a tap: iPhones only start audio created during one. */
-export function openMic() {
+export function openMic(deviceId) {
   if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) throw new Error("nomic");
   try { if (navigator.audioSession) navigator.audioSession.type = "play-and-record"; } catch {}
   const ctx = new AudioContext(); ctx.resume();
-  const stream = navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-  const mic = { onAudio: null, onLevel: null, closed: false, rate: ctx.sampleRate };
+  const stream = navigator.mediaDevices.getUserMedia({ audio: { ...(deviceId ? { deviceId: { ideal: deviceId } } : {}), channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  const mic = { onAudio: null, onLevel: null, closed: false, rate: ctx.sampleRate, label: "" };
   mic.ready = (async () => {
     const st = await stream;
     if (mic.closed) return st.getTracks().forEach((t) => t.stop());
+    mic.label = st.getAudioTracks()[0]?.label || "Default microphone";
     const url = URL.createObjectURL(new Blob([TAP], { type: "application/javascript" }));
     await ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url);
     const src = ctx.createMediaStreamSource(st), node = new AudioWorkletNode(ctx, "tap"), mute = ctx.createGain();
