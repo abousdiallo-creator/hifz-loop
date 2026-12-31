@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <div id="bar">
@@ -24,18 +24,21 @@
   <div class="sw">
     <button id="tFirst" role="switch"><i></i>Reciter first</button>
     <button id="tLoop" role="switch"><i></i>Loop</button>
-    <button id="opts">More</button>
+    <select id="voice" aria-label="Reciter's voice"></select>
+    <button id="bMic" class="sm">Change mic</button>
+    <button id="bBy" class="sm">By page</button>
+    <button id="bSaved" class="sm">Saved</button>
   </div>
 </div>
 <main id="practice">
   <p id="status" role="status"></p>
   <div id="rounds"></div>
   <div id="mushaf" lang="ar" dir="rtl"></div>
-  <footer id="foot">Version 7. Quran text: Tanzil Project (tanzil.net), Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. It checks words, not tajweed, and can miss a mistake.</footer>
+  <footer id="foot">Version 8. Quran text: Tanzil Project (tanzil.net), Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. It checks words, not tajweed, and can miss a mistake.</footer>
 </main>
 <div id="dock"></div>
 <div id="veil" hidden><div id="card"></div></div>
 <audio id="audio" playsinline></audio>
-<script type="module" src="app.js?v=7"></script>
+<script type="module" src="app.js?v=8"></script>
 </body>
 </html>

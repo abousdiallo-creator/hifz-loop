@@ -79,10 +79,11 @@ export class Round {
       // Once the round is over the goal stays put, so late words never turn a finished ayah into an unfinished one.
       while (!this.done && this.goal < last && this.cur >= this.goal + 2) { this.goal = this.ends.find((x) => x > this.goal) ?? last; this.atEnd = 0; }
       this.recheck(); const goal = this.goal;
-      if (here && i >= goal && this.cur >= goal - 1) { if (!this.atEnd || this.pos !== at) this.atEnd = Date.now(); if (full && e.audioMs - e.speechMs > (goal < last ? 2000 : 1100)) return true; }
+      if (here && i >= goal && this.cur >= goal - 1) { if (!this.atEnd || this.pos !== at) this.atEnd = Date.now(); if (full && e.audioMs - e.speechMs > (goal < last ? 1300 : 450)) return true; }
       else if (i < goal - 1) this.atEnd = 0;
     }
-    if (e.type === "checker") { this.events.set(e.id, e); this.recheck(); }
+    if (e.type === "checker" && this.gen && this.idx(e.location) <= this.judged) return false; // replayed sound, already judged
+    if (e.type === "checker") { this.events.set((this.gen || 0) + e.id, e); this.recheck(); }
     return false;
   }
   /** Red words come only from places the reader has really reached. */
@@ -112,6 +113,11 @@ export class Round {
     const a = near(i - 1, -1) ?? 0, b = near(i + 1, 1); return [Math.max(0, a - 500), Math.min((b ?? a + 2500) + 1100, a + 9000)];
   }
   clear(i) { (this.cleared ??= new Set()).add(i); this.maybe.delete(i); this.unmark(i); }
+  /** The listener was started again from this spot: keep what is settled, forget its half-made guesses. */
+  fresh() {
+    this.far = null; this.back = null; this.away = null; this.strayAt = null; this.atEnd = 0; this.gen = (this.gen || 0) + 1; this.judged = this.cur;
+    for (const [id, e] of this.events) if (e.state !== "confirmed" && e.state !== "uncertain" && !e.due) this.events.delete(id);
+  }
   finish() { this.done = true; this.stand(-1); }
   /** After the engine's last word: anything still hidden before the furthest word was skipped. */
   settle() {
