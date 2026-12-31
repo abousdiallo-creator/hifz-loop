@@ -19,12 +19,13 @@ function paintBar() {
   save(); $("byAyah").hidden = P.by !== "ayah"; $("byPage").hidden = P.by !== "page"; $("bBy").textContent = P.by === "page" ? "By ayah" : "By page";
   $("tFirst").setAttribute("aria-checked", P.first === "1"); $("tLoop").setAttribute("aria-checked", P.loop === "1");
 }
+const MIC = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>';
 /** Resting: the text is showing, nothing is running. */
 function home() {
   open("mic"); paintBar(); $("foot").hidden = false; status(plural(S.words.length, "word"));
   const due = Object.values(db.ranges).filter((e) => e.due <= day()); $("rounds").replaceChildren(...due.map((e) => el("button", { textContent: "Today: " + rangeName(e.range), onclick: () => { pick(e.range); home(); } })));
   const b = el("button", { textContent: "Hear reciter", onclick: (e) => play(ayahUrls(), e.target, "Hear reciter") });
-  dock(row(b, el("button", { id: "start", className: "fill", textContent: "Start", onclick: () => begin("mic") }), el("button", { id: "find", title: "Record from anywhere", ariaLabel: "Record from anywhere", onclick: () => begin("mic", true) }, el("i"))), small("Practice without the mic", () => begin("tap")));
+  dock(row(b, el("button", { id: "start", className: "fill", textContent: "Start", onclick: () => begin("mic") }), el("button", { id: "find", title: "Recite from anywhere", ariaLabel: "Recite from anywhere", innerHTML: MIC, onclick: () => begin("mic", true) })), small("Practice without the mic", () => begin("tap")));
 }
 const when = (d) => d === day(1) ? "Tomorrow" : new Date(d + "T12:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
 function pick(r) { if (r.page) { P.by = "page"; P.page = r.page; $("page").value = r.page; } else { P.by = "ayah"; P.surah = r.from.surah; P.from = r.from.ayah; P.to = r.to.ayah; $("surah").value = P.surah; fillAyahs(); } }

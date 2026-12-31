@@ -218,6 +218,7 @@ function fillAyahs() {
 function paintBar() {
   save(), $("byAyah").hidden = P.by !== "ayah", $("byPage").hidden = P.by !== "page", $("bBy").textContent = P.by === "page" ? "By ayah" : "By page", $("tFirst").setAttribute("aria-checked", P.first === "1"), $("tLoop").setAttribute("aria-checked", P.loop === "1");
 }
+var MIC = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>';
 function home() {
   open("mic"), paintBar(), $("foot").hidden = !1, status(plural(S.words.length, "word"));
   let due = Object.values(db.ranges).filter((e) => e.due <= day());
@@ -225,7 +226,7 @@ function home() {
     pick(e.range), home();
   } })));
   let b = el("button", { textContent: "Hear reciter", onclick: (e) => play(ayahUrls(), e.target, "Hear reciter") });
-  dock(row(b, el("button", { id: "start", className: "fill", textContent: "Start", onclick: () => begin("mic") }), el("button", { id: "find", title: "Record from anywhere", ariaLabel: "Record from anywhere", onclick: () => begin("mic", !0) }, el("i"))), small("Practice without the mic", () => begin("tap")));
+  dock(row(b, el("button", { id: "start", className: "fill", textContent: "Start", onclick: () => begin("mic") }), el("button", { id: "find", title: "Recite from anywhere", ariaLabel: "Recite from anywhere", innerHTML: MIC, onclick: () => begin("mic", !0) })), small("Practice without the mic", () => begin("tap")));
 }
 var when = (d) => d === day(1) ? "Tomorrow" : (/* @__PURE__ */ new Date(d + "T12:00")).toLocaleDateString(void 0, { month: "short", day: "numeric" });
 function pick(r) {
@@ -637,7 +638,7 @@ function report(r, g) {
     let i = r.idx(e.location);
     return (i === void 0 ? "outside" : e.location.ayah + ":" + e.location.word + " " + r.words[i].text) + " " + e.errorClass.replace("_", " ") + " (" + e.state + ")";
   });
-  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 10.";
+  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 11.";
 }
 var foot2 = (r) => el("div", { className: "two" }, small("Stop", home), ...S.input === "mic" ? [heard(r)] : []), small = (t, fn) => el("button", { className: "small", textContent: t, onclick: fn }), heard = (r) => small("See my mistakes", () => mistakes(r));
 function mistakes(r) {
