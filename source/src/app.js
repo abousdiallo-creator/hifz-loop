@@ -24,7 +24,7 @@ function home() {
   open("mic"); paintBar(); $("foot").hidden = false; status(plural(S.words.length, "word"));
   const due = Object.values(db.ranges).filter((e) => e.due <= day()); $("rounds").replaceChildren(...due.map((e) => el("button", { textContent: "Today: " + rangeName(e.range), onclick: () => { pick(e.range); home(); } })));
   const b = el("button", { textContent: "Hear reciter", onclick: (e) => play(ayahUrls(), e.target, "Hear reciter") });
-  dock(row(b, el("button", { id: "start", className: "fill", textContent: "Start", onclick: () => begin("mic") })), row(el("button", { id: "find", textContent: "Find my place", onclick: () => begin("mic", true) })), small("Practice without the mic", () => begin("tap")));
+  dock(row(b, el("button", { id: "start", className: "fill", textContent: "Start", onclick: () => begin("mic") }), el("button", { id: "find", title: "Record from anywhere", ariaLabel: "Record from anywhere", onclick: () => begin("mic", true) }, el("i"))), small("Practice without the mic", () => begin("tap")));
 }
 const when = (d) => d === day(1) ? "Tomorrow" : new Date(d + "T12:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
 function pick(r) { if (r.page) { P.by = "page"; P.page = r.page; $("page").value = r.page; } else { P.by = "ayah"; P.surah = r.from.surah; P.from = r.from.ayah; P.to = r.to.ayah; $("surah").value = P.surah; fillAyahs(); } }
@@ -132,8 +132,8 @@ const next = () => { const r = S.round; r.show(Math.min(r.cur + 1, r.words.lengt
 const ended = () => { if (S.input === "tap" && S.round.cur >= S.round.goal) finish(); };
 /* ---------- find my place: recite from anywhere, it jumps to the page and carries on ---------- */
 function finding() {
-  const me = S, meter = el("i"), say = el("small", { textContent: "Start reciting from anywhere." }), t0 = Date.now(); let ring = [], ms = 0, found = false;
-  $("mushaf").replaceChildren(); $("rounds").replaceChildren(); status("Looking for your place");
+  const me = S, meter = el("i"), say = el("small", { textContent: "Recite from anywhere." }), t0 = Date.now(); let ring = [], ms = 0, found = false;
+  $("mushaf").replaceChildren(); $("rounds").replaceChildren(); status("Listening");
   me.free = true; me.wait = 0; me.dbg = { sec: 0, peak: 0, lag: 0, ev: {}, think: [], late: [] };
   const ses = me.session = me.engine.startFreeRecitation();
   ses.subscribe((e) => {
@@ -143,7 +143,7 @@ function finding() {
   });
   me.mic.onAudio = TEST && window.__mute ? null : (d, rate) => { if (S !== me || found || me.hold) return; const m = d.length / rate * 1000; ring.push([d, rate, m]); ms += m; while (ms > 20000) ms -= ring.shift()[2]; ses.pushAudio(d, rate).catch(() => {}); };
   me.mic.onLevel = (v) => { meter.style.width = Math.max(0, Math.min(1, (20 * Math.log10(v + 1e-6) + 65) / 50)) * 100 + "%"; };
-  me.timer = setInterval(() => { if (Date.now() - t0 > 12000) say.textContent = "Still looking. Keep reciting."; }, 1000);
+  me.timer = setInterval(() => { if (Date.now() - t0 > 12000) say.textContent = "Keep reciting, I'm finding the page."; }, 1000);
   dock(el("div", { className: "heard" }, el("div", { className: "meter" }, meter), say), row(el("button", { textContent: "Stop", onclick: home })));
 }
 function goTo(me, at, heard) {
