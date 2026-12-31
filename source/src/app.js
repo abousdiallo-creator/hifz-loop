@@ -7,7 +7,7 @@ const RECITERS = [["Husary_128kbps", "Al-Husary (slow, clear)"], ["Husary_Mualli
 const SOUND = { a: "fatha (a)", i: "kasra (i)", u: "damma (u)", "ā": "long aa", "ī": "long ee", "ū": "long oo" };
 /** Which vowel was heard, and which one belongs there. */
 function vowelWhy(r, i) {
-  const e = [...r.events.values()].find((x) => r.idx(x.location) === i && VOWEL.has(x.errorClass) && x.state === "confirmed"), a = [...(e?.expected || "")], b = [...(e?.observed || "")];
+  const e = [...r.events.values()].find((x) => r.idx(x.location) === i && x.errorClass === (r.miss.get(i) ?? r.maybe.get(i)) && (x.state === "confirmed" || x.state === "uncertain")), a = [...(e?.expected || "")], b = [...(e?.observed || "")];
   const k = a.length === b.length ? a.findIndex((c, j) => c !== b[j]) : -1, want = SOUND[a[k]], got = SOUND[b[k]];
   return want && got ? "Check the vowel. It should be " + want + ". It heard " + got + "." : "Check the vowels in this word. One sounded different.";
 }
@@ -200,7 +200,7 @@ function restart() { if (!S?.round || S.round.done) return; clearInterval(S.time
 /** Start the engine on this round. from: the word to pick up at; replay: ms of sound it is about to hear a second time. */
 function hear(me, r, part, from = null, replay = 0) {
   const start = from === null ? part.range.from : { surah: r.words[from].s, ayah: r.words[from].a };
-  const ses = me.session = me.engine.startMemorization({ from: start, to: part.range.to }, { confirm: { after: "next-word" }, minConfidence: 0.6, pronunciation: P.vowels === "1" && { classes: ["short_vowel", "long_vowel", "missing_shadda"] } }), pcm = me.chunks, base = me.pcm / 16 - replay; let skip = replay * 16;
+  const ses = me.session = me.engine.startMemorization({ from: start, to: part.range.to }, { confirm: { after: "next-word" }, minConfidence: 0.6, pronunciation: P.vowels === "1" && { classes: ["short_vowel", "long_vowel", "vowel_length", "consonant_other", "missing_shadda"] } }), pcm = me.chunks, base = me.pcm / 16 - replay; let skip = replay * 16;
   ses.onAudio((x) => { if (skip > 0) { skip -= x.length; return; } const o = new Int16Array(x.length); for (let i = 0; i < x.length; i++) o[i] = Math.max(-1, Math.min(1, x[i])) * 32767; pcm.push(o); me.pcm += o.length; });
   ses.subscribe((e) => {
     if (me.session !== ses) return; const kind = e.type === "position" ? e.state : e.type; me.dbg.ev[kind] = (me.dbg.ev[kind] || 0) + 1;
@@ -355,7 +355,7 @@ function stepDone() {
 const mine = (r) => { const t = (k) => r.words[k].a + ":" + r.words[k].w + " " + r.words[k].text, a = [...r.miss].filter(([, w]) => w === "self").map(([k]) => t(k)), b = [...(r.cleared || [])].map(t); return (a.length ? ". It missed: " + a.join("; ") : "") + (b.length ? ". Wrong marks: " + b.join("; ") : ""); };
 const avg = (a) => (a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : 0);
 function report(r, g) {
-  const marks = [...r.events.values()].map((e) => { const i = r.idx(e.location); return (i === undefined ? "outside" : e.location.ayah + ":" + e.location.word + " " + r.words[i].text) + " " + e.errorClass.replace("_", " ") + " (" + e.state + ")"; });
+  const marks = [...r.events.values()].map((e) => { const i = r.idx(e.location); return (i === undefined ? "outside" : e.location.ayah + ":" + e.location.word + " " + r.words[i].text) + " " + e.errorClass.replace("_", " ") + " (" + e.state + (e.confidence ? " " + Math.round(e.confidence * 100) + "%" : "") + ")"; });
   return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1000).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version " + VERSION + ".";
 }
 const foot2 = (r) => el("div", { className: "two" }, small("Stop", home), ...(S.input === "mic" ? [heard(r)] : []));
@@ -364,7 +364,7 @@ const small = (t, fn) => el("button", { className: "small", textContent: t, oncl
 function mistakes(r) {
   const say = { off: "you said something else", wrong_word: "it heard a different word", omitted_word: "you left it out", added_word: "it heard an extra word", skipped_passage: "you skipped it", self: "you marked it", unclear: "it wasn't sure", short_vowel: "a vowel sounded different", long_vowel: "a vowel sounded different", missing_shadda: "check the shadda" };
   const line = (k, why, cls) => el("li", {}, el("b", { className: cls, lang: "ar", textContent: r.words[k].text }), " " + why);
-  const all = [...[...r.miss].map(([k, w]) => [k, say[w], "no"]), ...[...r.hints].map((k) => [k, "you used a hint", "ask"]), ...[...r.maybe].map(([k, w]) => [k, say[w] === say.missing_shadda ? say[w] : "it wasn't sure", "ask"]), ...[...r.fixed].filter((k) => fixed(r, k)).map((k) => [k, "you slipped, then fixed it", "yes"])].sort((a, b) => a[0] - b[0]);
+  const all = [...[...r.miss].map(([k, w]) => [k, say[w], "no"]), ...[...r.hints].map((k) => [k, "you used a hint", "ask"]), ...[...r.maybe].map(([k, w]) => [k, VOWEL.has(w) ? "check the vowel" : w === "missing_shadda" ? say[w] : "it wasn't sure", "ask"]), ...[...r.fixed].filter((k) => fixed(r, k)).map((k) => [k, "you slipped, then fixed it", "yes"])].sort((a, b) => a[0] - b[0]);
   ask("My mistakes", all.length ? "Tap a word on the page to hear yourself say it." : "None this round.", [["Close", null, 1]]);
   $("card").querySelector("h2").after(el("ul", { className: "errs" }, ...all.map((x) => line(...x)))); $("card").append(el("p", { className: "tech", textContent: report(r, S.dbg) }));
 }
@@ -410,7 +410,7 @@ $("mushaf").addEventListener("click", (e) => {
   const q = el("p", { className: "q", lang: "ar", dir: "rtl", textContent: w.text });
   const maybe = r.maybe.has(i) && !bad;
   const heardMe = r === S.round && S.chunks?.length && (bad || maybe || fixed(r, i)) && r.t.size;
-  ask(fixed(r, i) ? "You slipped here, then fixed it yourself." : maybe ? r.maybe.get(i) === "missing_shadda" ? "Check the shadda. It sounded light. Did you say it right?" : "Not sure about this one. Did you say it right?" : bad ? (VOWEL.has(r.miss.get(i)) ? vowelWhy(r, i) : WHY[r.miss.get(i)]) || "Marked as a mistake." : r.hints.has(i) ? "You used a hint here." : "Did you miss this word?", names[w.s - 1][0] + " " + w.s + ":" + w.a, [
+  ask(fixed(r, i) ? "You slipped here, then fixed it yourself." : maybe ? VOWEL.has(r.maybe.get(i)) ? vowelWhy(r, i) + " Did you say it right?" : r.maybe.get(i) === "missing_shadda" ? "Check the shadda. It sounded light. Did you say it right?" : "Not sure about this one. Did you say it right?" : bad ? (VOWEL.has(r.miss.get(i)) ? vowelWhy(r, i) : WHY[r.miss.get(i)]) || "Marked as a mistake." : r.hints.has(i) ? "You used a hint here." : "Did you miss this word?", names[w.s - 1][0] + " " + w.s + ":" + w.a, [
     ...(heardMe ? [["Hear me say it", () => { const [a, b] = r.clip(i), all = S.chunks, out = []; let n = 0; for (const c of all) { const ms = n / 16; if (ms + c.length / 16 > a && ms < b) out.push(c); n += c.length; } if (out.length) { S.clip && URL.revokeObjectURL(S.clip); play([S.clip = L.wav(out)], el("button"), ""); } }, 1]] : []),
     ["Hear reciter say the ayah", () => { const g = groups.get(w.s + ":" + w.a); play([[url(w.s, w.a), g]], el("button"), ""); }, heardMe ? 0 : 1],
     ...(maybe ? [["I said it right", () => { r.clear(i); fix(r, i); }]] : []), bad ? ["I said it right, clear it", () => { r.clear(i); fix(r, i); }] : ["Mark it as a mistake", () => { r.st[i] === "hid" && (r.st[i] = "show"); r.mark(i, "self"); fix(r, i); }], ["Close"]], q);

@@ -1,7 +1,9 @@
 // One pass through the range: which words are showing, which were missed.
 const NEAR = 3; // how many words ahead a normal update may move
 const RUN = 5; // how many words in a row must be heard before a far jump is believed
-export const VOWEL = new Set(["short_vowel", "long_vowel"]); // right word, wrong vowel
+export const VOWEL = new Set(["short_vowel", "long_vowel", "vowel_length", "consonant_other"]); // right word, wrong vowel
+/** A w or y sound added or dropped, like "safw" for "safa". Other letter swaps are too shaky to show. */
+const glide = (e) => { const n = (t) => (t || "").replace(/[^\u0648\u064a]/g, "").length; return n(e.expected) !== n(e.observed); };
 const bare = (t) => t.replace(/[^\u0621-\u064a\u0671]/g, "").replace(/[\u0622\u0623\u0625\u0671]/g, "\u0627");
 export class Round {
   /** ends: where the reader may stop. The first is this round's goal; reciting on past it moves the goal to the next. */
@@ -98,7 +100,11 @@ export class Round {
     for (const e of this.events.values()) {
       const i = this.idx(e.location); if (i === undefined || (i > this.cur && this.st[i] === "hid")) continue;
       if (e.errorClass === "missing_shadda") { if (this.vowels && e.state === "confirmed" && this.st[i] !== "hid") maybe.set(i, e.errorClass); continue; } // the listener is shaky on these, so only orange
-      if (VOWEL.has(e.errorClass)) { if (!this.vowels) continue; if (e.state === "confirmed" && this.st[i] !== "hid" && !want.has(i)) want.set(i, e.errorClass); continue; } // only when it is sure
+      if (VOWEL.has(e.errorClass)) { // sure: red. Not sure: orange, never silent.
+        if (!this.vowels || this.st[i] === "hid" || (e.errorClass === "consonant_other" && !glide(e))) continue;
+        if (e.state === "confirmed" && /^(short|long)_vowel$/.test(e.errorClass)) { if (!want.has(i)) want.set(i, e.errorClass); } else if (e.state === "confirmed" || e.state === "uncertain") maybe.set(i, e.errorClass);
+        continue;
+      }
       if (e.state !== "confirmed" && !(e.state === "suspected" && e.due)) { // Not sure yet, or never sure: orange, as soon as the reader has moved on.
         if ((e.state === "uncertain" || (e.state === "suspected" && i < this.cur)) && e.errorClass !== "skipped_passage" && this.st[i] !== "hid") maybe.set(i, e.errorClass); continue; }
       if (e.errorClass === "skipped_passage") { for (let k = i; k < this.cur && this.st[k] === "hid"; k++) want.set(k, e.errorClass); }
