@@ -79,3 +79,4 @@ progress{width:100%;height:10px;accent-color:var(--act);margin-bottom:14px}
 @media(max-width:699px){.sw{gap:8px 6px}#bMic{flex:1}#bMic,#tFirst,#tLoop{order:-1}#bar #voice{flex:1 1 150px}#voice+#bMic{order:-1}}
 .two{display:flex;justify-content:center;gap:8px}.two .small{margin:6px 0 0!important}
 #bMic{padding:0 8px!important}.errs{list-style:none;margin:0 0 12px;padding:0}.errs li{padding:4px 0;border-bottom:1px solid var(--line);font-size:16px}.errs b{font:26px/1.9 Quran,serif;margin-inline-end:10px}.errs .no{color:var(--red)}.errs .ask{color:var(--org)}#card .tech{font-size:13px;margin:14px 0 0;line-height:1.4}
+#dock .btns:has(#find){margin-top:10px}

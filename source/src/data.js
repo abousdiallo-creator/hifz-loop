@@ -23,3 +23,5 @@ export function rangeName(r) {
   if (r.page) return "Page " + r.page + ", " + names[f.surah - 1][0];
   return names[f.surah - 1][0] + " " + f.ayah + (t.ayah === f.ayah ? "" : " to " + t.ayah);
 }
+/** The mushaf page an ayah is on. */
+export function pageOf(s, a) { const v = (x, y) => x * 1000 + y; let n = 1; pages.forEach((p, i) => { if (v(p[0], p[1]) <= v(s, a)) n = i + 1; }); return n; }

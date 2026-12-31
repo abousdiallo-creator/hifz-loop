@@ -38,6 +38,12 @@ function rangeName(r) {
   let { from: f, to: t } = r;
   return r.page ? "Page " + r.page + ", " + names[f.surah - 1][0] : names[f.surah - 1][0] + " " + f.ayah + (t.ayah === f.ayah ? "" : " to " + t.ayah);
 }
+function pageOf(s, a) {
+  let v = (x, y) => x * 1e3 + y, n = 1;
+  return pages.forEach((p, i) => {
+    v(p[0], p[1]) <= v(s, a) && (n = i + 1);
+  }), n;
+}
 
 export {
   __require,
@@ -49,5 +55,6 @@ export {
   ayahWords,
   rangeWords,
   pageRange,
-  rangeName
+  rangeName,
+  pageOf
 };
