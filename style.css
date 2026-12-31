@@ -104,3 +104,6 @@ progress{width:100%;height:10px;accent-color:var(--act);margin-bottom:14px}
 .spots{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:12px!important}.spots button{min-height:42px;padding:0 14px;border:1.5px solid var(--org);border-radius:21px;color:var(--org);font-weight:600;font-size:15px}
 .pages+.big{margin-top:12px}
 .two:has(#test){align-items:center}#dock #test+.small{margin-top:10px!important}
+.tabs{display:flex;margin:4px 0 16px;border:1.5px solid var(--act);border-radius:12px;overflow:hidden}.tabs button{flex:1;min-height:44px;color:var(--act);font-weight:600;font-size:15px}.tabs button+button{border-left:1.5px solid var(--act)}.tabs .on,.juzes .on{background:var(--act);color:var(--acti)}
+.juzes{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}.juzes button{min-height:44px;border:1.5px solid var(--line);border-radius:10px;font-weight:600;font-size:16px}.juzes .on{border-color:var(--act)}
+#card .tbody{min-height:252px;margin:0}.tbody .pages{margin:0}.pages select{flex:1;width:0;height:52px;border:1.5px solid var(--line);border-radius:12px;background:none;color:var(--ink);font-size:18px;font-weight:600;padding:0 12px}.pages option{color:#33201b;background:#fff}#card .said{margin:14px 0 12px;color:var(--ink);font-weight:600;text-align:center}#card .big:disabled{opacity:.4}
