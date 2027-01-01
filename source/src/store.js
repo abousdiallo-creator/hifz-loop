@@ -1,6 +1,6 @@
 // Everything saved lives on this phone only.
 const KEY = "hifzloop.v1", GAPS = [1, 1, 3, 7, 14, 30];
-export const db = { prefs: { by: "ayah", surah: 5, from: 1, to: 1, page: 106, first: "1", reciter: "Husary_128kbps" }, ranges: {} };
+export const db = { prefs: { by: "ayah", surah: 5, from: 1, to: 1, page: 106, first: "1", reciter: "Husary_64kbps" }, ranges: {} };
 try { const d = JSON.parse(localStorage.getItem(KEY)); if (d) { Object.assign(db.prefs, d.prefs); db.ranges = d.ranges || {}; } } catch {}
 export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch {} };
 export const day = (plus = 0) => { const d = new Date(); d.setDate(d.getDate() + plus); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };

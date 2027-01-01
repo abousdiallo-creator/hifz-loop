@@ -12,15 +12,15 @@ with sync_playwright() as p:
     SD("opens on"); g.click(".juzes >> text=/^1$/"); SD("none"); [g.click(".juzes button:nth-child(%d)"%k) for k in (1,2,3,4,30)]; SD("tapped 1 2 3 4 30"); g.screenshot(path="t1.png"); g.click(".tabs >> text=Surah"); g.select_option("[aria-label='From surah']","5"); SD("surah"); g.screenshot(path="t5.png"); g.select_option("[aria-label='To surah']","7"); SD("surahs"); g.click(".tabs >> text=Pages"); g.fill("[aria-label='From page']","3"); g.fill("[aria-label='To page']","10"); SD("pages"); g.screenshot(path="t6.png"); g.click(".tabs >> text=Ayahs"); SD("ayahs"); g.screenshot(path="t7.png"); g.click("#card .big"); g.wait_for_function("__t.S?.session"); g.wait_for_timeout(500); g.screenshot(path="t2.png")
     D=lambda n:print(n,"|",g.inner_text("#status"),"|",g.inner_text("#dock").replace("\n"," / ")[:150])
     D("asked"); q=g.evaluate(Q); print(q); g.evaluate(SAY,[q["f"],q["t"]]); g.wait_for_timeout(100); print("red",g.evaluate("[...__t.S.round.miss]"),"cur",g.evaluate("__t.S.round.cur")); 
-    if not g.evaluate("__t.S.round.done"): g.click("text=I don't know this one")
+    if not g.evaluate("__t.S.round.done"): g.click("#dunno")
     g.wait_for_timeout(300); D("said it from the start"); g.wait_for_timeout(2300); D("moved on")
     q=g.evaluate(Q); g.evaluate(SAY,[q["mid"],q["t"]]); g.wait_for_timeout(100); print("carried on after the shown words: red",g.evaluate("[...__t.S.round.miss]"),"orange",g.evaluate("[...__t.S.round.maybe]"),"cur",g.evaluate("__t.S.round.cur"),"of",q["n"])
-    if not g.evaluate("__t.S.round.done"): g.click("text=I don't know this one")
+    if not g.evaluate("__t.S.round.done"): g.click("#dunno")
     g.wait_for_timeout(300); D("graded"); g.wait_for_timeout(2300)
     for k in range(3):
-        g.wait_for_function("__t.S.session"); g.click("text=I don't know this one"); g.wait_for_selector("text=Missed it"); 
+        g.wait_for_function("__t.S.session"); g.click("#dunno"); g.wait_for_selector("text=Missed it"); 
         if k==0: g.wait_for_timeout(300); D("don't know"); g.screenshot(path="t3.png")
-        g.click("#dock >> text=Next"); g.wait_for_timeout(500)
+        g.click("#nextspot"); g.wait_for_timeout(500)
     D("missed ones come back"); print("queue",g.evaluate("[__t.S.test.i,__t.S.test.qs.map(q=>q.key)]")); g.click(".stop"); g.wait_for_timeout(300); D("stopped"); print("mic",g.evaluate("!!__t.S.mic"),"top",g.is_visible("#bar")); g.screenshot(path="t4.png")
     g.click(".spots button"); g.wait_for_timeout(300); D("revise"); print(g.evaluate("['surah','from','to'].map(i=>document.getElementById(i).value)"))
     b.close()

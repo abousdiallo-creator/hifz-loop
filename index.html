@@ -13,30 +13,29 @@
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 </head>
 <body>
 <div id="bar">
   <div class="pick">
     <span id="byAyah"><select id="surah" aria-label="Surah"></select><select id="from" aria-label="From ayah"></select><i>to</i><select id="to" aria-label="To ayah"></select></span>
   </div>
-  <div class="sw">
-    <button id="tFirst" role="switch"><i></i>Reciter first</button>
-    <button id="tLoop" role="switch"><i></i>Loop</button>
-    <select id="voice" aria-label="Reciter's voice"></select>
-    <button id="bMic" class="sm">Change mic</button>
-    <button id="bSaved" class="sm">Saved</button>
+  <div class="ti">
+    <button id="tHide" class="ib" role="switch" title="Hide the words until you say them"></button>
+    <button id="tFirst" class="ib" role="switch" title="The reciter goes first"></button>
+    <button id="tLoop" class="ib" role="switch" title="Start again after each round"></button>
+    <button id="bVoice" class="ib" title="Pick the reciter"></button>
+    <button id="bMenu" class="ib" title="Menu"></button>
   </div>
 </div>
 <main id="practice">
   <p id="status" role="status"></p>
   <div id="rounds"></div>
   <div id="mushaf" lang="ar" dir="rtl"></div>
-  <footer id="foot">Version 22. Quran text: Tanzil Project (tanzil.net), Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. It checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.</footer>
 </main>
 <div id="dock"></div>
 <div id="veil" hidden><div id="card"></div></div>
 <audio id="audio" playsinline></audio>
-<script type="module" src="app.js?v=22"></script>
+<script type="module" src="app.js?v=23"></script>
 </body>
 </html>
