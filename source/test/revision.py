@@ -25,13 +25,13 @@ try:
     P("good now?"); s(); T("Not yet"); P("not yet"); T("Listen"); g.wait_for_timeout(300); P("listen in fix"); g.click("#quick"); g.wait_for_timeout(200); P("stopped listening"); nx(); T("Yes"); P("all done"); s()
     print("saved",g.evaluate("JSON.stringify((({need,at,stuck,ready})=>({need,at,stuck,ready}))(__t.db.rev))")); T("A few more"); P("more"); s(); nx(); nx(); nx(); P("one check for all"); s(); g.click("#checked"); P("done again"); g.click("#goto"); g.wait_for_timeout(250); s(); g.click("#rbar .pile >> nth=2") ; P("reopen old"); g.click("#goto"); g.click(".q button:nth-child(2)"); P("tap page 2"); s(); T("Needs work"); P("2 marked"); nx(); T("Yes"); P("done"); print("need",g.evaluate("JSON.stringify(__t.db.rev.need)")); T("Finish"); P("normal page again"); print("same page",g.evaluate("[__t.P.page,__t.P.focus,__t.P.hide,Object.keys(__t.db.ranges).length]"),"row",g.is_visible("#tHide"))
     # next day
-    g.evaluate("(()=>{const r=__t.db.rev;r.day.date='2026-12-31';r.ready='2026-12-31'})()"); g.click("#revision"); g.click("#revgo"); P("next day"); s(); T("Passed"); P("passed"); print(g.inner_text("#toast")); nx(); T("Not yet"); P("recent next day")
-    g.reload(); g.wait_for_selector("#start"); g.wait_for_timeout(300); print("after a reload",g.evaluate("[__t.P.page,__t.P.focus,__t.P.hide,!!__t.db.rev.back]"),g.is_visible("#tHide")); g.click("#revision"); g.click("#revgo"); P("carries on"); g.evaluate("__t.db.rev.day.recent.state='done';__t.db.rev.stuck=2;__t.db.rev.same=[...__t.db.rev.day.old.list].sort((a,b)=>a-b).join()"); g.click("#goto"); g.wait_for_timeout(250); s(); g.click("#rbar .pile >> nth=-1"); P("old"); 
+    g.evaluate("(()=>{const r=__t.db.rev;r.day.date='2026-12-31';r.ready='2026-12-31'})()"); g.click("#revision"); P("next day"); s(); T("Passed"); P("passed"); print(g.inner_text("#toast")); nx(); T("Not yet"); P("recent next day")
+    g.reload(); g.wait_for_selector("#start"); g.wait_for_timeout(300); print("after a reload",g.evaluate("[__t.P.page,__t.P.focus,__t.P.hide,!!__t.db.rev.back]"),g.is_visible("#tHide")); g.click("#revision"); P("carries on"); g.evaluate("__t.db.rev.day.recent.state='done';__t.db.rev.stuck=2;__t.db.rev.same=[...__t.db.rev.day.old.list].sort((a,b)=>a-b).join()"); g.click("#goto"); g.wait_for_timeout(250); s(); g.click("#rbar .pile >> nth=-1"); P("old"); 
     for _ in range(3): nx()
     for k in (1,2,3): g.click(f"#pop .g button:nth-child({k})")
     g.click("#checked"); P("pause?"); s(); T("Pause"); P("fix first"); 
     for _ in range(3): nx(); T("Yes")
     P("paused"); s(); g.click("#goto"); g.wait_for_timeout(250); s(); g.click("#rbar .pile >> nth=0"); P("tap paused"); T("Yes"); P("new again")
-    g.click("#back1"); g.click("#revision"); s(); g.click("text=Change my plan"); g.click("text=Half page"); g.click("#sgo"); g.click("#sgo"); print(g.inner_text(".pl").replace("\n"," / ")); g.click("#sgo"); P("half page"); s(); g.click("#back1"); P("left")
+    g.click("#back1"); g.click("#bMenu"); g.click("#golist >> text=Revision"); s(); g.click("text=Change my plan"); g.click("text=Half page"); g.click("#sgo"); g.click("#sgo"); print(g.inner_text(".pl").replace("\n"," / ")); g.click("#sgo"); P("half page"); s(); g.click("#back1"); P("left")
     b.close()
 finally: srv.kill()

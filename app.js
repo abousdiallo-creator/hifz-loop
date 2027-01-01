@@ -545,7 +545,7 @@ function listenBtn() {
     }, 450));
   }, b.onpointerup = b.onpointerleave = b.onpointercancel = () => clearTimeout(t), b.oncontextmenu = (e) => e.preventDefault(), b;
 }
-var restBar = () => [bi(NAV.next, listenBtn(), ib("mic", "Start", begin, { id: "start", className: "main" }), ib("cal", "Revision", revision, { id: "revision" }), NAV.prev)];
+var restBar = () => [bi(NAV.next, listenBtn(), ib("mic", "Start", begin, { id: "start", className: "main" }), ib("cal", "Revision", () => rev()?.set ? enterRev() : revision(), { id: "revision" }), NAV.prev)];
 function home() {
   shutPick(), RV && (shutPop(), P.hide = RV.cover ?? (RV.pile === "new" || RV.look ? "0" : "1"));
   let r = pagePart(P.page);
@@ -1869,8 +1869,8 @@ function paintRow() {
 }
 function revBar() {
   paintRow(), NAV.next.disabled = !1, NAV.prev.disabled = RV.i <= 0;
-  let start = ib("mic", "Start", revStart, { id: "start", className: "main" });
-  return RV.pile !== "new" ? bi(NAV.next, start, NAV.prev) : bi(NAV.next, listenBtn(), start, ib("parts", "Parts", partsPick, { id: "rparts" }), NAV.prev);
+  let start = ib("mic", "Start", revStart, { id: "start", className: "main" }), mushaf = ib("book", "Mushaf", leaveRev, { id: "back1" });
+  return RV.pile !== "new" ? bi(NAV.next, start, mushaf, NAV.prev) : bi(NAV.next, listenBtn(), start, ib("parts", "Parts", partsPick, { id: "rparts" }), mushaf, NAV.prev);
 }
 function revStart() {
   shutPop(), P.hide = "1", begin();
@@ -2121,7 +2121,7 @@ async function boot() {
   m.addEventListener("touchend", () => letGo(!0), { passive: !0 }), m.addEventListener("touchcancel", () => letGo(!1), { passive: !0 }), document.addEventListener("keydown", (e) => {
     /^(INPUT|SELECT)$/.test(e.target.tagName) || e.altKey || e.metaKey || e.ctrlKey || !$("veil").hidden || !$("golist").hidden || dropFor || busy() || (e.key === "ArrowLeft" && turn(1), e.key === "ArrowRight" && turn(-1));
   });
-  for (let [id2, icon, label, fn] of [["tHide", "hide", "Hide", flipHide], ["bMenu", "menu", "Menu", () => goCard()], ["back1", "book", "Mushaf", leaveRev]])
+  for (let [id2, icon, label, fn] of [["tHide", "hide", "Hide", flipHide], ["bMenu", "menu", "Menu", () => goCard()]])
     face($(id2), icon, label), $(id2).onclick = fn;
   if (document.addEventListener("visibilitychange", () => {
     matchMedia("(pointer: coarse)").matches && (document.hidden && S?.mic && S.round && !S.round.done ? finish().then(() => S && pause()) : document.hidden && S?.mic && S.engine && pause());

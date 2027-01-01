@@ -127,7 +127,7 @@ function listenBtn() {
   const b = ib("hear", "Listen", () => { if (held) { held = false; return; } listen(); }, { id: "listen" }); let t, held = false;
   b.onpointerdown = () => { held = false; if (!playing) t = setTimeout(() => { held = true; reciterMenu(b); }, 450); }; b.onpointerup = b.onpointerleave = b.onpointercancel = () => clearTimeout(t); b.oncontextmenu = (e) => e.preventDefault(); return b;
 }
-const restBar = () => [bi(NAV.next, listenBtn(), ib("mic", "Start", begin, { id: "start", className: "main" }), ib("cal", "Revision", revision, { id: "revision" }), NAV.prev)];
+const restBar = () => [bi(NAV.next, listenBtn(), ib("mic", "Start", begin, { id: "start", className: "main" }), ib("cal", "Revision", () => rev()?.set ? enterRev() : revision(), { id: "revision" }), NAV.prev)];
 /** Resting: the text is showing, nothing is running. */
 function home() { shutPick(); if (RV) { shutPop(); P.hide = RV.cover ?? (RV.pile === "new" || RV.look ? "0" : "1"); }
   const r = pagePart(P.page); open("mic", r || pageRange(P.page), !r); paintBar(); status("");
@@ -889,8 +889,8 @@ function paintRow() {
 }
 /** The bottom row: Next, Start and Back. New also has Listen and Parts, to learn the page with. */
 function revBar() {
-  paintRow(); NAV.next.disabled = false; NAV.prev.disabled = RV.i <= 0; const start = ib("mic", "Start", revStart, { id: "start", className: "main" }); if (RV.pile !== "new") return bi(NAV.next, start, NAV.prev);
-  return bi(NAV.next, listenBtn(), start, ib("parts", "Parts", partsPick, { id: "rparts" }), NAV.prev);
+  paintRow(); NAV.next.disabled = false; NAV.prev.disabled = RV.i <= 0; const start = ib("mic", "Start", revStart, { id: "start", className: "main" }), mushaf = ib("book", "Mushaf", leaveRev, { id: "back1" }); if (RV.pile !== "new") return bi(NAV.next, start, mushaf, NAV.prev);
+  return bi(NAV.next, listenBtn(), start, ib("parts", "Parts", partsPick, { id: "rparts" }), mushaf, NAV.prev);
 }
 function revStart() { shutPop(); P.hide = "1"; begin(); }
 const seeIt = () => { const d = rev().day[RV.pile]; if (d) { d.seen[pg1()] = 1; save(); } };
@@ -979,7 +979,7 @@ async function boot() {
   };
   m.addEventListener("touchend", () => letGo(true), { passive: true }); m.addEventListener("touchcancel", () => letGo(false), { passive: true });
   document.addEventListener("keydown", (e) => { if (/^(INPUT|SELECT)$/.test(e.target.tagName) || e.altKey || e.metaKey || e.ctrlKey || !$("veil").hidden || !$("golist").hidden || dropFor || busy()) return; if (e.key === "ArrowLeft") turn(1); if (e.key === "ArrowRight") turn(-1); });
-  for (const [id, icon, label, fn] of [["tHide", "hide", "Hide", flipHide], ["bMenu", "menu", "Menu", () => goCard()], ["back1", "book", "Mushaf", leaveRev]]) { face($(id), icon, label); $(id).onclick = fn; }
+  for (const [id, icon, label, fn] of [["tHide", "hide", "Hide", flipHide], ["bMenu", "menu", "Menu", () => goCard()]]) { face($(id), icon, label); $(id).onclick = fn; }
   // On a phone, leaving the page ends the round. On a computer another window may just be on top, so keep listening.
   document.addEventListener("visibilitychange", () => { if (!matchMedia("(pointer: coarse)").matches) return; if (document.hidden && S?.mic && S.round && !S.round.done) finish().then(() => S && pause()); else if (document.hidden && S?.mic) { if (S.engine) pause(); } });
   if (P.v !== 25) { P.v = 25; P.hide = P.first = "0"; if (P.by === "ayah" && P.surah) P.page = pageOf(P.surah, P.from || 1); for (const k of ["vowels", "loop", "mode", "by", "surah", "from", "to"]) delete P[k]; } // from here on the app opens as a free page

@@ -220,7 +220,7 @@ body:not(.aiming) #bar{background:none;border:0;box-shadow:none;padding:0;overfl
 .slim #dock #dunno{flex:none;display:block;width:auto;height:44px;padding:0 14px;border:1px solid var(--act);border-radius:22px;background:var(--card)}.slim #dock #dunno svg{display:none}.slim #dock #dunno small{font-size:14px!important}
 .slim:not(.told) #status{display:none}.slim #mushaf{padding-bottom:calc(env(safe-area-inset-bottom) + 6px)}
 /* Revision: the same top as the page, with the way back on the left */
-#back1{display:none!important}.rev #back1{display:grid!important}.rev #bMenu{display:none}.rev #goto{height:46px;border-radius:23px;line-height:1.2}.rev #goto b,.rev #goto small{display:block}.rev #goto small{font-size:12px;font-weight:500;opacity:.88}.rvm{text-align:center}#drop:has(#rbar){padding:10px}
+.rev #bMenu{visibility:hidden}.rev #goto{height:46px;border-radius:23px;line-height:1.2}.rev #goto b,.rev #goto small{display:block}.rev #goto small{font-size:12px;font-weight:500;opacity:.88}.rvm{text-align:center}#drop:has(#rbar){padding:10px}
 /* Hide stays easy to read when it is on */
 .ti .ib[aria-pressed=true]{background:var(--hl);border-color:var(--hl);color:var(--hlt)}.tb .ib{width:66px}
 .rvm{opacity:0;transition:opacity .25s}.rest.bare .rvm,.live .rvm{opacity:1}
