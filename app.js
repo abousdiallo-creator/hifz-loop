@@ -448,7 +448,7 @@ function corner() {
 }
 function open2() {
   let c = document.body.classList;
-  return c.contains("rest") && c.contains("bare") ? [4, innerHeight - 20] : [c.contains("live") ? 4 : $("bar").getBoundingClientRect().bottom, $("dock").getBoundingClientRect().top];
+  return c.contains("rest") && c.contains("bare") ? [4, innerHeight - 20] : c.contains("slim") ? [0, innerHeight - 36] : [c.contains("live") ? 4 : $("bar").getBoundingClientRect().bottom, $("dock").getBoundingClientRect().top];
 }
 var theme = () => {
   let d = P.dark === "1";
@@ -608,7 +608,7 @@ function savedRow(e) {
   } }));
   return full(), row;
 }
-var about = () => ask("About the app", "Version 41. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
+var about = () => ask("About the app", "Version 42. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
 function reciterMenu(at) {
   let names5 = () => RECITERS.map(([v, t]) => opt(t, v === P.reciter ? "\u2713" : "", () => {
     playing && stopAudio(), P.reciter = v, save(), times(), list2.replaceChildren(...names5());
@@ -828,23 +828,23 @@ function newRound() {
       for (me.ring.push([d, rate, ms]), me.ringMs += ms; me.ringMs > 5e3; ) me.ringMs -= me.ring.shift()[2];
       me.dbg.sec += ms / 1e3, feed(me, r, d, rate, ms);
     }, me.lastWord = me.loudAt = me.t0 = Date.now();
-    let meter = el("i"), say = el("p", { textContent: "Go ahead, I'm listening." }), pickMic = el("button", { textContent: "Pick another mic", hidden: !0, onclick: micCard });
+    let say = el("p", { textContent: "Go ahead, I'm listening." }), pickMic = el("button", { textContent: "Pick another mic", hidden: !0, onclick: micCard });
     S.mic.onLevel = (v) => {
       let db2 = Math.max(0, Math.min(1, (20 * Math.log10(v + 1e-6) + 65) / 50));
-      meter.style.width = db2 * 100 + "%", me.dbg.peak = Math.max(me.dbg.peak, v), me.floor = Math.min(v, (me.floor ?? v) * 1.003 + 1e-6), v > Math.max(3e-3, me.floor * 3) && (me.loudAt = Date.now(), me.talk = (me.talk || 0) + 1);
+      level(db2), me.dbg.peak = Math.max(me.dbg.peak, v), me.floor = Math.min(v, (me.floor ?? v) * 1.003 + 1e-6), v > Math.max(3e-3, me.floor * 3) && (me.loudAt = Date.now(), me.talk = (me.talk || 0) + 1);
     }, me.talk = 0, me.floor = void 0, S.timer = setInterval(() => {
       if (me.hold) return;
       let now = Date.now(), still2 = now - me.loudAt > 500;
       if (r.atEnd && now - r.atEnd > (r.goal === r.last ? 1400 : 2200) + me.wait && (still2 || now - r.atEnd > 6e3)) return finish();
       !r.atEnd && me.talk > 100 && now - me.lastWord > 4e3 && unstick(me, r, part), me.dbg.lag = Math.max(me.dbg.lag, me.wait);
-      let quiet = now - me.loudAt > 4e3, t = me.dbg.peak < 3e-3 && quiet ? "I can't hear anything. Try another mic." : me.wait > 2500 ? "I'm " + Math.round(me.wait / 1e3) + " seconds behind. Slow down a little." : r.away !== null ? (r.where ? "That sounds like " + names[r.where.surah - 1][0] + " " + r.where.ayah + ". " : "That doesn't match. ") + "Go back to the red word." : quiet ? "Waiting for you. Stuck? Double-tap the page." : r.cur < 0 && now - me.t0 > 6e3 ? "I hear you. Start from the first word." : now - me.lastWord > 8e3 ? "I hear you, but I lost your place. Go back a few words." : "I hear you. Keep going.";
-      say.textContent !== t && (say.textContent = t), pickMic.hidden = !(me.dbg.peak < 3e-3 && quiet);
-    }, 200), me.heard = el("div", { className: "heard" }, say, el("div", { className: "meter" }, meter), pickMic);
+      let quiet = now - me.loudAt > 4e3, t = me.dbg.peak < 3e-3 && quiet ? "I can't hear you." : me.wait > 2500 ? "I'm " + Math.round(me.wait / 1e3) + " seconds behind. Slow down a little." : r.away !== null ? (r.where ? "That sounds like " + names[r.where.surah - 1][0] + " " + r.where.ayah + ". " : "That doesn't match. ") + "Go back to the red word." : quiet ? "Waiting for you. Stuck? Double-tap the page." : r.cur < 0 && now - me.t0 > 6e3 ? "I hear you. Start from the first word." : now - me.lastWord > 8e3 ? "I hear you, but I lost your place. Go back a few words." : "", first = now - me.t0 < 2600 && !t ? looping() && S.rounds.length > 1 ? "Round " + S.rounds.length + ". Go ahead." : "Go ahead, I'm listening." : "";
+      (t || first) && say.textContent !== (t || first) && (say.textContent = t || first), say.classList.toggle("calm", !t && !first), pickMic.hidden = !(me.dbg.peak < 3e-3 && quiet);
+    }, 200), me.heard = el("div", { className: "heard" }, say, pickMic);
   }
-  S.test ? live(run(S.heard, ib("test", "Don't know", finish, { id: "dunno" }), bigStop(endTest))) : (S.part, live(run(S.heard, bigStop(halt))));
+  slim(S.heard, ...S.test ? [ib("test", "Don't know", finish, { id: "dunno" })] : [], bigStop(S.test ? endTest : halt)), document.body.classList.toggle("told", !!S.test);
 }
 function finding() {
-  let me = S, meter = el("i"), say = el("p", { textContent: "Go ahead, I'm listening." }), t0 = Date.now(), ring = [], ms = 0, found = !1;
+  let me = S, say = el("p", { textContent: "Go ahead, I'm listening." }), t0 = Date.now(), ring = [], ms = 0, found = !1;
   $("rounds").replaceChildren(), status("Recite from anywhere"), me.free = !0, me.wait = 0, me.dbg = { sec: 0, peak: 0, lag: 0, ev: {}, think: [], late: [] };
   let ses = me.session = me.engine.startFreeRecitation();
   ses.subscribe((e) => {
@@ -863,10 +863,10 @@ function finding() {
     ses.pushAudio(d, rate).catch(() => {
     });
   }, me.mic.onLevel = (v) => {
-    meter.style.width = Math.max(0, Math.min(1, (20 * Math.log10(v + 1e-6) + 65) / 50)) * 100 + "%";
+    level(Math.max(0, Math.min(1, (20 * Math.log10(v + 1e-6) + 65) / 50)));
   }, me.timer = setInterval(() => {
-    Date.now() - t0 > 12e3 && (say.textContent = "Keep reciting, I'm finding the page.");
-  }, 1e3), live(run(el("div", { className: "heard" }, say, el("div", { className: "meter" }, meter)), bigStop(home)));
+    Date.now() - t0 > 12e3 && (say.textContent = "Keep reciting, I'm finding the page.", say.classList.remove("calm"));
+  }, 1e3), slim(el("div", { className: "heard" }, say), bigStop(home)), setTimeout(() => say.classList.add("calm"), 2600);
 }
 function goTo(me, at, heard2) {
   let pg = pageOf(at.surah, at.ayah), a = pageRange(pg), z = pageRange(Math.min(604, pg + 9)), old = me.session;
@@ -1013,11 +1013,13 @@ var where = (w) => names[w.s - 1][0] + " " + w.a, dock = (...k) => {
   mode(!1), $("dock").replaceChildren(...k);
 }, live = (...k) => {
   mode(!0), $("dock").replaceChildren(...k);
-};
+}, slim = (heard2, ...btns) => {
+  mode(!0), document.body.classList.add("slim"), $("dock").replaceChildren(heard2, ...btns);
+}, level = (v) => $("dock").style.setProperty("--lv", v.toFixed(2));
 function mode(on) {
   noNear();
   let c = document.body.classList;
-  if (c.remove("rest"), c.contains("live") === on) return;
+  if (c.remove("rest", "slim"), c.contains("live") === on) return;
   let m = $("mushaf").querySelector(".pg.cur") || $("mushaf"), y = m.getBoundingClientRect().top, down = scrollY > 0 || m.previousElementSibling;
   c.toggle("live", on), down && scrollBy(0, m.getBoundingClientRect().top - y);
 }
@@ -1308,7 +1310,7 @@ function report(r, g) {
     let i = r.idx(e.location);
     return (i === void 0 ? "outside" : e.location.ayah + ":" + e.location.word + " " + r.words[i].text) + " " + e.errorClass.replace("_", " ") + " (" + e.state + (e.confidence ? " " + Math.round(e.confidence * 100) + "%" : "") + ")";
   });
-  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 41.";
+  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 42.";
 }
 var heard = (r) => ib("list", "Mistakes", () => mistakes(r), { id: "mistakes" });
 function mistakes(r) {

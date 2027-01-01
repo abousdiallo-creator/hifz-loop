@@ -71,7 +71,7 @@ function clean(on) { if (on === isBare()) return; if (on) { shutDrop(); aim(fals
 }
 function corner() { if (RV?.fix && RV.heard && !playing && resting()) { RV.heard = false; clean(false); fixPop(); } face($("quick"), playing ? "stop" : "mic", playing ? "Stop" : "Start"); }
 /** The part of the screen that nothing covers: [top, bottom]. */
-function open2() { const c = document.body.classList; if (c.contains("rest") && c.contains("bare")) return [4, innerHeight - 20]; return [c.contains("live") ? 4 : $("bar").getBoundingClientRect().bottom, $("dock").getBoundingClientRect().top]; }
+function open2() { const c = document.body.classList; if (c.contains("rest") && c.contains("bare")) return [4, innerHeight - 20]; if (c.contains("slim")) return [0, innerHeight - 36]; return [c.contains("live") ? 4 : $("bar").getBoundingClientRect().bottom, $("dock").getBoundingClientRect().top]; }
 const theme = () => { const d = P.dark === "1"; document.documentElement.dataset.theme = d ? "dark" : "light"; document.querySelector("meta[name=theme-color]").content = d ? "#3a2923" : "#F6EEDD"; };
 function paintBar() {
   const pg = P.page, last = pageWord[pg] ?? flat.length, f = P.focus; NAV.juz = juz.filter((x) => x < last).length; NAV.next.disabled = pg >= 604; NAV.prev.disabled = pg <= 1;
@@ -334,24 +334,24 @@ function newRound() {
       me.ring.push([d, rate, ms]); me.ringMs += ms; while (me.ringMs > 5000) me.ringMs -= me.ring.shift()[2]; // the last 5 seconds, in case we need to listen again
       me.dbg.sec += ms / 1000; feed(me, r, d, rate, ms);
     };
-    me.lastWord = me.loudAt = me.t0 = Date.now(); const meter = el("i"), say = el("p", { textContent: "Go ahead, I'm listening." }), pickMic = el("button", { textContent: "Pick another mic", hidden: true, onclick: micCard });
-    S.mic.onLevel = TEST && window.__mute ? null : (v) => { const db = Math.max(0, Math.min(1, (20 * Math.log10(v + 1e-6) + 65) / 50)); meter.style.width = db * 100 + "%"; me.dbg.peak = Math.max(me.dbg.peak, v); 
+    me.lastWord = me.loudAt = me.t0 = Date.now(); const say = el("p", { textContent: "Go ahead, I'm listening." }), pickMic = el("button", { textContent: "Pick another mic", hidden: true, onclick: micCard });
+    S.mic.onLevel = TEST && window.__mute ? null : (v) => { const db = Math.max(0, Math.min(1, (20 * Math.log10(v + 1e-6) + 65) / 50)); level(db); me.dbg.peak = Math.max(me.dbg.peak, v); 
       me.floor = Math.min(v, (me.floor ?? v) * 1.003 + 1e-6); if (v > Math.max(0.003, me.floor * 3)) { me.loudAt = Date.now(); me.talk = (me.talk || 0) + 1; } }; // louder than the room means a voice
     me.talk = 0; me.floor = undefined;
     S.timer = setInterval(() => {
       if (me.hold) return; const now = Date.now(); const still = now - me.loudAt > 500; if (r.atEnd && now - r.atEnd > (r.goal === r.last ? 1400 : 2200) + me.wait && (still || now - r.atEnd > 6000)) return finish();
       if (!r.atEnd && me.talk > 100 && now - me.lastWord > 4000) unstick(me, r, part); // over 2 seconds of voice and no word
       me.dbg.lag = Math.max(me.dbg.lag, me.wait);
-      const quiet = now - me.loudAt > 4000, t = me.dbg.peak < 0.003 && quiet ? "I can't hear anything. Try another mic." : me.wait > 2500 ? "I'm " + Math.round(me.wait / 1000) + " seconds behind. Slow down a little." : r.away !== null ? (r.where ? "That sounds like " + names[r.where.surah - 1][0] + " " + r.where.ayah + ". " : "That doesn't match. ") + "Go back to the red word." : quiet ? "Waiting for you. Stuck? Double-tap the page." : r.cur < 0 && now - me.t0 > 6000 ? "I hear you. Start from the first word." : now - me.lastWord > 8000 ? "I hear you, but I lost your place. Go back a few words." : "I hear you. Keep going.";
-      if (say.textContent !== t) say.textContent = t; pickMic.hidden = !(me.dbg.peak < 0.003 && quiet);
+      const quiet = now - me.loudAt > 4000, t = me.dbg.peak < 0.003 && quiet ? "I can't hear you." : me.wait > 2500 ? "I'm " + Math.round(me.wait / 1000) + " seconds behind. Slow down a little." : r.away !== null ? (r.where ? "That sounds like " + names[r.where.surah - 1][0] + " " + r.where.ayah + ". " : "That doesn't match. ") + "Go back to the red word." : quiet ? "Waiting for you. Stuck? Double-tap the page." : r.cur < 0 && now - me.t0 > 6000 ? "I hear you. Start from the first word." : now - me.lastWord > 8000 ? "I hear you, but I lost your place. Go back a few words." : "";
+      const first = now - me.t0 < 2600 && !t ? (looping() && S.rounds.length > 1 ? "Round " + S.rounds.length + ". Go ahead." : "Go ahead, I'm listening.") : ""; if (t || first) { if (say.textContent !== (t || first)) say.textContent = t || first; } say.classList.toggle("calm", !t && !first); pickMic.hidden = !(me.dbg.peak < 0.003 && quiet);
     }, 200);
-    me.heard = el("div", { className: "heard" }, say, el("div", { className: "meter" }, meter), pickMic);
+    me.heard = el("div", { className: "heard" }, say, pickMic);
   }
-  if (S.test) live(run(S.heard, ib("test", "Don't know", finish, { id: "dunno" }), bigStop(endTest))); else if (S.part) live(run(S.heard, bigStop(halt))); else live(run(S.heard, bigStop(halt)));
+  slim(S.heard, ...(S.test ? [ib("test", "Don't know", finish, { id: "dunno" })] : []), bigStop(S.test ? endTest : halt)); document.body.classList.toggle("told", !!S.test);
 }
 /* ---------- find my place: recite from anywhere, it jumps to the page and carries on ---------- */
 function finding() {
-  const me = S, meter = el("i"), say = el("p", { textContent: "Go ahead, I'm listening." }), t0 = Date.now(); let ring = [], ms = 0, found = false;
+  const me = S, say = el("p", { textContent: "Go ahead, I'm listening." }), t0 = Date.now(); let ring = [], ms = 0, found = false;
   $("rounds").replaceChildren(); status("Recite from anywhere");
   me.free = true; me.wait = 0; me.dbg = { sec: 0, peak: 0, lag: 0, ev: {}, think: [], late: [] };
   const ses = me.session = me.engine.startFreeRecitation();
@@ -361,9 +361,9 @@ function finding() {
     if (n < 4 || o.per > 0.3) return; found = true; const heard = ring; setTimeout(() => S === me && goTo(me, a, heard), 0);
   });
   me.mic.onAudio = TEST && window.__mute ? null : (d, rate) => { if (S !== me || found || me.hold) return; const m = d.length / rate * 1000; ring.push([d, rate, m]); ms += m; while (ms > 20000) ms -= ring.shift()[2]; ses.pushAudio(d, rate).catch(() => {}); };
-  me.mic.onLevel = (v) => { meter.style.width = Math.max(0, Math.min(1, (20 * Math.log10(v + 1e-6) + 65) / 50)) * 100 + "%"; };
-  me.timer = setInterval(() => { if (Date.now() - t0 > 12000) say.textContent = "Keep reciting, I'm finding the page."; }, 1000);
-  live(run(el("div", { className: "heard" }, say, el("div", { className: "meter" }, meter)), bigStop(home)));
+  me.mic.onLevel = (v) => { level(Math.max(0, Math.min(1, (20 * Math.log10(v + 1e-6) + 65) / 50))); };
+  me.timer = setInterval(() => { if (Date.now() - t0 > 12000) { say.textContent = "Keep reciting, I'm finding the page."; say.classList.remove("calm"); } }, 1000);
+  slim(el("div", { className: "heard" }, say), bigStop(home)); setTimeout(() => say.classList.add("calm"), 2600);
 }
 function goTo(me, at, heard) {
   const pg = pageOf(at.surah, at.ayah), a = pageRange(pg), z = pageRange(Math.min(604, pg + 9)); // ten pages ahead, so there is plenty of room to keep going
@@ -459,10 +459,13 @@ function verdict(r, note, streak = 0) {
   return el("div", { className: "verdict " + cls }, el("b", { textContent: big }), ...(more ? [el("small", { textContent: more })] : []), typeof note === "string" ? el("small", { textContent: note }) : note);
 }
 const where = (w) => names[w.s - 1][0] + " " + w.a, dock = (...k) => { mode(false); $("dock").replaceChildren(...k); }, live = (...k) => { mode(true); $("dock").replaceChildren(...k); };
+/** Reciting: only a small Stop in the corner, with a ring that moves with the voice. Words show beside it only when there is something to say. */
+const slim = (heard, ...btns) => { mode(true); document.body.classList.add("slim"); $("dock").replaceChildren(heard, ...btns); };
+const level = (v) => $("dock").style.setProperty("--lv", v.toFixed(2));
 /** Reciting: the top bar goes away. Hold the text still when it comes or goes. */
 function mode(on) {
   noNear();
-  const c = document.body.classList; c.remove("rest"); if (c.contains("live") === on) return; const m = $("mushaf").querySelector(".pg.cur") || $("mushaf"), y = m.getBoundingClientRect().top, down = scrollY > 0 || m.previousElementSibling;
+  const c = document.body.classList; c.remove("rest", "slim"); if (c.contains("live") === on) return; const m = $("mushaf").querySelector(".pg.cur") || $("mushaf"), y = m.getBoundingClientRect().top, down = scrollY > 0 || m.previousElementSibling;
   c.toggle("live", on); if (down) scrollBy(0, m.getBoundingClientRect().top - y);
 }
 const bigStop = (fn) => ib("stop", "Stop", fn, { className: "main stop" });
