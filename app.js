@@ -567,7 +567,7 @@ function savedRow(e) {
   } }));
   return full(), row;
 }
-var about = () => ask("About the app", "Version 39. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
+var about = () => ask("About the app", "Version 40. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
 function reciterMenu(at) {
   let names5 = () => RECITERS.map(([v, t]) => opt(t, v === P.reciter ? "\u2713" : "", () => {
     playing && stopAudio(), P.reciter = v, save(), times(), list2.replaceChildren(...names5());
@@ -1263,7 +1263,7 @@ function report(r, g) {
     let i = r.idx(e.location);
     return (i === void 0 ? "outside" : e.location.ayah + ":" + e.location.word + " " + r.words[i].text) + " " + e.errorClass.replace("_", " ") + " (" + e.state + (e.confidence ? " " + Math.round(e.confidence * 100) + "%" : "") + ")";
   });
-  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 39.";
+  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 40.";
 }
 var heard = (r) => ib("list", "Mistakes", () => mistakes(r), { id: "mistakes" });
 function mistakes(r) {
@@ -1625,16 +1625,11 @@ function pick(t) {
   let name = a.a + (one ? "" : " to " + b.a), tile = (icon, label, note, fn, id2) => {
     let x = el("button", { id: id2, onclick: fn });
     return x.innerHTML = svg(icon) + "<span><b></b><small></small></span>", x.querySelector("b").textContent = label, x.querySelector("small").textContent = note, x;
-  }, say = (on) => {
-    let n = tile(on ? "stop" : "hear", on ? "Stop" : "Listen", one ? "Only this ayah" : "Only " + name);
-    hear2.innerHTML = n.innerHTML, hear2.classList.toggle("lit", on);
-  }, hear2 = el("button", { id: "pickhear", onclick: () => {
+  }, hear2 = tile("hear", "Listen", one ? "Only this ayah" : "Only " + name, () => {
     let l = [];
     for (let y2 = a.a; y2 <= b.a; y2++) l.push([url(a.s, y2), groups.get(a.s + ":" + y2)]);
-    let on = playing?.b === hear2;
-    if (!one) return rangeHear(l, rangeName(r));
-    play(l, hear2), say(!on);
-  } }), sh = $("sheet");
+    rangeHear(l, rangeName(r));
+  }, "pickhear"), sh = $("sheet");
   sh.replaceChildren(
     el("div", { className: "dh" }, rangeName(r), el("button", { ariaLabel: "Close", textContent: "\u2715", onclick: shutPick })),
     el("p", { textContent: one ? "Want more? Tap another ayah." : "Tap any ayah to start over." }),
@@ -1652,7 +1647,7 @@ function pick(t) {
         shutPick(), partStart(r);
       }, "pickparts")] : []
     )
-  ), say(!1), sh.hidden = !1, document.body.classList.add("picking");
+  ), sh.hidden = !1, document.body.classList.add("picking");
   let d = $("dock").getBoundingClientRect().top, y = sp.getBoundingClientRect();
   sh.style.cssText = y.bottom > d - sh.offsetHeight - 16 && y.top > innerHeight / 2 ? "top:10px" : "bottom:" + (innerHeight - d + 10) + "px";
 }
