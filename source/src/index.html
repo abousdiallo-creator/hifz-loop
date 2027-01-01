@@ -17,17 +17,15 @@
 </head>
 <body>
 <div id="bar">
-  <div class="pick">
-    <span id="byAyah"><select id="surah" aria-label="Surah"></select><select id="from" aria-label="From ayah"></select><i>to</i><select id="to" aria-label="To ayah"></select></span>
-  </div>
   <div class="ti">
-    <button id="tHide" class="ib" role="switch" title="Hide the words until you say them"></button>
-    <button id="tFirst" class="ib" role="switch" title="The reciter goes first"></button>
-    <button id="tLoop" class="ib" role="switch" title="Start again after each round"></button>
-    <button id="bVoice" class="ib" title="Pick the reciter"></button>
-    <button id="bMenu" class="ib" title="Menu"></button>
+    <button id="tHide" class="ib" title="Hide the words until you say them"></button>
+    <button id="tFirst" class="ib" title="The reciter" aria-expanded="false"></button>
+    <button id="tFocus" class="ib" title="Pick what to work on" aria-expanded="false"></button>
+    <button id="bMenu" class="ib" title="Menu" aria-expanded="false"></button>
   </div>
+  <div id="fbar" hidden></div>
 </div>
+<div id="drop" hidden></div>
 <main id="practice">
   <p id="status" role="status"></p>
   <div id="rounds"></div>

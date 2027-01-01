@@ -29,6 +29,7 @@ export const pageRange = (n) => { const [s, a, s2, a2] = pages[n - 1]; return { 
 export function rangeName(r) {
   const { from: f, to: t } = r;
   if (r.page) return "Page " + r.page + ", " + names[f.surah - 1][0];
+  if (t.surah !== f.surah) return names[f.surah - 1][0] + " " + f.ayah + " to " + names[t.surah - 1][0] + " " + t.ayah;
   return names[f.surah - 1][0] + " " + f.ayah + (t.ayah === f.ayah ? "" : " to " + t.ayah);
 }
 /** The mushaf page an ayah is on. */

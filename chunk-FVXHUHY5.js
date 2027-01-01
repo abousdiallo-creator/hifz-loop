@@ -51,7 +51,7 @@ var pageRange = (n) => {
 };
 function rangeName(r) {
   let { from: f, to: t } = r;
-  return r.page ? "Page " + r.page + ", " + names[f.surah - 1][0] : names[f.surah - 1][0] + " " + f.ayah + (t.ayah === f.ayah ? "" : " to " + t.ayah);
+  return r.page ? "Page " + r.page + ", " + names[f.surah - 1][0] : t.surah !== f.surah ? names[f.surah - 1][0] + " " + f.ayah + " to " + names[t.surah - 1][0] + " " + t.ayah : names[f.surah - 1][0] + " " + f.ayah + (t.ayah === f.ayah ? "" : " to " + t.ayah);
 }
 function pageOf(s, a) {
   let v = (x, y) => x * 1e3 + y, n = 1;
