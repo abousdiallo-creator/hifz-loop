@@ -29,14 +29,28 @@ function setFocus(r, name = rangeName(r), repeat = false, by) { P.focus = { from
 function clearFocus() { P.focus = null; home(); }
 /** Next and Back sit in the bottom row; the page and juz sit just above the text. */
 const NAV = { pg: 1, juz: 1, next: ib("left", "Next", () => turn(1), { id: "next", ariaLabel: "Next page" }), prev: ib("right", "Back", () => turn(-1), { id: "prev", ariaLabel: "Page before" }), mid: el("button", { id: "goto", ariaLabel: "Go to a page or juz", onclick: () => goCard() }) };
-function goCard() {
-  const s = el("select", { id: "surah" }), j = el("select", { id: "juz" }), p = el("input", { id: "page", type: "number", inputMode: "numeric", min: 1, max: 604, value: P.page }), go = () => goPage(+p.value || P.page);
-  s.replaceChildren(...names.map((n, i) => new Option(i + 1 + ". " + n[0], i + 1))); s.value = pageRange(P.page).from.surah; s.onchange = () => { shut(); goPage(pageOf(+s.value, 1)); };
-  j.replaceChildren(...juz.map((_, i) => new Option("Juz " + (i + 1), i + 1))); j.value = NAV.juz;
-  j.onchange = () => { const w = juz[j.value - 1]; shut(); goPage(pageWord.findLastIndex((x) => x <= w) + 1); };
-  p.onfocus = () => p.select(); p.onkeydown = (e) => { if (e.key === "Enter") { p.blur(); shut(); go(); } };
-  ask("Go to", "", [["Go", go, 1], ["Close"]]); $("card").querySelector("p").replaceWith(el("label", { className: "go" }, "Surah", s), el("label", { className: "go" }, "Juz", j), el("label", { className: "go" }, "Or type a page, 1 to 604", p));
+/** The list for jumping around: surahs, juz or pages, with a strip of numbers on the side to slide on. */
+function goCard(by = "Surah") {
+  shutPick(); if (playing) stopAudio(); const box = $("golist"), pageAt = (w) => pageWord.findLastIndex((x) => x <= w) + 1, end = (pageWord[P.page] ?? flat.length) - 1;
+  const surah = flat.slice(pageWord[P.page - 1], end + 1).find((w) => w.a === 1)?.s ?? flat[pageWord[P.page - 1]].s;
+  const all = by === "Surah" ? names.map((n, k) => [k + 1, n[0], counts[k + 1] + " ayahs", pageOf(k + 1, 1)]) : by === "Juz" ? juz.map((w, k) => [k + 1, "Juz " + (k + 1), "Starts at " + names[flat[w].s - 1][0] + " " + flat[w].a, pageAt(w)]) : pageWord.slice(0, 604).map((w, k) => [k + 1, "Page " + (k + 1), names[flat[w].s - 1][0] + " " + flat[w].a, ""]);
+  const now = (by === "Surah" ? surah : by === "Juz" ? NAV.juz : P.page) - 1, go = (n) => { shutList(); clean(true); goPage(n); };
+  const rows = all.map(([n, name, small, pg], k) => el("button", { className: "gr" + (k === now ? " on" : ""), onclick: () => go(pg || n) }, el("i", { textContent: n }), el("span", {}, name, el("small", { textContent: small })), el("u", { textContent: pg })));
+  const list = el("div", { className: "gl" }, ...(by === "Page" ? [el("form", { className: "gt", onsubmit: (e) => { e.preventDefault(); const v = +e.target.firstChild.value; if (v) go(v); } }, el("input", { id: "page", type: "number", inputMode: "numeric", min: 1, max: 604, placeholder: "Type a page, 1 to 604", ariaLabel: "Type a page" }), el("button", { textContent: "Go" }))] : []), ...rows);
+  const step = Math.ceil(all.length / 24), marks = []; for (let k = 0; k < all.length - step / 2; k += step) marks.push(k ? Math.round(k / (step > 1 ? 5 : 1)) * (step > 1 ? 5 : 1) || 1 : 1); marks.push(all.length);
+  const side = el("div", { className: "gs", ariaHidden: "true" }, ...[...new Set(marks)].map((x) => el("span", { textContent: x }))), to = (k) => rows[k].scrollIntoView({ block: "center", behavior: "instant" });
+  const slide = (e) => { const b = side.getBoundingClientRect(); to(Math.round(Math.max(0, Math.min(1, (e.clientY - b.top) / b.height)) * (all.length - 1))); };
+  side.onpointerdown = (e) => { side.setPointerCapture(e.pointerId); side.onpointermove = slide; slide(e); }; side.onpointerup = side.onpointercancel = () => { side.onpointermove = null; };
+  box.replaceChildren(el("div", { className: "gh" }, el("div", { className: "tabs" }, ...["Surah", "Juz", "Page"].map((t) => el("button", { className: t === by ? "on" : "", textContent: t, onclick: () => goCard(t) }))), el("button", { className: "x", ariaLabel: "Close", textContent: "✕", onclick: shutList })), list, side);
+  box.hidden = false; to(now);
 }
+function shutList() { $("golist").hidden = true; $("golist").replaceChildren(); }
+/* The two bars float over the page. bare: they are away and only the page shows, with a small Start (or Stop) in the corner. */
+const isBare = () => document.body.classList.contains("bare");
+function clean(on) { if (on === isBare()) return; if (on) { shutDrop(); aim(false); } document.body.classList.toggle("bare", on); }
+function corner() { face($("quick"), playing ? "stop" : "mic", playing ? "Stop" : "Start"); }
+/** The part of the screen that nothing covers: [top, bottom]. */
+function open2() { const c = document.body.classList; if (c.contains("rest") && c.contains("bare")) return [4, innerHeight - 20]; return [c.contains("live") ? 4 : $("bar").getBoundingClientRect().bottom, $("dock").getBoundingClientRect().top]; }
 const theme = () => { const d = P.dark === "1"; document.documentElement.dataset.theme = d ? "dark" : "light"; document.querySelector("meta[name=theme-color]").content = d ? "#3a2923" : "#F6EEDD"; };
 function paintBar() {
   const pg = P.page, last = pageWord[pg] ?? flat.length, f = P.focus; NAV.juz = juz.filter((x) => x < last).length; NAV.next.disabled = pg >= 604; NAV.prev.disabled = pg <= 1;
@@ -61,7 +75,7 @@ const turn = (d, from) => { const p = P.page + d; if (p >= 1 && p <= 604) goPage
 /* Scroll up and down: the page in use sits between its neighbors (.nb), which are only there to look at.
    Once the scrolling rests on a neighbor, that one becomes the page in use, without moving anything on screen. */
 const scrolly = () => P.scroll === "1", inUse = () => $("mushaf").querySelector(".pg:not(.nb)"), SIDE = 3;
-const pageTop = () => $("bar").offsetHeight + ($("status").offsetHeight || 0) + ($("rounds").childElementCount ? $("rounds").offsetHeight : 0);
+const pageTop = () => 6;
 /** y: where the top of the page in use should sit on screen. */
 function near(y = pageTop()) {
   const m = $("mushaf"), me = inUse(); m.querySelectorAll(".nb").forEach((x) => x.remove()); if (!me || m.querySelectorAll(".pg").length > 1) return;
@@ -80,20 +94,20 @@ let rest1, touching = false;
 addEventListener("touchstart", () => { touching = true; }, { passive: true }); for (const k of ["touchend", "touchcancel"]) addEventListener(k, (e) => { touching = e.touches.length > 0; rolled(); }, { passive: true });
 function rolled() {
   if (!scrolly()) return; clearTimeout(rest1); rest1 = setTimeout(() => {
-    if (touching || !resting() || playing || picked || !$("tour").hidden) return; const mid = ($("bar").offsetHeight + $("dock").getBoundingClientRect().top) / 2;
-    const on = [...$("mushaf").querySelectorAll(".nb")].find((x) => { const b = x.getBoundingClientRect(); return b.top <= mid && b.bottom > mid; }); if (on) rollTo(+on.dataset.p);
+    if (touching || !resting() || playing || picked || !$("tour").hidden) return; const mid = innerHeight / 2;
+    const on = [...$("mushaf").querySelectorAll(".nb")].find((x) => { const b = x.getBoundingClientRect(); return b.top <= mid && b.bottom > mid; }); if (on) { rollTo(+on.dataset.p); clean(true); }
   }, 160);
 }
 addEventListener("scroll", rolled, { passive: true });
 new ResizeObserver(() => document.documentElement.style.setProperty("--bh", $("bar").offsetHeight + "px")).observe($("bar"));
 function setScroll(on) { P.scroll = on ? "1" : "0"; save(); document.body.classList.toggle("scrolly", on); if (!resting()) return; if (on) near(); else { noNear(); scrollTo(0, 0); } }
 let soon;
-const restBar = () => bi(NAV.next, ib("hear", "Listen", listen, { id: "listen" }), ib("mic", "Start", begin, { id: "start", className: "main" }), ib("test", "Test me", testCard, { id: "test" }), NAV.prev);
+const restBar = () => [el("div", { className: "where" }, NAV.mid, el("button", { id: "fold", ariaLabel: "Hide the buttons", title: "Hide the buttons", onclick: () => clean(true) })), bi(NAV.next, ib("hear", "Listen", listen, { id: "listen" }), ib("mic", "Start", begin, { id: "start", className: "main" }), ib("test", "Test me", testCard, { id: "test" }), NAV.prev)];
 /** Resting: the text is showing, nothing is running. */
 function home() { shutPick();
-  const r = pagePart(P.page); open("mic", r || pageRange(P.page), !r); paintBar(); $("status").replaceChildren(NAV.mid);
+  const r = pagePart(P.page); open("mic", r || pageRange(P.page), !r); paintBar(); status("");
   dues();
-  dock(restBar());
+  dock(...restBar()); corner();
   clearTimeout(soon); soon = setTimeout(() => { if (resting() && !playing) ayahUrls().slice(0, 2).forEach((x) => fetchAhead(x[0])); }, 500); // ready for Listen once they settle on a page
   document.body.classList.add("rest"); restCover(); if (scrolly()) near(); if (P.focus && spans.length && !still) requestAnimationFrame(() => resting() && follow(0, { base: 0 }));
 }
@@ -102,14 +116,14 @@ function dues() { if (S?.round || S?.test || S?.part) return; const due = Object
 /** The reciter goes on page after page. With a focus he stays inside it. */
 function listen(at) {
   if (playing) return stopAudio(); const f = P.focus, first = f ? pageOf(f.from.surah, f.from.ayah) : 1, last = f ? pageOf(f.to.surah, f.to.ayah) : 604; if (!spans.length) goPage(first);
-  let skip = at?.surah ? Math.max(0, [...groups.keys()].indexOf(at.surah + ":" + at.ayah)) : 0; // at: the ayah to start on, only for the first page
+  if (!(TEST && window.__bars)) clean(true); let skip = at?.surah ? Math.max(0, [...groups.keys()].indexOf(at.surah + ":" + at.ayah)) : 0; // at: the ayah to start on, only for the first page
   const go = () => play(ayahUrls().slice(skip), $("listen"), () => { if (!resting()) return; skip = 0; if (P.page < last) { goPage(P.page + 1, 1); go(); } else if (f && looping()) { goPage(first); go(); } }, (i) => { if (i + skip >= groups.size - 2 && P.page < last) { const w = flat[pageWord[P.page]]; if (w) fetchAhead(url(w.s, w.a)); } }); go();
 }
 /** Resting with Hide on: the words are covered right away, so the switch does what it says. */
 const resting = () => document.body.classList.contains("rest");
 function restCover() { if (resting()) [...spans, ...document.querySelectorAll("#mushaf .nb .w")].forEach((s) => s.classList.toggle("hid", covers())); }
 /** A short message above the bottom row. */
-let toastT; function toast(t) { const b = $("toast"); b.textContent = t; b.style.bottom = $("dock").offsetHeight + 10 + "px"; b.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => b.classList.remove("show"), 3200); }
+let toastT; function toast(t) { const b = $("toast"); b.textContent = t; b.style.bottom = innerHeight - open2()[1] + (isBare() && resting() ? 62 : 10) + "px"; b.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => b.classList.remove("show"), 3200); }
 const bi = (...b) => el("div", { className: "bi" }, ...b), run = (left, ...b) => el("div", { className: "run" }, left, ...b);
 /* ---------- small drop-down menus under the top buttons ---------- */
 let dropFor = null;
@@ -177,7 +191,7 @@ const TOUR = [["", "As-salamu alaykum", "Recite the Quran out loud, and the app 
 let tourAt = -1;
 function tour(i) {
   const t = $("tour"); tourAt = i; if (i < 0) { t.hidden = true; t.replaceChildren(); return; }
-  if (!i) { shutDrop(); if (!resting()) home(); P.toured = 1; save(); }
+  clean(false); if (!i) { shutDrop(); if (!resting()) home(); P.toured = 1; save(); }
   const [id, title, text] = TOUR[i], last = i === TOUR.length - 1, hole = el("div", { className: "hole" }), b = el("div", { className: "bub" }, el("h3", { textContent: title }), el("p", { textContent: matchMedia("(pointer:coarse)").matches ? text : text.replaceAll("our phone", "our computer") })), btn = (c, label, fn) => el("button", { className: c, textContent: label, onclick: fn });
   if (!i) b.append(btn("wide", "Show me around", () => tour(1)), btn("lk", "Skip", () => tour(-1)));
   else if (last) b.append(btn("wide", "Try it with Al-Fatiha", () => { tour(-1); P.first = "0"; setFocus({ from: { surah: 1, ayah: 1 }, to: { surah: 1, ayah: 7 } }, "Al-Faatiha"); begin(); }), btn("lk", "Not now", () => tour(-1)));
@@ -206,6 +220,7 @@ const digits = (n) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d])
 function draw() {
   const box = $("mushaf"), f = S.range.from, t = S.range.to, start = wordAt(f.surah, f.ayah), end = start + S.words.length; box.replaceChildren(); spans = []; groups = new Map();
   for (let p = pageOf(f.surah, f.ayah); p <= pageOf(t.surah, t.ayah); p++) box.append(pageEl(p, start, end, true));
+  box.firstChild?.classList.add("cur");
 }
 /** One page. keep: its words are the ones in play; without it, it is only something to look at while a finger drags. */
 function pageEl(p, start, end, keep) {
@@ -235,8 +250,19 @@ const paint = (r, i) => { const c = spans[i + r.base].classList; c.toggle("hid",
 const covers = () => P.hide === "1" || !!S?.test;
 const paintAll = (r) => r.words.forEach((_, i) => paint(r, i));
 const status = (t) => { $("status").textContent = t; };
-const keepInView = (sp) => { if (!sp) return; const b = sp.getBoundingClientRect(); if (b.bottom > innerHeight - $("dock").offsetHeight - 50 || b.top < $("bar").offsetHeight + 8) scrollBy({ top: b.top - innerHeight * .35, behavior: "smooth" }); };
+/** While reciting, one page at a time is on screen. */
+function showPage(pg) {
+  if (!pg || pg.classList.contains("cur")) return; const was = $("mushaf").querySelector(".pg.cur"), live = document.body.classList.contains("live"); was?.classList.remove("cur"); pg.classList.add("cur"); if (!live || !was) return;
+  scrollTo(0, 0); const back = was.compareDocumentPosition(pg) & Node.DOCUMENT_POSITION_PRECEDING; if (!calm.matches) pg.animate([{ transform: "translateX(" + (back ? 60 : -60) + "px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 240, easing: "ease-out" });
+}
+const keepInView = (sp) => { if (!sp) return; showPage(sp.closest(".pg")); const b = sp.getBoundingClientRect(), [hi, lo] = open2(); if (b.bottom > lo - 30 || b.top < hi + 4) scrollBy({ top: b.top - innerHeight * .35, behavior: "smooth" }); };
 function follow(i, r = S.view || S.round) { keepInView(spans[i + (r?.base || 0)]); }
+/** Follow the voice. The page turns only once they have said their way into the next one, so its first words never show ahead of them. */
+function followVoice(i, r) {
+  const sp = spans[i + r.base], pg = sp?.closest(".pg"), cur = $("mushaf").querySelector(".pg.cur");
+  if (pg && cur && pg !== cur && cur.compareDocumentPosition(pg) & Node.DOCUMENT_POSITION_FOLLOWING && spans[i + r.base - 1]?.closest(".pg") !== pg && !r.miss.has(i) && !r.offs.has(i) && r.words[i + 1]) return; // only its first word so far
+  follow(i, r);
+}
 
 function open(input, r, none) {
   stopAll();
@@ -342,7 +368,7 @@ function hear(me, r, part, from = null, replay = 0) {
     if (S !== me || S.round !== r) return; // late results from a finished round still count
     if (r.done) return refresh(r);
     if (r.cur > before && e.timeMs) me.dbg.late.push(me.dbg.sec * 1000 - e.timeMs);
-    if (r.pos !== was && r.pos >= 0) { me.lastWord = Date.now(); me.talk = 0; follow(r.pos); }
+    if (r.pos !== was && r.pos >= 0) { me.lastWord = Date.now(); me.talk = 0; followVoice(r.pos, r); }
     if (end && (r.goal === r.last || Date.now() - me.loudAt > 500)) finish(); // still talking? then they are going on
   });
 }
@@ -416,7 +442,7 @@ const where = (w) => names[w.s - 1][0] + " " + w.a, dock = (...k) => { mode(fals
 /** Reciting: the top bar goes away. Hold the text still when it comes or goes. */
 function mode(on) {
   noNear();
-  const c = document.body.classList; c.remove("rest"); if (c.contains("live") === on) return; const m = $("mushaf"), y = m.getBoundingClientRect().top, down = scrollY > 0;
+  const c = document.body.classList; c.remove("rest"); if (c.contains("live") === on) return; const m = $("mushaf").querySelector(".pg.cur") || $("mushaf"), y = m.getBoundingClientRect().top, down = scrollY > 0 || m.previousElementSibling;
   c.toggle("live", on); if (down) scrollBy(0, m.getBoundingClientRect().top - y);
 }
 const bigStop = (fn) => ib("stop", "Stop", fn, { className: "main stop" });
@@ -613,7 +639,7 @@ function hush() { audio.pause(); audio.removeAttribute("src"); audio.load(); }
 audio.addEventListener("play", () => { if (!playing && !audio.src.startsWith("data:")) hush(); });
 if (navigator.mediaSession) for (const [k, f] of [["play", () => { if (playing) audio.play().catch(() => {}); }], ["pause", () => stopAudio()], ["stop", () => stopAudio()]]) try { navigator.mediaSession.setActionHandler(k, f); } catch { /* not on this browser */ }
 /** keep: the next page is about to play, so leave the sound open. */
-function stopAudio(keep) { if (!playing) return; const q = playing; playing = null; clearInterval(q.tick); audio.onended = audio.onerror = audio.onloadedmetadata = audio.onseeked = null; audio.muted = false; audio.volume = 1; keep === true ? audio.pause() : hush(); q.g?.classList.remove("playing"); q.box?.classList.remove("say"); if (q.b) { q.b.innerHTML = q.face; q.b.classList.remove("lit"); } restCover(); }
+function stopAudio(keep) { if (!playing) return; const q = playing; playing = null; setTimeout(corner, 0); clearInterval(q.tick); audio.onended = audio.onerror = audio.onloadedmetadata = audio.onseeked = null; audio.muted = false; audio.volume = 1; keep === true ? audio.pause() : hush(); q.g?.classList.remove("playing"); q.box?.classList.remove("say"); if (q.b) { q.b.innerHTML = q.face; q.b.classList.remove("lit"); } restCover(); }
 /** When each word is said: [gap, length] per word, in 10 ms steps. One file per reciter, loaded the first time it is needed. */
 const clock = {};
 function times(who = P.reciter) {
@@ -645,7 +671,7 @@ function fetchAhead(src) {
 function play(list, b, done, each) {
   const same = b && playing && playing.b === b; stopAudio(); if (same) return;
   if (resting()) spans.forEach((s) => s.classList.remove("hid")); // listening: read along
-  const q = playing = { b, face: b?.innerHTML }; let i = 0; if (b?.classList.contains("ib")) { face(b, "stop", "Stop"); b.classList.add("lit"); } const who = P.reciter; times(who);
+  const q = playing = { b, face: b?.innerHTML }; corner(); let i = 0; if (b?.classList.contains("ib")) { face(b, "stop", "Stop"); b.classList.add("lit"); } const who = P.reciter; times(who);
   const go = async () => {
     if (playing !== q) return; audio.volume = 1; clearInterval(q.tick); q.g?.classList.remove("playing"); q.box?.classList.remove("say"); q.box = null; if (i >= list.length) { stopAudio(true); done?.(); if (!playing) hush(); return; }
     const [src, g, a, z] = list[i]; each?.(i); i++; for (const x of list.slice(i, i + 2)) if (x[2] === undefined) fetchAhead(x[0]); q.g = g; const T = () => clock[who]?.now, at = g?.at, n = g?.list.length;
@@ -721,20 +747,20 @@ function partReview(r) { S.from = null; if (r.cur < 0) { S.rounds.pop(); S.round
 /* ---------- tap an ayah: a small card says what you can do with it ---------- */
 let picked = null, aiming = false;
 /** Parts, on top: the next ayah tapped opens in parts. Turning the page to find it is fine. */
-function aim(on) { if (aiming === on) return; aiming = on; $("tParts").setAttribute("aria-expanded", on); paintBar(); }
+function aim(on) { if (aiming === on) return; aiming = on; document.body.classList.toggle("aiming", on); $("tParts").setAttribute("aria-expanded", on); paintBar(); }
 function partsPick() { if (picked && picked.a === picked.b) { const o = ayahOf(picked.a); shutPick(); return partStart({ from: o, to: o }); } shutPick(); shutDrop(); if (aiming) return aim(false); if (!resting() || playing) { stopAudio(); home(); } aim(true); }
 const akey = (w) => w.s * 1000 + w.a;
 /** Listen on a picked range: the card closes, the range stays lit, and the bottom bar holds Close, Listen and Repeat. */
 let ranging = false;
 function rangeHear(l, name) {
-  let reps = 1, n = 1; ranging = true; $("sheet").hidden = true;
+  let reps = 1, n = 1; ranging = true; document.body.classList.add("ranging"); $("sheet").hidden = true;
   const b = ib("hear", "Listen", () => { if (playing) { stopAudio(); return status(name); } n = 1; go(); }, { id: "rlisten", className: "main" }), tell = () => status(name + (reps > 1 || n > 1 ? ". Playing " + n + " of " + Math.max(n, reps) : ""));
   const go = () => { tell(); play(l, b, () => { if (!ranging) return; if (n < reps) { n++; go(); } else status(name); }, (i) => { if (i === l.length - 1 && n < reps) fetchAhead(l[0][0]); }); };
   const rep = el("button", { className: "ib rep", id: "rreps", ariaLabel: "How many times the reciter repeats", onclick: () => { reps = REPS[(REPS.indexOf(reps) + 1) % REPS.length]; rep.firstChild.textContent = reps + "×"; if (playing) tell(); } }, el("b", { textContent: "1×" }), el("small", { textContent: "Repeat" }));
   const row = bi(ib("x", "Close", shutPick), b, rep); row.classList.add("few"); $("dock").replaceChildren(row); go();
 }
-function endRange() { if (!ranging) return; ranging = false; $("dock").replaceChildren(restBar()); $("status").replaceChildren(NAV.mid); }
-function shutPick() { if (!picked) return; picked = null; stopAudio(); endRange(); $("sheet").hidden = true; document.querySelectorAll("#mushaf .away").forEach((s) => s.classList.remove("away")); }
+function endRange() { if (!ranging) return; ranging = false; $("dock").replaceChildren(...restBar()); status(""); document.body.classList.remove("ranging"); }
+function shutPick() { if (!picked) return; picked = null; document.body.classList.remove("picking"); stopAudio(); endRange(); $("sheet").hidden = true; document.querySelectorAll("#mushaf .away").forEach((s) => s.classList.remove("away")); }
 function pick(t) {
   const wordsIn = (x) => [...x.querySelectorAll(".w,.o")]; let sp = t.closest(".w,.o"); if (!sp) return aiming ? undefined : shutPick();
   const side = sp.closest(".nb"); if (side) { const k = wordsIn(side).indexOf(sp); rollTo(+side.dataset.p); sp = wordsIn(inUse())[k]; } // a tap on the page above or below
@@ -752,15 +778,26 @@ function pick(t) {
       tile("go", "Play from here", one ? "Then keeps going" : "From " + a.a + ", keeps on", () => { shutPick(); if (P.focus && !groups.has(a.s + ":" + a.a)) clearFocus(); listen(r.from); }, "pickon"),
       tile("focus", "Focus", one ? "Stay on this ayah" : "Stay on " + name, () => { shutPick(); setFocus(r); }, "pickfocus"),
       ...(one ? [tile("parts", "Parts", "Learn it in pieces", () => { shutPick(); partStart(r); }, "pickparts")] : []))); say(false);
-  sh.hidden = false; const d = $("dock").getBoundingClientRect().top, y = sp.getBoundingClientRect(); sh.style.cssText = y.bottom > d - sh.offsetHeight - 16 && y.top > innerHeight / 2 ? "top:" + ($("bar").getBoundingClientRect().bottom + 10) + "px" : "bottom:" + (innerHeight - d + 10) + "px";
+  sh.hidden = false; document.body.classList.add("picking"); const d = $("dock").getBoundingClientRect().top, y = sp.getBoundingClientRect(); sh.style.cssText = y.bottom > d - sh.offsetHeight - 16 && y.top > innerHeight / 2 ? "top:10px" : "bottom:" + (innerHeight - d + 10) + "px";
 }
 document.addEventListener("pointerdown", (e) => { if (picked && !e.target.closest("#sheet,#mushaf,#tParts" + (ranging ? ",#dock" : ""))) shutPick(); if (aiming && e.target.closest("#start,#listen,#test,#tFocus,#bMenu,#rounds")) aim(false); });
 
 /* ---------- taps on the page ---------- */
-let lastTap = 0;
+let lastTap = 0, foldTap = false; document.addEventListener("pointerdown", () => { foldTap = !!dropFor; }, true); // a tap that closes a menu does only that
+/** The word under the finger, or the one right beside it: the gaps between words are small. */
+function nearWord(e) {
+  const t = e.target.closest(".w,.o"); if (t) return t; const ln = e.target.closest(".ln"); if (!ln) return null; let best = null, d = 9;
+  for (const w of ln.querySelectorAll(".w,.o:not(.n)")) { const b = w.getBoundingClientRect(), x = Math.max(b.left - e.clientX, e.clientX - b.right, 0); if (x < d) { d = x; best = w; } } return best;
+}
 $("mushaf").addEventListener("click", (e) => {
   if (S?.part && !S.mic) { const t = e.target.closest(".w"), i = t ? +t.dataset.i : -1, p = S.part; if (!S.round || (S.round.done && t && (i < p.list[p.x][0] || i > p.list[p.y][1]))) { if (t) partTap(i); return; } }
-  if (!S?.round && resting() && !busy()) return pick(e.target);
+  if (!S?.round && resting() && !busy()) {
+    if (e.target.closest(".pn b")) return goCard(); if (isBare()) { // the first tap brings the buttons back; on a line they would cover, it opens the card too
+      const t = nearWord(e), b = t?.getBoundingClientRect(); clean(false); if (b && (b.top < $("bar").offsetHeight + 12 || b.bottom > innerHeight - $("dock").offsetHeight - 12)) pick(t); return;
+    }
+    if (foldTap) return;
+    const t = nearWord(e); if (!t && !picked && !aiming) return clean(true); return pick(t || e.target);
+  }
   if (!S?.round) return;
   if (!S.round.done) { const now = Date.now(); if (now - lastTap < 380) { lastTap = 0; giveHint(); } else lastTap = now; return; }
   const sp = e.target.closest(".w"); if (!sp) return; const r = S.view || S.round, i = +sp.dataset.i - r.base, w = r.words[i]; if (!w) return; const bad = r.miss.has(i);
@@ -777,6 +814,7 @@ function fix(r, i) { paint(r, i); if (!S.test && !S.part && covers() && !S.step 
 
 /* ---------- start up ---------- */
 async function boot() {
+  $("quick").onclick = () => { if (playing) return stopAudio(); clean(false); begin(); }; new ResizeObserver(() => document.documentElement.style.setProperty("--dh", $("dock").offsetHeight + "px")).observe($("dock"));
   try { await loadData(); } catch (e) { console.error(e); $("status").textContent = "The Quran text didn't load. Check your internet and reload."; return; }
   // Turn pages like a real mushaf: the page follows the finger. Dragging to the right brings the next page. Never while reciting.
   const m = $("mushaf"); let g = null;
@@ -789,11 +827,11 @@ async function boot() {
     g.dx = g.side ? x : x * .25; m.style.transform = "translateX(" + g.dx + "px)";
   }, { passive: true });
   const letGo = (may) => {
-    const d = g; g = null; if (!d?.go) return; document.body.classList.remove("drag"); m.style.transform = ""; if (may && d.side && (Math.abs(d.dx) > innerWidth * .24 || (d.v * d.dir > .35 && Math.abs(d.dx) > 24))) { d.side.remove(); return turn(d.dir, d.dx); }
+    const d = g; g = null; if (!d?.go) return; document.body.classList.remove("drag"); m.style.transform = ""; if (may && d.side && (Math.abs(d.dx) > innerWidth * .24 || (d.v * d.dir > .35 && Math.abs(d.dx) > 24))) { d.side.remove(); clean(true); return turn(d.dir, d.dx); }
     glide(m, d.dx, () => d.side?.remove());
   };
   m.addEventListener("touchend", () => letGo(true), { passive: true }); m.addEventListener("touchcancel", () => letGo(false), { passive: true });
-  document.addEventListener("keydown", (e) => { if (/^(INPUT|SELECT)$/.test(e.target.tagName) || e.altKey || e.metaKey || e.ctrlKey || !$("veil").hidden || dropFor || busy()) return; if (e.key === "ArrowLeft") turn(1); if (e.key === "ArrowRight") turn(-1); });
+  document.addEventListener("keydown", (e) => { if (/^(INPUT|SELECT)$/.test(e.target.tagName) || e.altKey || e.metaKey || e.ctrlKey || !$("veil").hidden || !$("golist").hidden || dropFor || busy()) return; if (e.key === "ArrowLeft") turn(1); if (e.key === "ArrowRight") turn(-1); });
   for (const [id, icon, label, fn] of [["tHide", "hide", "Hide", flipHide], ["tFirst", "first", "Reciter", reciterMenu], ["tParts", "parts", "Parts", partsPick], ["tFocus", "focus", "Focus", focusMenu], ["bMenu", "menu", "Menu", menu]]) { face($(id), icon, label); $(id).onclick = fn; }
   // On a phone, leaving the page ends the round. On a computer another window may just be on top, so keep listening.
   document.addEventListener("visibilitychange", () => { if (!matchMedia("(pointer: coarse)").matches) return; if (document.hidden && S?.mic && S.round && !S.round.done) finish().then(() => S && pause()); else if (document.hidden && S?.mic) { if (S.engine) pause(); } });
