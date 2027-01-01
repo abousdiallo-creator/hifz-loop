@@ -734,13 +734,14 @@ function pick(t) {
   all.forEach((s, k) => { const x = akey(flat[at + k]); s.classList.toggle("away", x < akey(a) || x > akey(b)); });
   fetchAhead(url(a.s, a.a));
   const name = a.a + (one ? "" : " to " + b.a), tile = (icon, label, note, fn, id) => { const x = el("button", { id, onclick: fn }); x.innerHTML = svg(icon) + "<span><b></b><small></small></span>"; x.querySelector("b").textContent = label; x.querySelector("small").textContent = note; return x; };
-  const say = (on) => { const n = tile(on ? "stop" : "hear", on ? "Stop" : "Listen", one ? "Only this ayah" : "Only " + name); hear.innerHTML = n.innerHTML; hear.classList.toggle("lit", on); };
-  const hear = el("button", { id: "pickhear", onclick: () => { const l = []; for (let y = a.a; y <= b.a; y++) l.push([url(a.s, y), groups.get(a.s + ":" + y)]); const on = playing?.b === hear; play(l, hear); say(!on); } }), sh = $("sheet");
+  let times1 = 1; // how many times Listen plays a range
+  const say = (on) => { const n = tile(on ? "stop" : "hear", on ? "Stop" : "Listen", one ? "Only this ayah" : times1 > 1 ? name + ", " + times1 + "×" : "Only " + name); hear.innerHTML = n.innerHTML; hear.classList.toggle("lit", on); };
+  const hear = el("button", { id: "pickhear", onclick: () => { const l = []; for (let y = a.a; y <= b.a; y++) l.push([url(a.s, y), groups.get(a.s + ":" + y)]); const on = playing?.b === hear; play(Array.from({ length: one ? 1 : times1 }, () => l).flat(), hear, null, (i) => { if (!one && times1 > 1) setTimeout(() => { const n = hear.querySelector("small"); if (n && hear.classList.contains("lit")) n.textContent = "Playing " + (Math.floor(i / l.length) + 1) + " of " + times1; }, 0); }); say(!on); } }), sh = $("sheet"), rep = one ? null : tile("rep", "Repeat 1×", "Tap to change", () => { stopAudio(); times1 = REPS[(REPS.indexOf(times1) + 1) % REPS.length]; rep.querySelector("b").textContent = "Repeat " + times1 + "×"; say(false); }, "pickrep");
   sh.replaceChildren(el("div", { className: "dh" }, rangeName(r), el("button", { ariaLabel: "Close", textContent: "✕", onclick: shutPick })), el("p", { textContent: one ? "Want more? Tap another ayah." : "Tap any ayah to start over." }),
     el("div", { className: "acts" }, hear,
       tile("go", "Play from here", one ? "Then keeps going" : "From " + a.a + ", keeps on", () => { shutPick(); if (P.focus && !groups.has(a.s + ":" + a.a)) clearFocus(); listen(r.from); }, "pickon"),
       tile("focus", "Focus", one ? "Stay on this ayah" : "Stay on " + name, () => { shutPick(); setFocus(r); }, "pickfocus"),
-      ...(one ? [tile("parts", "Parts", "Learn it in pieces", () => { shutPick(); partStart(r); }, "pickparts")] : []))); say(false);
+      ...(one ? [tile("parts", "Parts", "Learn it in pieces", () => { shutPick(); partStart(r); }, "pickparts")] : [rep]))); say(false);
   sh.hidden = false; const d = $("dock").getBoundingClientRect().top, y = sp.getBoundingClientRect(); sh.style.cssText = y.bottom > d - sh.offsetHeight - 16 && y.top > innerHeight / 2 ? "top:" + ($("bar").getBoundingClientRect().bottom + 10) + "px" : "bottom:" + (innerHeight - d + 10) + "px";
 }
 document.addEventListener("pointerdown", (e) => { if (picked && !e.target.closest("#sheet,#mushaf,#tParts")) shutPick(); if (aiming && e.target.closest("#start,#listen,#test,#tFocus,#bMenu,#rounds")) aim(false); });
