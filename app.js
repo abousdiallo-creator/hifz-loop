@@ -550,8 +550,8 @@ function home() {
   shutPick(), RV && (shutPop(), P.hide = RV.cover ?? (RV.pile === "new" || RV.look ? "0" : "1"));
   let r = pagePart(P.page);
   open("mic", r || pageRange(P.page), !r), paintBar(), status(""), dues(), dock(...RV ? [revBar()] : restBar()), corner(), clearTimeout(soon), soon = setTimeout(() => {
-    resting() && !playing && ayahUrls().slice(0, 2).forEach((x) => fetchAhead(x[0]));
-  }, 500), document.body.classList.add("rest"), restCover(), scrolly() && near(), P.focus && spans.length && !still && requestAnimationFrame(() => resting() && follow(0, { base: 0 }));
+    resting() && !playing && readyPage();
+  }, 150), document.body.classList.add("rest"), restCover(), scrolly() && near(), P.focus && spans.length && !still && requestAnimationFrame(() => resting() && follow(0, { base: 0 }));
 }
 function dues() {
   if (RV) return $("rounds").replaceChildren();
@@ -613,7 +613,7 @@ function savedRow(e) {
   } }));
   return full(), row;
 }
-var about = () => ask("About the app", "Version 43. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
+var about = () => ask("About the app", "Version 44. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
 function reciterMenu(at) {
   let names5 = () => RECITERS.map(([v, t]) => opt(t, v === P.reciter ? "\u2713" : "", () => {
     playing && stopAudio(), P.reciter = v, save(), times(), list2.replaceChildren(...names5());
@@ -842,8 +842,8 @@ function newRound() {
       let now = Date.now(), still2 = now - me.loudAt > 500;
       if (r.atEnd && now - r.atEnd > (r.goal === r.last ? 1400 : 2200) + me.wait && (still2 || now - r.atEnd > 6e3)) return finish();
       !r.atEnd && me.talk > 100 && now - me.lastWord > 4e3 && unstick(me, r, part), me.dbg.lag = Math.max(me.dbg.lag, me.wait);
-      let quiet = now - me.loudAt > 4e3, t = me.dbg.peak < 3e-3 && quiet ? "I can't hear you." : me.wait > 2500 ? "I'm " + Math.round(me.wait / 1e3) + " seconds behind. Slow down a little." : r.away !== null ? (r.where ? "That sounds like " + names[r.where.surah - 1][0] + " " + r.where.ayah + ". " : "That doesn't match. ") + "Go back to the red word." : quiet ? "Waiting for you. Stuck? Double-tap the page." : r.cur < 0 && now - me.t0 > 6e3 ? "I hear you. Start from the first word." : now - me.lastWord > 8e3 ? "I hear you, but I lost your place. Go back a few words." : "", first = now - me.t0 < 2600 && !t ? looping() && S.rounds.length > 1 ? "Round " + S.rounds.length + ". Go ahead." : "Go ahead, I'm listening." : "";
-      (t || first) && say.textContent !== (t || first) && (say.textContent = t || first), say.classList.toggle("calm", !t && !first), pickMic.hidden = !(me.dbg.peak < 3e-3 && quiet);
+      let quiet2 = now - me.loudAt > 4e3, t = me.dbg.peak < 3e-3 && quiet2 ? "I can't hear you." : me.wait > 2500 ? "I'm " + Math.round(me.wait / 1e3) + " seconds behind. Slow down a little." : r.away !== null ? (r.where ? "That sounds like " + names[r.where.surah - 1][0] + " " + r.where.ayah + ". " : "That doesn't match. ") + "Go back to the red word." : quiet2 ? "Waiting for you. Stuck? Double-tap the page." : r.cur < 0 && now - me.t0 > 6e3 ? "I hear you. Start from the first word." : now - me.lastWord > 8e3 ? "I hear you, but I lost your place. Go back a few words." : "", first = now - me.t0 < 2600 && !t ? looping() && S.rounds.length > 1 ? "Round " + S.rounds.length + ". Go ahead." : "Go ahead, I'm listening." : "";
+      (t || first) && say.textContent !== (t || first) && (say.textContent = t || first), say.classList.toggle("calm", !t && !first), pickMic.hidden = !(me.dbg.peak < 3e-3 && quiet2);
     }, 200), me.heard = el("div", { className: "heard" }, say, pickMic);
   }
   slim(S.heard, ...S.test ? [ib("test", "Don't know", finish, { id: "dunno" })] : [], bigStop(S.test ? endTest : halt)), document.body.classList.toggle("told", !!S.test);
@@ -1315,7 +1315,7 @@ function report(r, g) {
     let i = r.idx(e.location);
     return (i === void 0 ? "outside" : e.location.ayah + ":" + e.location.word + " " + r.words[i].text) + " " + e.errorClass.replace("_", " ") + " (" + e.state + (e.confidence ? " " + Math.round(e.confidence * 100) + "%" : "") + ")";
   });
-  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 43.";
+  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 44.";
 }
 var heard = (r) => ib("list", "Mistakes", () => mistakes(r), { id: "mistakes" });
 function mistakes(r) {
@@ -1415,19 +1415,83 @@ var FADE = 220, ahead = /* @__PURE__ */ new Map(), started = !1;
 audio.addEventListener("playing", () => {
   started = !0;
 });
+async function load(r, e) {
+  if (e.all = +r.headers.get("content-length") || 0, e.t = performance.now(), !r.body || !e.all) return r.arrayBuffer();
+  let rd = r.body.getReader(), parts = [];
+  for (; ; ) {
+    let { done, value } = await rd.read();
+    if (done) break;
+    parts.push(value), e.got += value.length;
+  }
+  return new Blob(parts).arrayBuffer();
+}
+async function nearly(src, e, silence) {
+  let t0 = performance.now(), most = 300 + Math.max(0, silence - 180);
+  for (; ; ) {
+    let t = performance.now(), ms = e.got ? (e.all - e.got) * Math.max(1, t - e.t) / e.got : 0;
+    if (e.u || ahead.get(src) !== e) return;
+    if (t - t0 + ms > most || !e.all && t - t0 > 200) {
+      ahead.delete(src), e.stop.abort();
+      return;
+    }
+    await Promise.race([e.p, new Promise((r) => setTimeout(r, 40))]);
+  }
+}
+async function readyPage() {
+  let p = P.page, l = ayahUrls();
+  if (await fetchAhead(l[0]?.[0]), !(P.page !== p || playing)) {
+    await fetchAhead(l[1]?.[0]);
+    for (let k of [p, p - 2]) {
+      let w = flat[pageWord[k]];
+      w && P.page === p && !playing && await fetchAhead(url(w.s, w.a));
+    }
+  }
+}
+async function quiet(buf) {
+  try {
+    let d = new Uint8Array(buf), i = 0;
+    d[0] === 73 && d[1] === 68 && d[2] === 51 && (i = 10 + (d[6] << 21 | d[7] << 14 | d[8] << 7 | d[9]));
+    let frame = (i2) => {
+      if (d[i2] !== 255 || (d[i2 + 1] & 230) !== 226) return null;
+      let v = d[i2 + 1] >> 3 & 3, b = d[i2 + 2] >> 4, h = d[i2 + 2] >> 2 & 3;
+      if (v === 1 || h === 3 || !b || b === 15) return null;
+      let one = v === 3, rate = [44100, 48e3, 32e3][h] / (one ? 1 : v === 2 ? 2 : 4), kb = (one ? [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320] : [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160])[b];
+      return [Math.floor((one ? 144e3 : 72e3) * kb / rate) + (d[i2 + 2] >> 1 & 1), (one ? 1152 : 576) / rate * 1e3];
+    }, at = [], t = 0;
+    for (let j = i; t < 3e3; ) {
+      let f = frame(j);
+      if (!f || j + f[0] > d.length) break;
+      at.push([j, t]), j += f[0], t += f[1];
+    }
+    if (at.length < 20) return [0, 0];
+    let a = await new OfflineAudioContext(1, 1, 22050).decodeAudioData(buf.slice(i, at.at(-1)[0])), x = a.getChannelData(0), n = Math.round(a.sampleRate / 100), loud = [], top = 0;
+    for (let k = 0; k + n <= x.length; k += n) {
+      let m = 0;
+      for (let q = k; q < k + n; q++) m += x[q] * x[q];
+      loud.push(m = Math.sqrt(m / n)), top = Math.max(top, m);
+    }
+    if (top < 0.01) return [0, 0];
+    let on = loud.findIndex((m) => m > Math.max(15e-4, top * 0.02)) * 10 - 180;
+    return on < 100 ? [0, 0] : at.findLast(([, t2]) => t2 <= on);
+  } catch {
+    return [0, 0];
+  }
+}
 function fetchAhead(src) {
-  if (!src || ahead.has(src) || !src.startsWith("https:")) return;
-  let e = { u: null };
-  ahead.set(src, e), e.p = fetch(src, { signal: AbortSignal.timeout(2e4) }).then((r) => {
+  if (!src || !src.startsWith("https:")) return;
+  if (ahead.has(src)) return ahead.get(src).p;
+  let e = { u: null, off: 0, got: 0, all: 0, stop: new AbortController() };
+  return ahead.set(src, e), e.p = fetch(src, { signal: e.stop.signal, cache: "force-cache" }).then((r) => {
     if (!r.ok) throw new Error(r.status);
-    return r.blob();
-  }).then((x) => {
-    ahead.get(src) === e && (e.u = URL.createObjectURL(new Blob([x], { type: "audio/mpeg" })));
+    return load(r, e);
+  }).then(async (x) => {
+    let [at, off] = await quiet(x);
+    ahead.get(src) === e && (e.off = off, e.u = URL.createObjectURL(new Blob([at ? x.slice(at) : x], { type: "audio/mpeg" })));
   }).catch(() => {
     ahead.get(src) === e && ahead.delete(src);
   });
   for (let [k, o] of ahead) {
-    if (ahead.size <= 8) break;
+    if (ahead.size <= 14) break;
     k === src || o.u && audio.src === o.u || (ahead.delete(k), o.u && URL.revokeObjectURL(o.u));
   }
 }
@@ -1449,8 +1513,10 @@ function play(list2, b, done, each) {
     }
     let [src, g, a, z] = list2[i];
     each?.(i), i++;
-    for (let x of list2.slice(i, i + 2)) x[2] === void 0 && fetchAhead(x[0]);
-    q.g = g;
+    let next = list2.slice(i, i + 2), more = () => {
+      for (let x of next) x[2] === void 0 && fetchAhead(x[0]);
+    };
+    ahead.get(src)?.u ? more() : audio.addEventListener("playing", more, { once: !0 }), q.g = g;
     let T = () => clock[who]?.now, at = g?.at, n = g?.list.length;
     g && !T() && g.classList.add("playing"), g && keepInView(g.list[a ?? 0]);
     let from = a ? Math.max(a ? T().to[at + a - 1] : 0, T().from[at + a] - 60) : 0, to = z !== void 0 && z < n - 1 ? Math.min(T().to[at + z] + 140, Math.max(T().to[at + z], T().from[at + z + 1] - 20)) : 1 / 0;
@@ -1466,15 +1532,17 @@ function play(list2, b, done, each) {
         let seek = () => {
           audio.onseeked = () => {
             audio.onseeked = null, audio.muted = !1, ready = !0;
-          }, audio.currentTime = from / 1e3;
+          }, audio.currentTime = Math.max(0, from - off) / 1e3;
         };
         if (audio.muted = !!from, q.src === src && audio.readyState >= 1)
-          from ? seek() : audio.currentTime = 0;
+          off = q.off, from ? seek() : audio.currentTime = 0;
         else {
           let e = ahead.get(src);
-          if (e && !e.u && started && (await Promise.race([e.p, new Promise((r) => setTimeout(r, 4e3))]), playing !== q))
+          if (e && !e.u && started && (await nearly(src, e, g && T() ? T().from[at] : 0), playing !== q))
             return;
-          q.src = src, from && (audio.onloadedmetadata = seek), audio.src = ahead.get(src)?.u || src;
+          q.src = src, from && (audio.onloadedmetadata = seek);
+          let e2 = ahead.get(src);
+          off = q.off = e2?.u ? e2.off : 0, audio.src = e2?.u || src;
         }
       }
       audio.play().catch((e) => {

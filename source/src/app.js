@@ -133,7 +133,7 @@ function home() { shutPick(); if (RV) { shutPop(); P.hide = RV.cover ?? (RV.pile
   const r = pagePart(P.page); open("mic", r || pageRange(P.page), !r); paintBar(); status("");
   dues();
   dock(...(RV ? [revBar()] : restBar())); corner();
-  clearTimeout(soon); soon = setTimeout(() => { if (resting() && !playing) ayahUrls().slice(0, 2).forEach((x) => fetchAhead(x[0])); }, 500); // ready for Listen once they settle on a page
+  clearTimeout(soon); soon = setTimeout(() => { if (resting() && !playing) readyPage(); }, 150); // ready for Listen once they settle on a page
   document.body.classList.add("rest"); restCover(); if (scrolly()) near(); if (P.focus && spans.length && !still) requestAnimationFrame(() => resting() && follow(0, { base: 0 }));
 }
 /** Ranges whose day has come, above the page. */
@@ -686,10 +686,44 @@ async function clip(src, from, to) {
 const FADE = 220;
 /** Ayahs fetched ahead of time, so the reciter starts at once and goes from one ayah to the next with no wait. */
 const ahead = new Map(); let started = false; audio.addEventListener("playing", () => { started = true; });
+/** Reads a recording bit by bit, so it is known how much is still missing. */
+async function load(r, e) {
+  e.all = +r.headers.get("content-length") || 0; e.t = performance.now(); if (!r.body || !e.all) return r.arrayBuffer(); const rd = r.body.getReader(), parts = [];
+  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); e.got += value.length; } return new Blob(parts).arrayBuffer();
+}
+/** Pressed Listen before the ayah is in: wait for it only if that is quicker than starting over and playing it while it loads. */
+async function nearly(src, e, silence) {
+  const t0 = performance.now(), most = 300 + Math.max(0, silence - 180);
+  for (;;) {
+    const t = performance.now(), ms = e.got ? (e.all - e.got) * Math.max(1, t - e.t) / e.got : 0; if (e.u || ahead.get(src) !== e) return;
+    if (t - t0 + ms > most || (!e.all && t - t0 > 200)) { ahead.delete(src); e.stop.abort(); return; } await Promise.race([e.p, new Promise((r) => setTimeout(r, 40))]);
+  }
+}
+/** This page first, then the first ayah of the page on each side. */
+async function readyPage() {
+  const p = P.page, l = ayahUrls(); await fetchAhead(l[0]?.[0]); if (P.page !== p || playing) return; await fetchAhead(l[1]?.[0]);
+  for (const k of [p, p - 2]) { const w = flat[pageWord[k]]; if (w && P.page === p && !playing) await fetchAhead(url(w.s, w.a)); }
+}
+/** Most recordings open with silence. Finds where the voice really starts, by the sound itself, and how much can be left out: [bytes, ms]. It keeps a little of the silence, so no letter is ever cut. */
+async function quiet(buf) {
+  try {
+    const d = new Uint8Array(buf); let i = 0; if (d[0] === 73 && d[1] === 68 && d[2] === 51) i = 10 + (d[6] << 21 | d[7] << 14 | d[8] << 7 | d[9]);
+    const frame = (i) => { // one piece of an mp3: [bytes, ms]
+      if (d[i] !== 255 || (d[i + 1] & 0xe6) !== 0xe2) return null; const v = d[i + 1] >> 3 & 3, b = d[i + 2] >> 4, h = d[i + 2] >> 2 & 3; if (v === 1 || h === 3 || !b || b === 15) return null;
+      const one = v === 3, rate = [44100, 48000, 32000][h] / (one ? 1 : v === 2 ? 2 : 4), kb = (one ? [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320] : [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160])[b];
+      return [Math.floor((one ? 144000 : 72000) * kb / rate) + (d[i + 2] >> 1 & 1), (one ? 1152 : 576) / rate * 1000];
+    };
+    const at = []; let t = 0; for (let j = i; t < 3000;) { const f = frame(j); if (!f || j + f[0] > d.length) break; at.push([j, t]); j += f[0]; t += f[1]; } if (at.length < 20) return [0, 0];
+    const a = await new OfflineAudioContext(1, 1, 22050).decodeAudioData(buf.slice(i, at.at(-1)[0])), x = a.getChannelData(0), n = Math.round(a.sampleRate / 100), loud = []; let top = 0;
+    for (let k = 0; k + n <= x.length; k += n) { let m = 0; for (let q = k; q < k + n; q++) m += x[q] * x[q]; loud.push(m = Math.sqrt(m / n)); top = Math.max(top, m); }
+    if (top < 0.01) return [0, 0]; const on = loud.findIndex((m) => m > Math.max(0.0015, top * 0.02)) * 10 - 180; if (on < 100) return [0, 0];
+    return at.findLast(([, t]) => t <= on);
+  } catch { return [0, 0]; }
+}
 function fetchAhead(src) {
-  if (!src || ahead.has(src) || !src.startsWith("https:")) return; const e = { u: null }; ahead.set(src, e);
-  e.p = fetch(src, { signal: AbortSignal.timeout(20000) }).then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); }).then((x) => { if (ahead.get(src) === e) e.u = URL.createObjectURL(new Blob([x], { type: "audio/mpeg" })); }).catch(() => { if (ahead.get(src) === e) ahead.delete(src); });
-  for (const [k, o] of ahead) { if (ahead.size <= 8) break; if (k === src || (o.u && audio.src === o.u)) continue; ahead.delete(k); if (o.u) URL.revokeObjectURL(o.u); }
+  if (!src || !src.startsWith("https:")) return; if (ahead.has(src)) return ahead.get(src).p; const e = { u: null, off: 0, got: 0, all: 0, stop: new AbortController() }; ahead.set(src, e);
+  return e.p = fetch(src, { signal: e.stop.signal, cache: "force-cache" }).then((r) => { if (!r.ok) throw new Error(r.status); return load(r, e); }).then(async (x) => { const [at, off] = await quiet(x); if (ahead.get(src) === e) { e.off = off; e.u = URL.createObjectURL(new Blob([at ? x.slice(at) : x], { type: "audio/mpeg" })); } }).catch(() => { if (ahead.get(src) === e) ahead.delete(src); });
+  for (const [k, o] of ahead) { if (ahead.size <= 14) break; if (k === src || (o.u && audio.src === o.u)) continue; ahead.delete(k); if (o.u) URL.revokeObjectURL(o.u); }
 }
 function play(list, b, done, each) {
   const same = b && playing && playing.b === b; stopAudio(); if (same) return;
@@ -697,17 +731,17 @@ function play(list, b, done, each) {
   const q = playing = { b, face: b?.innerHTML }; corner(); let i = 0; if (b?.classList.contains("ib")) { face(b, "stop", "Stop"); b.classList.add("lit"); } const who = P.reciter; times(who);
   const go = async () => {
     if (playing !== q) return; audio.volume = 1; clearInterval(q.tick); q.g?.classList.remove("playing"); q.box?.classList.remove("say"); q.box = null; if (i >= list.length) { stopAudio(true); done?.(); if (!playing) hush(); return; }
-    const [src, g, a, z] = list[i]; each?.(i); i++; for (const x of list.slice(i, i + 2)) if (x[2] === undefined) fetchAhead(x[0]); q.g = g; const T = () => clock[who]?.now, at = g?.at, n = g?.list.length;
+    const [src, g, a, z] = list[i]; each?.(i); i++; const next = list.slice(i, i + 2), more = () => { for (const x of next) if (x[2] === undefined) fetchAhead(x[0]); }; if (ahead.get(src)?.u) more(); else audio.addEventListener("playing", more, { once: true }); q.g = g; /* not loaded yet: this ayah gets the whole connection */ const T = () => clock[who]?.now, at = g?.at, n = g?.list.length;
     if (g && !T()) g.classList.add("playing"); if (g) keepInView(g.list[a ?? 0]);
     const from = a ? Math.max(a ? T().to[at + a - 1] : 0, T().from[at + a] - 60) : 0, to = z !== undefined && z < n - 1 ? Math.min(T().to[at + z] + 140, Math.max(T().to[at + z], T().from[at + z + 1] - 20)) : Infinity;
     audio.onloadedmetadata = audio.onseeked = null; let ready = !from, off = 0, u = null;
     if (g && (from || to !== Infinity)) { if (i === 1 && !noClip) { audio.onended = null; unlock(); } u = await clip(src, from, to); if (playing !== q) return; }
     if (u) { ready = true; off = from; q.src = null; audio.muted = false; audio.onended = () => { clearInterval(q.tick); q.box?.classList.remove("say"); setTimeout(go, 450); }; audio.src = u; }
     else {
-      audio.onended = go; const seek = () => { audio.onseeked = () => { audio.onseeked = null; audio.muted = false; ready = true; }; audio.currentTime = from / 1000; };
-      audio.muted = !!from; if (q.src === src && audio.readyState >= 1) { if (from) seek(); else audio.currentTime = 0; } else {
-        const e = ahead.get(src); if (e && !e.u && started) { await Promise.race([e.p, new Promise((r) => setTimeout(r, 4000))]); if (playing !== q) return; } // nearly here: wait for it, don't ask twice
-        q.src = src; if (from) audio.onloadedmetadata = seek; audio.src = ahead.get(src)?.u || src; }
+      audio.onended = go; const seek = () => { audio.onseeked = () => { audio.onseeked = null; audio.muted = false; ready = true; }; audio.currentTime = Math.max(0, from - off) / 1000; };
+      audio.muted = !!from; if (q.src === src && audio.readyState >= 1) { off = q.off; if (from) seek(); else audio.currentTime = 0; } else {
+        const e = ahead.get(src); if (e && !e.u && started) { await nearly(src, e, g && T() ? T().from[at] : 0); if (playing !== q) return; }
+        q.src = src; if (from) audio.onloadedmetadata = seek; const e2 = ahead.get(src); off = q.off = e2?.u ? e2.off : 0; audio.src = e2?.u || src; }
     }
     audio.play().catch((e) => { if (e.name !== "AbortError") fail(); });
     if (g) q.tick = setInterval(() => {
