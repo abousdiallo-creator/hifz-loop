@@ -80,18 +80,25 @@ function paintBar() {
   $("fbar").hidden = !aiming; if (aiming) $("fbar").replaceChildren(el("span", { id: "aimtext" }, el("b", { textContent: "Tap the ayah" }), " you want in parts"), el("button", { className: "x", ariaLabel: "Never mind", textContent: "✕", onclick: () => aim(false) }));
 }
 /** Show another mushaf page. Looking around never changes the focus. dir: 1 = the next page, sliding in from the left. from: how far a finger already dragged it. */
-function goPage(n, dir = 0, from = 0) { shutPick();
+/** The page on either side, drawn before it is needed. */
+const sides = new Map(); let sideKey = "";
+function sidePage(n) {
+  if (n < 1 || n > 604) return null; const key = JSON.stringify(P.focus || 0) + P.hide; if (key !== sideKey) { sides.clear(); sideKey = key; }
+  let pg = sides.get(n); if (!pg) { const r = pagePart(n), a = r ? wordAt(r.from.surah, r.from.ayah) : 0; pg = pageEl(n, a, r ? lastWord(r.to) + 1 : 0, false); sides.set(n, pg); for (const k of sides.keys()) if (Math.abs(k - P.page) > 2) sides.delete(k); } return pg;
+}
+function goPage(n, dir = 0, from = 0, v = 0) { shutPick();
   if (busy()) return toast("Finish or stop this round first");
   if (scrolly()) return rollTo(n, dir);
   const m = $("mushaf"), old = m.querySelector(".pg"), up = scrollY, one = m.querySelectorAll(".pg").length === 1; m.getAnimations().forEach((a) => a.cancel());
   P.page = Math.min(604, Math.max(1, Math.round(n) || 1)); home(); scrollTo(0, 0);
-  if (dir && one && old) { const g = el("div", { className: "ghost" }, old), W = innerWidth; g.style.top = -up + "px"; g.style.left = dir * W + "px"; m.append(g); glide(m, from - dir * W, () => g.remove()); }
+  if (dir && one && old) { const g = el("div", { className: "ghost" }, old), W = innerWidth; g.style.top = -up + "px"; g.style.left = dir * W + "px"; m.append(g); glide(m, from - dir * W, () => g.remove(), v); }
 }
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 /** Slide the page to rest from x. */
-function glide(m, x, then) { const a = m.animate([{ transform: "translateX(" + x + "px)" }, { transform: "none" }], { duration: calm.matches ? 1 : Math.max(180, Math.min(380, Math.abs(x) * .95)), easing: "cubic-bezier(.22,.8,.3,1)" }); a.onfinish = a.oncancel = then; }
+function glide(m, x, then, v = 0) { // v: how fast the finger left, so the page carries on at that speed
+  const ms = Math.max(140, Math.min(260, v > .2 ? Math.abs(x) / v * 1.6 : 260)), a = m.animate([{ transform: "translateX(" + x + "px)" }, { transform: "none" }], { duration: calm.matches ? 1 : ms, easing: "cubic-bezier(.2,.75,.25,1)" }); a.onfinish = a.oncancel = then; }
 const busy = () => S?.mic || (S?.round && !S.round.done) || (S?.test && !S.test.over) || S?.part;
-const turn = (d, from) => { if (RV) return revStep(d); const p = P.page + d; if (p >= 1 && p <= 604) goPage(p, d, from); };
+const turn = (d, from, v) => { if (RV) return revStep(d); const p = P.page + d; if (p >= 1 && p <= 604) goPage(p, d, from, v); };
 /* Scroll up and down: the whole mushaf is one long strip with a place (.slot) for every page, all the same height, so a fast
    flick never runs into an end. Pages are drawn as they come near (.nb, only there to look at). Once the scrolling
    rests on one, it becomes the page in use, without moving anything on screen. */
@@ -135,7 +142,7 @@ function rolled() {
 addEventListener("scroll", rolled, { passive: true });
 new ResizeObserver(() => document.documentElement.style.setProperty("--bh", $("bar").offsetHeight + "px")).observe($("bar"));
 function setScroll(on) { P.scroll = on ? "1" : "0"; save(); document.body.classList.toggle("scrolly", on); if (!resting()) return; if (on) near(); else { noNear(); scrollTo(0, 0); } }
-let soon;
+let soon, soon2;
 /** Listen: tap to play, hold to pick another reciter. */
 function listenBtn() {
   const b = ib("hear", "Listen", () => { if (held) { held = false; return; } listen(); }, { id: "listen" }); let t, held = false;
@@ -147,7 +154,7 @@ function home() { shutPick(); if (RV) { shutPop(); P.hide = RV.cover ?? (RV.pile
   const r = pagePart(P.page); open("mic", r || pageRange(P.page), !r); paintBar(); status("");
   dues();
   dock(...(RV ? [revBar()] : restBar())); corner();
-  clearTimeout(soon); soon = setTimeout(() => { if (resting() && !playing) readyPage(); }, 150); // ready for Listen once they settle on a page
+  clearTimeout(soon); soon = setTimeout(() => { if (resting() && !playing) readyPage(); }, 150); if (!RV && !scrolly()) { clearTimeout(soon2); soon2 = setTimeout(() => { if (resting() && !scrolly()) { sidePage(P.page + 1); setTimeout(() => { if (resting()) sidePage(P.page - 1); }, 30); } }, 60); } // ready for Listen once they settle on a page
   document.body.classList.add("rest"); restCover(); if (scrolly()) near(); if (P.focus && spans.length && !still) requestAnimationFrame(() => resting() && follow(0, { base: 0 }));
 }
 /** Ranges whose day has come, above the page. */
@@ -271,7 +278,7 @@ function pageEl(p, start, end, keep) {
     for (const l of lines[p - 1]) {
       if (l === "b") { frame.append(el("div", { className: "ln mid bsm", textContent: ayahWords(1, 1).join(" ") })); continue; }
       if (typeof l === "string") { frame.append(el("div", { className: "ln sname" }, el("b", { textContent: names[+l.slice(1) - 1][1] }))); continue; }
-      const [n, kind] = Array.isArray(l) ? l : [l, 0], ln = el("div", { className: "ln" + (kind === 1 ? " mid" : "") }); if (kind > 1) ln.style.setProperty("--k", kind);
+      const [n, kind] = Array.isArray(l) ? l : [l, 0], ln = el("div", { className: "ln" + (kind === 1 ? " mid" : "") }); if (kind > 1) { ln.style.setProperty("--k", kind); if (kind > 18.6) ln.classList.add("crowd"); }
       for (const stop = at + n; at < stop; at++) {
         const w = flat[at], i = at - start, on = at >= start && at < end, sp = el("span", { className: on ? "w" : "o", textContent: w.text });
         if (w.pre) ln.append(el("span", { className: "gem", textContent: w.pre }), " ");
@@ -1040,19 +1047,26 @@ async function boot() {
   $("quick").onclick = () => { if (playing) return stopAudio(); clean(false); if (RV) return revStart(); begin(); }; new ResizeObserver(() => document.documentElement.style.setProperty("--dh", $("dock").offsetHeight + "px")).observe($("dock"));
   $("mid").replaceWith(NAV.mid);
   try { await loadData(); } catch (e) { console.error(e); $("status").textContent = "The Quran text didn't load. Check your internet and reload."; return; }
-  // Turn pages like a real mushaf: the page follows the finger. Dragging to the right brings the next page. Never while reciting.
+  // Turn pages like a real mushaf: the page follows the finger from the very first move. Dragging to the right brings the next page. Never while reciting.
+  // The pages on both sides are drawn ahead of time, so a swipe has nothing left to build. A new swipe can start while the last one is still gliding.
   const m = $("mushaf"); let g = null;
-  m.addEventListener("touchstart", (e) => { const t = e.touches[0]; g = !RV && e.touches.length === 1 && t.clientX > 24 && t.clientX < innerWidth - 24 && !busy() && m.querySelectorAll(".pg").length === 1 ? { x: t.clientX, y: t.clientY, t: Date.now(), dx: 0, go: false } : null; }, { passive: true });
+  m.addEventListener("touchstart", (e) => {
+    const t = e.touches[0]; g = null; if (RV || e.touches.length !== 1 || t.clientX < 16 || t.clientX > innerWidth - 16 || busy() || scrolly() || m.querySelectorAll(".pg:not(.ghost .pg)").length !== 1) return;
+    g = { x: t.clientX, y: t.clientY, last: [], dx: 0, go: false };
+  }, { passive: true });
   m.addEventListener("touchmove", (e) => {
-    if (!g) return; const t = e.touches[0], dx = t.clientX - g.x, dy = t.clientY - g.y; if (e.touches.length > 1) return letGo(false);
-    if (!g.go) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { g = null; return; } if (Math.abs(dx) < 9) return; g.go = true; document.body.classList.add("drag"); g.x += Math.sign(dx) * 9; m.getAnimations().forEach((a) => a.cancel()); }
-    const x = t.clientX - g.x, dir = x > 0 ? 1 : -1, n = P.page + dir; g.v = (x - g.dx) / Math.max(1, Date.now() - g.t); g.t = Date.now();
-    if (dir !== g.dir) { g.side?.remove(); g.dir = dir; g.side = null; if (n >= 1 && n <= 604) { const r = pagePart(n), a = r ? wordAt(r.from.surah, r.from.ayah) : 0; g.side = el("div", { className: "ghost" }, pageEl(n, a, r ? lastWord(r.to) + 1 : 0, false)); g.side.style.top = scrollY + "px"; g.side.style.left = -dir * innerWidth + "px"; m.append(g.side); } }
+    if (!g) return; const t = e.touches[0], mx = t.clientX - g.x, my = t.clientY - g.y; if (e.touches.length > 1) return letGo(false);
+    if (!g.go) { if (Math.abs(my) > 8 && Math.abs(my) > Math.abs(mx) * 1.3) { g = null; return; } if (Math.abs(mx) < 4) return; g.go = true; m.getAnimations().forEach((a) => a.cancel()); m.querySelectorAll(".ghost").forEach((x) => x.remove()); // the last page is still gliding in? it lands at once
+      document.body.classList.add("drag"); }
+    const x = t.clientX - g.x, dir = x > 0 ? 1 : -1; g.last.push([e.timeStamp, x]); while (g.last.length > 2 && e.timeStamp - g.last[0][0] > 90) g.last.shift();
+    if (dir !== g.dir) { g.side?.remove(); g.dir = dir; const pg = sidePage(P.page + dir); g.side = pg ? el("div", { className: "ghost" }, pg) : null; if (g.side) { g.side.style.top = scrollY + "px"; g.side.style.left = -dir * innerWidth + "px"; m.append(g.side); } }
     g.dx = g.side ? x : x * .25; m.style.transform = "translateX(" + g.dx + "px)";
   }, { passive: true });
   const letGo = (may) => {
-    const d = g; g = null; if (!d?.go) return; document.body.classList.remove("drag"); m.style.transform = ""; if (may && d.side && (Math.abs(d.dx) > innerWidth * .24 || (d.v * d.dir > .35 && Math.abs(d.dx) > 24))) { d.side.remove(); clean(true); return turn(d.dir, d.dx); }
-    glide(m, d.dx, () => d.side?.remove());
+    const d = g; g = null; if (!d) return; if (!d.go) return; document.body.classList.remove("drag"); m.style.transform = "";
+    const [a, z] = [d.last[0], d.last.at(-1)], v = a && z[0] > a[0] ? (z[1] - a[1]) / (z[0] - a[0]) : 0; // how fast the finger was going at the end, in px per ms
+    const flick = v * d.dir > .18 && Math.abs(d.dx) > 12, far = Math.abs(d.dx) > innerWidth * .3 && v * d.dir > -.15; // a short quick flick is enough
+    if (may && d.side && (flick || far)) { d.side.remove(); clean(true); return turn(d.dir, d.dx, Math.abs(v)); } glide(m, d.dx, () => d.side?.remove());
   };
   m.addEventListener("touchend", () => letGo(true), { passive: true }); m.addEventListener("touchcancel", () => letGo(false), { passive: true });
   document.addEventListener("keydown", (e) => { if (/^(INPUT|SELECT)$/.test(e.target.tagName) || e.altKey || e.metaKey || e.ctrlKey || !$("veil").hidden || !$("golist").hidden || dropFor || busy()) return; if (e.key === "ArrowLeft") turn(1); if (e.key === "ArrowRight") turn(-1); });

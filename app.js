@@ -467,24 +467,37 @@ function paintBar() {
   for (let [id2, on] of [["tHide", P.hide === "1"]]) $(id2).setAttribute("aria-pressed", on);
   $("fbar").hidden = !aiming, aiming && $("fbar").replaceChildren(el("span", { id: "aimtext" }, el("b", { textContent: "Tap the ayah" }), " you want in parts"), el("button", { className: "x", ariaLabel: "Never mind", textContent: "\u2715", onclick: () => aim(!1) }));
 }
-function goPage(n, dir = 0, from = 0) {
+var sides = /* @__PURE__ */ new Map(), sideKey = "";
+function sidePage(n) {
+  if (n < 1 || n > 604) return null;
+  let key = JSON.stringify(P.focus || 0) + P.hide;
+  key !== sideKey && (sides.clear(), sideKey = key);
+  let pg = sides.get(n);
+  if (!pg) {
+    let r = pagePart(n), a = r ? wordAt(r.from.surah, r.from.ayah) : 0;
+    pg = pageEl(n, a, r ? lastWord(r.to) + 1 : 0, !1), sides.set(n, pg);
+    for (let k of sides.keys()) Math.abs(k - P.page) > 2 && sides.delete(k);
+  }
+  return pg;
+}
+function goPage(n, dir = 0, from = 0, v = 0) {
   if (shutPick(), busy()) return toast("Finish or stop this round first");
   if (scrolly()) return rollTo(n, dir);
   let m = $("mushaf"), old = m.querySelector(".pg"), up = scrollY, one = m.querySelectorAll(".pg").length === 1;
   if (m.getAnimations().forEach((a) => a.cancel()), P.page = Math.min(604, Math.max(1, Math.round(n) || 1)), home(), scrollTo(0, 0), dir && one && old) {
     let g = el("div", { className: "ghost" }, old), W = innerWidth;
-    g.style.top = -up + "px", g.style.left = dir * W + "px", m.append(g), glide2(m, from - dir * W, () => g.remove());
+    g.style.top = -up + "px", g.style.left = dir * W + "px", m.append(g), glide2(m, from - dir * W, () => g.remove(), v);
   }
 }
 var calm = matchMedia("(prefers-reduced-motion: reduce)");
-function glide2(m, x, then) {
-  let a = m.animate([{ transform: "translateX(" + x + "px)" }, { transform: "none" }], { duration: calm.matches ? 1 : Math.max(180, Math.min(380, Math.abs(x) * 0.95)), easing: "cubic-bezier(.22,.8,.3,1)" });
+function glide2(m, x, then, v = 0) {
+  let ms = Math.max(140, Math.min(260, v > 0.2 ? Math.abs(x) / v * 1.6 : 260)), a = m.animate([{ transform: "translateX(" + x + "px)" }, { transform: "none" }], { duration: calm.matches ? 1 : ms, easing: "cubic-bezier(.2,.75,.25,1)" });
   a.onfinish = a.oncancel = then;
 }
-var busy = () => S?.mic || S?.round && !S.round.done || S?.test && !S.test.over || S?.part, turn = (d, from) => {
+var busy = () => S?.mic || S?.round && !S.round.done || S?.test && !S.test.over || S?.part, turn = (d, from, v) => {
   if (RV) return revStep(d);
   let p = P.page + d;
-  p >= 1 && p <= 604 && goPage(p, d, from);
+  p >= 1 && p <= 604 && goPage(p, d, from, v);
 }, scrolly = () => P.scroll === "1" && !RV, inUse = () => $("mushaf").querySelector(".pg:not(.nb)"), slots = [], slotH = 0, slotKey = "", filling = 0, pageTop = () => 6;
 function near(y = pageTop()) {
   let m = $("mushaf"), me = inUse();
@@ -554,7 +567,7 @@ new ResizeObserver(() => document.documentElement.style.setProperty("--bh", $("b
 function setScroll(on) {
   P.scroll = on ? "1" : "0", save(), document.body.classList.toggle("scrolly", on), resting() && (on ? near() : (noNear(), scrollTo(0, 0)));
 }
-var soon;
+var soon, soon2;
 function listenBtn() {
   let b = ib("hear", "Listen", () => {
     if (held) {
@@ -575,7 +588,11 @@ function home() {
   let r = pagePart(P.page);
   open("mic", r || pageRange(P.page), !r), paintBar(), status(""), dues(), dock(...RV ? [revBar()] : restBar()), corner(), clearTimeout(soon), soon = setTimeout(() => {
     resting() && !playing && readyPage();
-  }, 150), document.body.classList.add("rest"), restCover(), scrolly() && near(), P.focus && spans.length && !still && requestAnimationFrame(() => resting() && follow(0, { base: 0 }));
+  }, 150), !RV && !scrolly() && (clearTimeout(soon2), soon2 = setTimeout(() => {
+    resting() && !scrolly() && (sidePage(P.page + 1), setTimeout(() => {
+      resting() && sidePage(P.page - 1);
+    }, 30));
+  }, 60)), document.body.classList.add("rest"), restCover(), scrolly() && near(), P.focus && spans.length && !still && requestAnimationFrame(() => resting() && follow(0, { base: 0 }));
 }
 function dues() {
   if (RV) return $("rounds").replaceChildren();
@@ -678,7 +695,7 @@ function swipeDel(row, fn) {
     e.target.matches(".del:focus-visible") && put(-92, !0);
   });
 }
-var about = () => ask("About the app", "Version 46. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
+var about = () => ask("About the app", "Version 47. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
 function reciterMenu(at) {
   let names5 = () => RECITERS.map(([v, t]) => opt(t, v === P.reciter ? "\u2713" : "", () => {
     playing && stopAudio(), P.reciter = v, save(), times(), list2.replaceChildren(...names5());
@@ -793,7 +810,7 @@ function pageEl(p, start, end, keep) {
       continue;
     }
     let [n, kind] = Array.isArray(l) ? l : [l, 0], ln = el("div", { className: "ln" + (kind === 1 ? " mid" : "") });
-    kind > 1 && ln.style.setProperty("--k", kind);
+    kind > 1 && (ln.style.setProperty("--k", kind), kind > 18.6 && ln.classList.add("crowd"));
     for (let stop = at + n; at < stop; at++) {
       let w = flat[at], i = at - start, on = at >= start && at < end, sp = el("span", { className: on ? "w" : "o", textContent: w.text });
       if (w.pre && ln.append(el("span", { className: "gem", textContent: w.pre }), " "), (w.stop || w.no) && sp.append(el("i", { className: "st", textContent: "\xA0" + (w.stop || w.no) })), ln.append(sp, " "), w.sajda && ln.append(el("span", { className: "gem", title: "Sajdah", textContent: "\u06E9" }), " "), on && !keep && covers() && sp.classList.add("hid"), on && keep) {
@@ -1396,7 +1413,7 @@ function report(r, g) {
     let i = r.idx(e.location);
     return (i === void 0 ? "outside" : e.location.ayah + ":" + e.location.word + " " + r.words[i].text) + " " + e.errorClass.replace("_", " ") + " (" + e.state + (e.confidence ? " " + Math.round(e.confidence * 100) + "%" : "") + ")";
   });
-  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 46.";
+  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 47.";
 }
 var heard = (r) => ib("list", "Mistakes", () => mistakes(r), { id: "mistakes" });
 function mistakes(r) {
@@ -2264,33 +2281,36 @@ async function boot() {
   let m = $("mushaf"), g = null;
   m.addEventListener("touchstart", (e) => {
     let t = e.touches[0];
-    g = !RV && e.touches.length === 1 && t.clientX > 24 && t.clientX < innerWidth - 24 && !busy() && m.querySelectorAll(".pg").length === 1 ? { x: t.clientX, y: t.clientY, t: Date.now(), dx: 0, go: !1 } : null;
+    g = null, !(RV || e.touches.length !== 1 || t.clientX < 16 || t.clientX > innerWidth - 16 || busy() || scrolly() || m.querySelectorAll(".pg:not(.ghost .pg)").length !== 1) && (g = { x: t.clientX, y: t.clientY, last: [], dx: 0, go: !1 });
   }, { passive: !0 }), m.addEventListener("touchmove", (e) => {
     if (!g) return;
-    let t = e.touches[0], dx = t.clientX - g.x, dy = t.clientY - g.y;
+    let t = e.touches[0], mx = t.clientX - g.x, my = t.clientY - g.y;
     if (e.touches.length > 1) return letGo(!1);
     if (!g.go) {
-      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+      if (Math.abs(my) > 8 && Math.abs(my) > Math.abs(mx) * 1.3) {
         g = null;
         return;
       }
-      if (Math.abs(dx) < 9) return;
-      g.go = !0, document.body.classList.add("drag"), g.x += Math.sign(dx) * 9, m.getAnimations().forEach((a) => a.cancel());
+      if (Math.abs(mx) < 4) return;
+      g.go = !0, m.getAnimations().forEach((a) => a.cancel()), m.querySelectorAll(".ghost").forEach((x2) => x2.remove()), document.body.classList.add("drag");
     }
-    let x = t.clientX - g.x, dir = x > 0 ? 1 : -1, n = P.page + dir;
-    if (g.v = (x - g.dx) / Math.max(1, Date.now() - g.t), g.t = Date.now(), dir !== g.dir && (g.side?.remove(), g.dir = dir, g.side = null, n >= 1 && n <= 604)) {
-      let r = pagePart(n), a = r ? wordAt(r.from.surah, r.from.ayah) : 0;
-      g.side = el("div", { className: "ghost" }, pageEl(n, a, r ? lastWord(r.to) + 1 : 0, !1)), g.side.style.top = scrollY + "px", g.side.style.left = -dir * innerWidth + "px", m.append(g.side);
+    let x = t.clientX - g.x, dir = x > 0 ? 1 : -1;
+    for (g.last.push([e.timeStamp, x]); g.last.length > 2 && e.timeStamp - g.last[0][0] > 90; ) g.last.shift();
+    if (dir !== g.dir) {
+      g.side?.remove(), g.dir = dir;
+      let pg = sidePage(P.page + dir);
+      g.side = pg ? el("div", { className: "ghost" }, pg) : null, g.side && (g.side.style.top = scrollY + "px", g.side.style.left = -dir * innerWidth + "px", m.append(g.side));
     }
     g.dx = g.side ? x : x * 0.25, m.style.transform = "translateX(" + g.dx + "px)";
   }, { passive: !0 });
   let letGo = (may) => {
     let d = g;
-    if (g = null, !!d?.go) {
-      if (document.body.classList.remove("drag"), m.style.transform = "", may && d.side && (Math.abs(d.dx) > innerWidth * 0.24 || d.v * d.dir > 0.35 && Math.abs(d.dx) > 24))
-        return d.side.remove(), clean(!0), turn(d.dir, d.dx);
-      glide2(m, d.dx, () => d.side?.remove());
-    }
+    if (g = null, !d || !d.go) return;
+    document.body.classList.remove("drag"), m.style.transform = "";
+    let [a, z] = [d.last[0], d.last.at(-1)], v = a && z[0] > a[0] ? (z[1] - a[1]) / (z[0] - a[0]) : 0, flick = v * d.dir > 0.18 && Math.abs(d.dx) > 12, far = Math.abs(d.dx) > innerWidth * 0.3 && v * d.dir > -0.15;
+    if (may && d.side && (flick || far))
+      return d.side.remove(), clean(!0), turn(d.dir, d.dx, Math.abs(v));
+    glide2(m, d.dx, () => d.side?.remove());
   };
   m.addEventListener("touchend", () => letGo(!0), { passive: !0 }), m.addEventListener("touchcancel", () => letGo(!1), { passive: !0 }), document.addEventListener("keydown", (e) => {
     /^(INPUT|SELECT)$/.test(e.target.tagName) || e.altKey || e.metaKey || e.ctrlKey || !$("veil").hidden || !$("golist").hidden || dropFor || busy() || (e.key === "ArrowLeft" && turn(1), e.key === "ArrowRight" && turn(-1));
