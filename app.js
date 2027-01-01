@@ -135,7 +135,9 @@ var VOWEL = /* @__PURE__ */ new Set(["short_vowel", "long_vowel", "vowel_length"
     }
     if (!sure || i - this.far.start + 1 < 5) return !1;
     let from = this.cur + 1, till = this.far.start - 1;
-    if (this.reveal(this.far.start, to), this.cur = to, this.stand(to), this.far = null, till >= from && till - from < 12) {
+    this.reveal(this.far.start, to), this.cur = to, this.stand(to), this.far = null;
+    let A = this.words[this.cur < 0 ? 0 : Math.max(0, from - 1)], Z = this.words[Math.max(0, till + 1)];
+    if (till >= from && (till - from < 40 || A.s === Z.s && Z.a - A.a <= 1)) {
       for (let k = from; k <= till; k++) this.st[k] === "hid" && this.offs.set(k, "skipped_passage");
       this.reveal(from, till);
     }
@@ -323,11 +325,13 @@ function glide2(m, x, then) {
 var busy = () => S?.mic || S?.round && !S.round.done || S?.test && !S.test.over || S?.part, turn = (d, from) => {
   let p = P.page + d;
   p >= 1 && p <= 604 && goPage(p, d, from);
-};
+}, soon;
 function home() {
   shutPick();
   let r = pagePart(P.page);
-  open("mic", r || pageRange(P.page), !r), paintBar(), $("status").replaceChildren(NAV.mid), dues(), dock(bi(NAV.next, ib("hear", "Listen", listen, { id: "listen" }), ib("mic", "Start", begin, { id: "start", className: "main" }), ib("test", "Test me", testCard, { id: "test" }), NAV.prev)), document.body.classList.add("rest"), restCover(), P.focus && spans.length && requestAnimationFrame(() => resting() && follow(0, { base: 0 }));
+  open("mic", r || pageRange(P.page), !r), paintBar(), $("status").replaceChildren(NAV.mid), dues(), dock(bi(NAV.next, ib("hear", "Listen", listen, { id: "listen" }), ib("mic", "Start", begin, { id: "start", className: "main" }), ib("test", "Test me", testCard, { id: "test" }), NAV.prev)), clearTimeout(soon), soon = setTimeout(() => {
+    resting() && !playing && ayahUrls().slice(0, 2).forEach((x) => fetchAhead(x[0]));
+  }, 500), document.body.classList.add("rest"), restCover(), P.focus && spans.length && requestAnimationFrame(() => resting() && follow(0, { base: 0 }));
 }
 function dues() {
   if (S?.round || S?.test || S?.part) return;
@@ -340,6 +344,11 @@ function listen() {
   spans.length || goPage(first);
   let go = () => play(ayahUrls(), $("listen"), () => {
     resting() && (P.page < last ? (goPage(P.page + 1, 1), go()) : f && looping() && (goPage(first), go()));
+  }, (i) => {
+    if (i >= groups.size - 2 && P.page < last) {
+      let w = flat[pageWord[P.page]];
+      w && fetchAhead(url(w.s, w.a));
+    }
   });
   go();
 }
@@ -393,7 +402,7 @@ function savedRow(e) {
   } }));
   return full(), row;
 }
-var about = () => ask("About the app", "Version 32. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
+var about = () => ask("About the app", "Version 33. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
 function reciterMenu() {
   let names5 = () => RECITERS.map(([v, t]) => opt(t, v === P.reciter ? "\u2713" : "", () => {
     playing && stopAudio(), P.reciter = v, save(), times(), list2.replaceChildren(...names5());
@@ -408,8 +417,9 @@ function pickFrom() {
 }
 function focusMenu() {
   if (dropFor === $("tFocus")) return shutDrop();
-  resting() || home();
-  let f = P.focus, T = pickFrom(), repeat = looping(), go = el("button", { className: "big", id: "gofocus", textContent: "Focus on this" }), k = picker(T, () => {
+  if (resting() || home(), P.focus)
+    return clearFocus(), toast("Focus is off");
+  let T = pickFrom(), repeat = looping(), go = el("button", { className: "big", id: "gofocus", textContent: "Focus on this" }), k = picker(T, () => {
     let js = T.juz, gap = T.by === "juz" && js.length && js.at(-1) - js[0] !== js.length - 1;
     go.disabled = T.by === "juz" && !js.length || gap, go.textContent = gap ? "Pick juz that are side by side" : "Focus on this";
   }), use = () => {
@@ -418,10 +428,8 @@ function focusMenu() {
   };
   go.onclick = () => {
     shutDrop(), setFocus(...use());
-  }, drop($("tFocus"), 370, el("div", { className: "dh" }, "Focus on", ...f ? [el("button", { id: "clear", textContent: "Clear", onclick: () => {
-    clearFocus(), shutDrop(), focusMenu();
-  } })] : []), el("p", { className: "why", textContent: "Start and Listen will stay on what you pick." }), k.tabs, k.body, toggle("Repeat it", "Starts over after each round", repeat, (on) => {
-    repeat = on, P.focus && (P.focus.repeat = on, paintBar());
+  }, drop($("tFocus"), 370, el("div", { className: "dh" }, "Focus on"), el("p", { className: "why", textContent: "Start and Listen will stay on what you pick." }), k.tabs, k.body, toggle("Repeat it", "Starts over after each round", repeat, (on) => {
+    repeat = on;
   }, "repeat"), go), k.show();
 }
 function focusMistakes(r) {
@@ -1073,7 +1081,7 @@ function report(r, g) {
     let i = r.idx(e.location);
     return (i === void 0 ? "outside" : e.location.ayah + ":" + e.location.word + " " + r.words[i].text) + " " + e.errorClass.replace("_", " ") + " (" + e.state + (e.confidence ? " " + Math.round(e.confidence * 100) + "%" : "") + ")";
   });
-  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 32.";
+  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 33.";
 }
 var heard = (r) => ib("list", "Mistakes", () => mistakes(r), { id: "mistakes" });
 function mistakes(r) {
@@ -1169,7 +1177,26 @@ async function clip(src, from, to) {
     return e.name !== "TimeoutError" && (noClip = !0), null;
   }
 }
-var FADE = 220;
+var FADE = 220, ahead = /* @__PURE__ */ new Map(), started = !1;
+audio.addEventListener("playing", () => {
+  started = !0;
+});
+function fetchAhead(src) {
+  if (!src || ahead.has(src) || !src.startsWith("https:")) return;
+  let e = { u: null };
+  ahead.set(src, e), e.p = fetch(src, { signal: AbortSignal.timeout(2e4) }).then((r) => {
+    if (!r.ok) throw new Error(r.status);
+    return r.blob();
+  }).then((x) => {
+    ahead.get(src) === e && (e.u = URL.createObjectURL(new Blob([x], { type: "audio/mpeg" })));
+  }).catch(() => {
+    ahead.get(src) === e && ahead.delete(src);
+  });
+  for (let [k, o] of ahead) {
+    if (ahead.size <= 8) break;
+    k === src || o.u && audio.src === o.u || (ahead.delete(k), o.u && URL.revokeObjectURL(o.u));
+  }
+}
 function play(list2, b, done, each) {
   let same = b && playing && playing.b === b;
   if (stopAudio(), same) return;
@@ -1185,7 +1212,9 @@ function play(list2, b, done, each) {
       return;
     }
     let [src, g, a, z] = list2[i];
-    each?.(i), i++, q.g = g;
+    each?.(i), i++;
+    for (let x of list2.slice(i, i + 2)) x[2] === void 0 && fetchAhead(x[0]);
+    q.g = g;
     let T = () => clock[who]?.now, at = g?.at, n = g?.list.length;
     g && !T() && g.classList.add("playing"), g && keepInView(g.list[a ?? 0]);
     let from = a ? Math.max(a ? T().to[at + a - 1] : 0, T().from[at + a] - 60) : 0, to = z !== void 0 && z < n - 1 ? Math.min(T().to[at + z] + 140, Math.max(T().to[at + z], T().from[at + z + 1] - 20)) : 1 / 0;
@@ -1203,7 +1232,14 @@ function play(list2, b, done, each) {
             audio.onseeked = null, audio.muted = !1, ready = !0;
           }, audio.currentTime = from / 1e3;
         };
-        audio.muted = !!from, q.src === src && audio.readyState >= 1 ? from ? seek() : audio.currentTime = 0 : (q.src = src, from && (audio.onloadedmetadata = seek), audio.src = src);
+        if (audio.muted = !!from, q.src === src && audio.readyState >= 1)
+          from ? seek() : audio.currentTime = 0;
+        else {
+          let e = ahead.get(src);
+          if (e && !e.u && started && (await Promise.race([e.p, new Promise((r) => setTimeout(r, 4e3))]), playing !== q))
+            return;
+          q.src = src, from && (audio.onloadedmetadata = seek), audio.src = ahead.get(src)?.u || src;
+        }
       }
       audio.play().catch((e) => {
         e.name !== "AbortError" && fail();
@@ -1374,7 +1410,7 @@ function pick(t) {
   all.forEach((s, k) => {
     let x = akey(flat[at + k]);
     s.classList.toggle("away", x < akey(a) || x > akey(b));
-  });
+  }), fetchAhead(url(a.s, a.a));
   let hear2 = el("button", { textContent: "Listen", onclick: () => {
     let l = [];
     for (let y2 = a.a; y2 <= b.a; y2++) l.push([url(a.s, y2), groups.get(a.s + ":" + y2)]);

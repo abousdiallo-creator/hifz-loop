@@ -57,11 +57,13 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)");
 function glide(m, x, then) { const a = m.animate([{ transform: "translateX(" + x + "px)" }, { transform: "none" }], { duration: calm.matches ? 1 : Math.max(180, Math.min(380, Math.abs(x) * .95)), easing: "cubic-bezier(.22,.8,.3,1)" }); a.onfinish = a.oncancel = then; }
 const busy = () => S?.mic || (S?.round && !S.round.done) || (S?.test && !S.test.over) || S?.part;
 const turn = (d, from) => { const p = P.page + d; if (p >= 1 && p <= 604) goPage(p, d, from); };
+let soon;
 /** Resting: the text is showing, nothing is running. */
 function home() { shutPick();
   const r = pagePart(P.page); open("mic", r || pageRange(P.page), !r); paintBar(); $("status").replaceChildren(NAV.mid);
   dues();
   dock(bi(NAV.next, ib("hear", "Listen", listen, { id: "listen" }), ib("mic", "Start", begin, { id: "start", className: "main" }), ib("test", "Test me", testCard, { id: "test" }), NAV.prev));
+  clearTimeout(soon); soon = setTimeout(() => { if (resting() && !playing) ayahUrls().slice(0, 2).forEach((x) => fetchAhead(x[0])); }, 500); // ready for Listen once they settle on a page
   document.body.classList.add("rest"); restCover(); if (P.focus && spans.length) requestAnimationFrame(() => resting() && follow(0, { base: 0 }));
 }
 /** Ranges whose day has come, above the page. */
@@ -69,7 +71,7 @@ function dues() { if (S?.round || S?.test || S?.part) return; const due = Object
 /** The reciter goes on page after page. With a focus he stays inside it. */
 function listen() {
   if (playing) return stopAudio(); const f = P.focus, first = f ? pageOf(f.from.surah, f.from.ayah) : 1, last = f ? pageOf(f.to.surah, f.to.ayah) : 604; if (!spans.length) goPage(first);
-  const go = () => play(ayahUrls(), $("listen"), () => { if (!resting()) return; if (P.page < last) { goPage(P.page + 1, 1); go(); } else if (f && looping()) { goPage(first); go(); } }); go();
+  const go = () => play(ayahUrls(), $("listen"), () => { if (!resting()) return; if (P.page < last) { goPage(P.page + 1, 1); go(); } else if (f && looping()) { goPage(first); go(); } }, (i) => { if (i >= groups.size - 2 && P.page < last) { const w = flat[pageWord[P.page]]; if (w) fetchAhead(url(w.s, w.a)); } }); go();
 }
 /** Resting with Hide on: the words are covered right away, so the switch does what it says. */
 const resting = () => document.body.classList.contains("rest");
@@ -113,12 +115,13 @@ function pickFrom() {
 }
 function focusMenu() {
   if (dropFor === $("tFocus")) return shutDrop(); if (!resting()) home();
-  const f = P.focus, T = pickFrom(); let repeat = looping();
+  if (P.focus) { clearFocus(); return toast("Focus is off"); } // on already: one tap turns it off, the next one opens the picker
+  const T = pickFrom(); let repeat = looping();
   const go = el("button", { className: "big", id: "gofocus", textContent: "Focus on this" });
   const k = picker(T, () => { const js = T.juz, gap = T.by === "juz" && js.length && js.at(-1) - js[0] !== js.length - 1; go.disabled = (T.by === "juz" && !js.length) || gap; go.textContent = gap ? "Pick juz that are side by side" : "Focus on this"; });
   const use = () => { const [rs, name] = k.chosen(); return [{ from: rs[0].from, to: rs.at(-1).to }, name, repeat, T.by]; };
   go.onclick = () => { shutDrop(); setFocus(...use()); };
-  drop($("tFocus"), 370, el("div", { className: "dh" }, "Focus on", ...(f ? [el("button", { id: "clear", textContent: "Clear", onclick: () => { clearFocus(); shutDrop(); focusMenu(); } })] : [])), el("p", { className: "why", textContent: "Start and Listen will stay on what you pick." }), k.tabs, k.body, toggle("Repeat it", "Starts over after each round", repeat, (on) => { repeat = on; if (P.focus) { P.focus.repeat = on; paintBar(); } }, "repeat"), go); k.show();
+  drop($("tFocus"), 370, el("div", { className: "dh" }, "Focus on"), el("p", { className: "why", textContent: "Start and Listen will stay on what you pick." }), k.tabs, k.body, toggle("Repeat it", "Starts over after each round", repeat, (on) => { repeat = on; }, "repeat"), go); k.show();
 }
 /** The ayahs with a slip become the focus. Slips far apart are offered one group at a time. */
 function focusMistakes(r) {
@@ -597,13 +600,20 @@ async function clip(src, from, to) {
   } catch (e) { if (e.name !== "TimeoutError") noClip = true; return null; }
 }
 const FADE = 220;
+/** Ayahs fetched ahead of time, so the reciter starts at once and goes from one ayah to the next with no wait. */
+const ahead = new Map(); let started = false; audio.addEventListener("playing", () => { started = true; });
+function fetchAhead(src) {
+  if (!src || ahead.has(src) || !src.startsWith("https:")) return; const e = { u: null }; ahead.set(src, e);
+  e.p = fetch(src, { signal: AbortSignal.timeout(20000) }).then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); }).then((x) => { if (ahead.get(src) === e) e.u = URL.createObjectURL(new Blob([x], { type: "audio/mpeg" })); }).catch(() => { if (ahead.get(src) === e) ahead.delete(src); });
+  for (const [k, o] of ahead) { if (ahead.size <= 8) break; if (k === src || (o.u && audio.src === o.u)) continue; ahead.delete(k); if (o.u) URL.revokeObjectURL(o.u); }
+}
 function play(list, b, done, each) {
   const same = b && playing && playing.b === b; stopAudio(); if (same) return;
   if (resting()) spans.forEach((s) => s.classList.remove("hid")); // listening: read along
   const q = playing = { b, face: b?.innerHTML }; let i = 0; if (b?.classList.contains("ib")) { face(b, "stop", "Stop"); b.classList.add("lit"); } const who = P.reciter; times(who);
   const go = async () => {
     if (playing !== q) return; audio.volume = 1; clearInterval(q.tick); q.g?.classList.remove("playing"); q.box?.classList.remove("say"); q.box = null; if (i >= list.length) { stopAudio(true); done?.(); if (!playing) hush(); return; }
-    const [src, g, a, z] = list[i]; each?.(i); i++; q.g = g; const T = () => clock[who]?.now, at = g?.at, n = g?.list.length;
+    const [src, g, a, z] = list[i]; each?.(i); i++; for (const x of list.slice(i, i + 2)) if (x[2] === undefined) fetchAhead(x[0]); q.g = g; const T = () => clock[who]?.now, at = g?.at, n = g?.list.length;
     if (g && !T()) g.classList.add("playing"); if (g) keepInView(g.list[a ?? 0]);
     const from = a ? Math.max(a ? T().to[at + a - 1] : 0, T().from[at + a] - 60) : 0, to = z !== undefined && z < n - 1 ? Math.min(T().to[at + z] + 140, Math.max(T().to[at + z], T().from[at + z + 1] - 20)) : Infinity;
     audio.onloadedmetadata = audio.onseeked = null; let ready = !from, off = 0, u = null;
@@ -611,7 +621,9 @@ function play(list, b, done, each) {
     if (u) { ready = true; off = from; q.src = null; audio.muted = false; audio.onended = () => { clearInterval(q.tick); q.box?.classList.remove("say"); setTimeout(go, 450); }; audio.src = u; }
     else {
       audio.onended = go; const seek = () => { audio.onseeked = () => { audio.onseeked = null; audio.muted = false; ready = true; }; audio.currentTime = from / 1000; };
-      audio.muted = !!from; if (q.src === src && audio.readyState >= 1) { if (from) seek(); else audio.currentTime = 0; } else { q.src = src; if (from) audio.onloadedmetadata = seek; audio.src = src; }
+      audio.muted = !!from; if (q.src === src && audio.readyState >= 1) { if (from) seek(); else audio.currentTime = 0; } else {
+        const e = ahead.get(src); if (e && !e.u && started) { await Promise.race([e.p, new Promise((r) => setTimeout(r, 4000))]); if (playing !== q) return; } // nearly here: wait for it, don't ask twice
+        q.src = src; if (from) audio.onloadedmetadata = seek; audio.src = ahead.get(src)?.u || src; }
     }
     audio.play().catch((e) => { if (e.name !== "AbortError") fail(); });
     if (g) q.tick = setInterval(() => {
@@ -684,6 +696,7 @@ function pick(t) {
   if (!picked || picked.b !== picked.a || picked.a.s !== w.s || picked.a === flat[wordAt(w.s, w.a)]) picked = { a: flat[wordAt(w.s, w.a)] }, picked.b = picked.a; else { const q = flat[wordAt(w.s, w.a)]; picked = akey(q) < akey(picked.a) ? { a: q, b: picked.a } : { a: picked.a, b: q }; }
   const { a, b } = picked, one = a === b, r = { from: ayahOf(a), to: ayahOf(b) };
   all.forEach((s, k) => { const x = akey(flat[at + k]); s.classList.toggle("away", x < akey(a) || x > akey(b)); });
+  fetchAhead(url(a.s, a.a));
   const hear = el("button", { textContent: "Listen", onclick: () => { const l = []; for (let y = a.a; y <= b.a; y++) l.push([url(a.s, y), groups.get(a.s + ":" + y)]); const on = playing?.b === hear; play(l, hear); if (!on) hear.textContent = "Stop"; } }), sh = $("sheet");
   sh.replaceChildren(el("div", { className: "dh" }, rangeName(r), el("button", { ariaLabel: "Close", textContent: "✕", onclick: shutPick })), el("p", { textContent: one ? "Want more? Tap another ayah." : "Tap any ayah to start over." }),
     el("div", { className: "acts" }, hear, el("button", { className: "main", id: "pickfocus", textContent: "Focus", onclick: () => { shutPick(); setFocus(r); } })));

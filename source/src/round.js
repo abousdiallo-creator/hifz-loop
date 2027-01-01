@@ -45,9 +45,10 @@ export class Round {
     const e = this.echo(this.far.start, i);
     if (e >= 0) { if (e > this.cur) { const f = this.far; this.show(e); this.far = f; } return false; }
     if (!sure || i - this.far.start + 1 < RUN) return false;
-    // They really went on from here. A short part left out shows in red now; a long one stays hidden until the end.
+    // They really went on from here. What was left out shows in red now. Only a jump far down the page stays hidden until the end.
     const from = this.cur + 1, till = this.far.start - 1; this.reveal(this.far.start, to); this.cur = to; this.stand(to); this.far = null;
-    if (till >= from && till - from < 12) { for (let k = from; k <= till; k++) if (this.st[k] === "hid") this.offs.set(k, "skipped_passage"); this.reveal(from, till); }
+    const A = this.words[this.cur < 0 ? 0 : Math.max(0, from - 1)], Z = this.words[Math.max(0, till + 1)];
+    if (till >= from && (till - from < 40 || (A.s === Z.s && Z.a - A.a <= 1))) { for (let k = from; k <= till; k++) if (this.st[k] === "hid") this.offs.set(k, "skipped_passage"); this.reveal(from, till); }
     return true;
   }
   /** The reader is saying something else: show the word that should have come next, in red. */
