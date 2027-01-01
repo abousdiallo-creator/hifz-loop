@@ -29,7 +29,7 @@ const ayahOf = (w) => ({ surah: w.s, ayah: w.a }), looping = () => !!P.focus?.re
 function setFocus(r, name = rangeName(r), repeat = false, by) { P.focus = { from: r.from, to: r.to, name, repeat, by: by || (r.from.surah === r.to.surah ? "ayah" : "page") }; P.page = pageOf(r.from.surah, r.from.ayah); home(); }
 function clearFocus() { P.focus = null; home(); }
 /** Next and Back sit in the bottom row; the page and juz sit just above the text. */
-const NAV = { pg: 1, juz: 1, next: ib("left", "Next", () => turn(1), { id: "next", ariaLabel: "Next page" }), prev: ib("right", "Back", () => turn(-1), { id: "prev", ariaLabel: "Page before" }), mid: el("button", { id: "goto", ariaLabel: "Go to a page or juz", onclick: (e) => { if (!P.focus) return goCard(); if (!e.target.closest("i")) return focusCard(); shutDrop(); clearFocus(); toast("Focus is off"); } }) };
+const NAV = { pg: 1, juz: 1, next: ib("left", "Next", () => turn(1), { id: "next", ariaLabel: "Next page" }), prev: ib("right", "Back", () => turn(-1), { id: "prev", ariaLabel: "Page before" }), mid: el("button", { id: "goto", ariaLabel: "Go to a page or juz", onclick: (e) => { if (RV) return pilesDrop(); if (!P.focus) return goCard(); if (!e.target.closest("i")) return focusCard(); shutDrop(); clearFocus(); toast("Focus is off"); } }) };
 /** The list for jumping around: surahs, juz or pages, with a strip of numbers on the side to slide on. */
 function goCard(by = "Surah") {
   shutPick(); if (playing) stopAudio(); const pageAt = (w) => pageWord.findLastIndex((x) => x <= w) + 1, end = (pageWord[P.page] ?? flat.length) - 1;
@@ -49,7 +49,7 @@ function goCard(by = "Surah") {
 }
 /** The Menu: a full page with tabs at the bottom. Without a tab name it is a page of its own. */
 function sheetPage(tab, ...k) {
-  shutDrop(); const box = $("golist"), tabs = [["List", "list", () => goCard()], ["Test me", "test", testCard], ["Saved", "saved", savedPage], ["Settings", "gear", settings]];
+  shutDrop(); const box = $("golist"), tabs = [["List", "list", () => goCard()], ["Revision", "cal", revision], ["Test me", "test", testCard], ["Saved", "saved", savedPage], ["Settings", "gear", settings]];
   box.replaceChildren(...k, ...(tab ? [el("div", { className: "tb" }, ...tabs.map(([t, icon, fn]) => { const b = ib(icon, t, fn, { className: t === tab ? "on" : "" }); if (t === tab) b.setAttribute("aria-current", "page"); return b; }))] : [])); box.className = tab ? "tabbed" : ""; box.hidden = false;
 }
 /** A titled page inside the Menu. */
@@ -75,7 +75,7 @@ function open2() { const c = document.body.classList; if (c.contains("rest") && 
 const theme = () => { const d = P.dark === "1"; document.documentElement.dataset.theme = d ? "dark" : "light"; document.querySelector("meta[name=theme-color]").content = d ? "#3a2923" : "#F6EEDD"; };
 function paintBar() {
   const pg = P.page, last = pageWord[pg] ?? flat.length, f = P.focus; NAV.juz = juz.filter((x) => x < last).length; NAV.next.disabled = pg >= 604; NAV.prev.disabled = pg <= 1;
-  NAV.mid.textContent = names[flat[pageWord[pg - 1]].s - 1][0] + " · Page " + pg + " · Juz " + NAV.juz; save(); if (f) NAV.mid.replaceChildren(el("b", { textContent: f.name }), f.repeat ? " · repeating" : "", el("i", { textContent: "✕" })); NAV.mid.classList.toggle("on", !!f);
+  NAV.mid.textContent = names[flat[pageWord[pg - 1]].s - 1][0] + " · Page " + pg + " · Juz " + NAV.juz; save(); if (f) NAV.mid.replaceChildren(el("b", { textContent: f.name }), f.repeat ? " · repeating" : "", el("i", { textContent: "✕" })); NAV.mid.classList.toggle("on", !!f); if (RV) { const [a, b] = whereRev(); NAV.mid.replaceChildren(el("b", { textContent: a + " ▾" }), el("small", { textContent: b })); }
   for (const [id, on] of [["tHide", P.hide === "1"]]) $(id).setAttribute("aria-pressed", on);
   $("fbar").hidden = !aiming; if (aiming) $("fbar").replaceChildren(el("span", { id: "aimtext" }, el("b", { textContent: "Tap the ayah" }), " you want in parts"), el("button", { className: "x", ariaLabel: "Never mind", textContent: "✕", onclick: () => aim(false) }));
 }
@@ -129,7 +129,7 @@ function listenBtn() {
 }
 const restBar = () => [bi(NAV.next, listenBtn(), ib("mic", "Start", begin, { id: "start", className: "main" }), ib("cal", "Revision", revision, { id: "revision" }), NAV.prev)];
 /** Resting: the text is showing, nothing is running. */
-function home() { shutPick(); if (RV) { shutPop(); P.hide = RV.pile === "new" || RV.look ? "0" : "1"; }
+function home() { shutPick(); if (RV) { shutPop(); P.hide = RV.cover ?? (RV.pile === "new" || RV.look ? "0" : "1"); }
   const r = pagePart(P.page); open("mic", r || pageRange(P.page), !r); paintBar(); status("");
   dues();
   dock(...(RV ? [revBar()] : restBar())); corner();
@@ -258,7 +258,7 @@ function pageEl(p, start, end, keep) {
       }
       frame.append(ln);
     }
-    return el("section", { className: "pg" + (p < 3 ? " open" : "") }, el("div", { className: "ph", dir: "ltr", lang: "en" }, el("span", { textContent: "Juz " + juz.filter((x) => x <= pageWord[p - 1]).length }), el("span", { textContent: names[top.s - 1][0] })), el("div", { className: "sprig" }), frame, el("div", { className: "pn" }, el("b", { textContent: digits(p) })));
+    return el("section", { className: "pg" + (p < 3 ? " open" : "") }, el("div", { className: "ph", dir: "ltr", lang: "en" }, el("span", { textContent: "Juz " + juz.filter((x) => x <= pageWord[p - 1]).length }), ...(RV ? [el("span", { className: "rvm", textContent: whereRev()[1] })] : []), el("span", { textContent: names[top.s - 1][0] })), el("div", { className: "sprig" }), frame, el("div", { className: "pn" }, el("b", { textContent: digits(p) })));
 }
 /** An ayah runs over several lines, so it is handled as a list of words. */
 const group = (at) => { const list = []; return { list, at, classList: { add: (c) => list.forEach((x) => x.classList.add(c)), remove: (c) => list.forEach((x) => x.classList.remove(c)) }, scrollIntoView: () => list[0].scrollIntoView({ block: "center", behavior: "smooth" }) }; };
@@ -577,7 +577,7 @@ function testDone() {
 
 /* ---------- the switches ---------- */
 /** Off: the page stays readable and the box follows along. */
-function flipHide() { P.hide = P.hide === "1" ? "0" : "1"; paintBar(); if (!resting()) home(); else if (!playing) restCover(); toast(P.hide === "1" ? "Hide is on. Words show up as you say them." : "Hide is off. The box follows you as you recite."); }
+function flipHide() { P.hide = P.hide === "1" ? "0" : "1"; if (RV) RV.cover = P.hide; paintBar(); if (!resting()) home(); else if (!playing) restCover(); toast(P.hide === "1" ? "Hide is on. Words show up as you say them." : "Hide is off. The box follows you as you recite."); }
 const list = () => Object.values(db.ranges).sort((a, b) => a.due < b.due ? -1 : 1);
 /** iPhones only let a page start sound by itself if a tap already started some. */
 function unlock() { audio.src = "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQIAAAAAAA=="; audio.play().catch(() => {}); }
@@ -845,11 +845,11 @@ const pg1 = () => listOf(RV.pile)[RV.i], halfName = () => rev().half ? (rev().pa
 /** Revision opens on what there is to do today. The first time it says what it is. */
 function revision() {
   shutDrop(); shutPick(); if (playing) stopAudio(); const r = rev(), card = (mark, name, text, cls, fn) => { const i = el("i", { className: cls === "done" ? "d" : "" }); if (cls === "done") i.innerHTML = svg("ok"); else i.textContent = mark; return el("button", { className: "tc" + (cls === "now" ? " on" : ""), onclick: fn }, i, el("span", {}, el("b", { textContent: name }), el("small", { textContent: text }))); };
-  if (!r?.set) return menuPage(null, "Revision", el("p", { className: "sub", textContent: "Keep what you memorized, a few pages a day." }), card(1, "New", "The page you are learning now"), card(5, "Recent", "The pages right before it, every day"), card(3, "Old", "The rest, a few at a time, in order"), el("button", { className: "big", id: "revgo", textContent: "Set up my plan", onclick: () => setup(1) }));
+  if (!r?.set) return menuPage("Revision", "Revision", el("p", { className: "sub", textContent: "Keep what you memorized, a few pages a day." }), card(1, "New", "The page you are learning now"), card(5, "Recent", "The pages right before it, every day"), card(3, "Old", "The rest, a few at a time, in order"), el("button", { className: "big", id: "revgo", textContent: "Set up my plan", onclick: () => setup(1) }));
   startDay(r, day()); save(); const left = (k) => r.day[k].list.filter((p) => r.day[k].state === "go" ? !r.day[k].seen[p] : r.day[k].marks[p] && !r.day[k].fixed[p]), first = PILES.find((k) => !doneWith(k)), all = PILES.reduce((n, k) => n + listOf(k).length, 0), open1 = (k) => () => { shutList(); enterRev(k); };
   const row = (k) => { const done = doneWith(k), l = left(k), d = r.day[k]; return card(done ? "" : l.length || d.list.length, TITLE[k], done ? sayList(d.list) : d.state === "fix" ? sayList(l) + " to fix" : !l.length ? "Check how they went" : l.length < d.list.length ? sayList(l) + (l.length > 1 ? " are left" : " is left") : sayList(l), done ? "done" : k === first ? "now" : "", open1(k)); };
   const fresh = !r.page ? [] : [r.paused ? card("–", "New", "Paused", "", open1("new")) : card(1, "New", "Page " + r.page + halfName() + (r.ready && r.ready !== day() ? ". Did your teacher pass it?" : r.day.newDone ? r.ready ? ", ready for class" : ", not ready yet" : ""), r.day.newDone ? "done" : first === "new" ? "now" : "", open1("new"))], go = daysAround(r);
-  menuPage(null, first ? "Today" : "All done for today", el("p", { className: "sub", textContent: plural(all, "page") + "." + (go ? " About " + plural(go, "day") + " to go through all your old pages." : "") }), ...fresh, ...["recent", "old"].filter((k) => listOf(k).length).map(row), el("button", { className: "big", id: "revgo", textContent: !first ? "See tomorrow" : PILES.some((k) => listOf(k).length && doneWith(k)) || left(first === "new" ? "recent" : first).length < (r.day[first]?.list.length ?? 0) ? "Carry on" : "Start", onclick: open1() }), el("button", { className: "plain", textContent: "Change my plan", onclick: () => setup(1) }));
+  menuPage("Revision", first ? "Today" : "All done for today", el("p", { className: "sub", textContent: plural(all, "page") + "." + (go ? " About " + plural(go, "day") + " to go through all your old pages." : "") }), ...fresh, ...["recent", "old"].filter((k) => listOf(k).length).map(row), el("button", { className: "big", id: "revgo", textContent: !first ? "See tomorrow" : PILES.some((k) => listOf(k).length && doneWith(k)) || left(first === "new" ? "recent" : first).length < (r.day[first]?.list.length ?? 0) ? "Carry on" : "Start", onclick: open1() }), el("button", { className: "plain", textContent: "Change my plan", onclick: () => setup(1) }));
 }
 function enterRev(k) {
   stopAll(); aim(false); clean(false); const r = rev(); r.back ??= { page: P.page, focus: P.focus || null, hide: P.hide, first: P.first }; P.first = "0"; RV = { pile: "new", i: 0 }; document.body.classList.add("rev"); document.body.classList.remove("scrolly"); startDay(r, day()); save(); if (k === "new" && r.paused) { nextPile(); return unpausePop(); } k ? openPile(k) : nextPile();
@@ -870,8 +870,12 @@ function revRange(p) {
   for (let i = a; i < z - 1; i++) if (flat[i].end && (cut1 === null || Math.abs(i + 1 - mid) < Math.abs(cut1 + 1 - mid))) cut1 = i; if (cut1 === null) return r;
   return rev().part === 2 ? { from: ayahOf(flat[cut1 + 1]), to: r.to } : { from: r.from, to: ayahOf(flat[cut1]) };
 }
-function showRev(i, look = false) { RV.i = i; RV.look = look; shutPop(); const p = pg1(), r = revRange(p); P.page = p; P.focus = { from: r.from, to: r.to, name: "Page " + p, repeat: false, by: "page" }; clean(false); home(); }
-/** The slim row on top: the pile they are on is open, finished ones are a check mark. */
+function showRev(i, look = false) { RV.i = i; RV.look = look; RV.cover = null; shutPop(); shutDrop(); const p = pg1(), r = revRange(p); P.page = p; P.focus = { from: r.from, to: r.to, name: "Page " + p, repeat: false, by: "page" }; clean(false); home(); }
+/** Where they are, for the name on top and the small line on the page. */
+function whereRev() { if (RV.over) return ["All done", "Revision"]; const l = listOf(RV.pile); return RV.pile === "new" ? ["Page " + rev().page + halfName(), "Revision · New"] : ["Page " + pg1(), "Revision · " + TITLE[RV.pile] + ", " + (RV.i + 1) + " of " + l.length]; }
+const ROW = el("div", { id: "rbar" });
+function pilesDrop() { paintRow(); drop(NAV.mid, 600, ROW); ROW.querySelector(".now")?.scrollIntoView({ inline: "center", block: "nearest" }); }
+/** The piles, under the name: the one they are on is open, finished ones are a check mark. */
 function paintRow() {
   const d = rev().day, chip = (p, cls, text = p, fn) => el("button", { className: cls, textContent: text, onclick: fn }), tick = () => { const s = el("span", { className: "d" }); s.innerHTML = svg("ok"); return s; };
   const box = (k) => {
@@ -879,9 +883,9 @@ function paintRow() {
     if (k === "new") { if (rev().paused) q.append(el("span", { textContent: "Paused" })); else if (on) q.append(chip(0, "now", "Page " + rev().page + halfName(), () => openPile("new"))); else q.append(d.newDone ? tick() : el("span", { textContent: rev().page })); }
     else if (on) q.append(...list.map((p, i) => chip(p, (i === RV.i ? "now" : d[k].marks[p] && !d[k].fixed[p] ? "r" : d[k].seen[p] || d[k].state !== "go" ? "d" : "") + (d[k].marks[p] ? " bad" : ""), p, () => { RV.fix = null; showRev(i); if (d[k].state !== "go" && !d[k].fresh.includes(p)) markPop(k, p); })));
     else q.append(doneWith(k) ? tick() : el("span", { textContent: list.length }));
-    const b = el("div", { className: "pile" + (on ? " wide1" : ""), role: on ? "group" : "button", ariaLabel: TITLE[k] }, TITLE[k], q); if (!on) b.onclick = () => k === "new" && rev().paused ? unpausePop() : openPile(k); return b;
+    const b = el("div", { className: "pile" + (on ? " wide1" : ""), role: on ? "group" : "button", ariaLabel: TITLE[k] }, TITLE[k], q); if (!on) b.onclick = () => { shutDrop(); k === "new" && rev().paused ? unpausePop() : openPile(k); }; return b;
   };
-  $("rbar").replaceChildren(...PILES.filter((k) => k === "new" ? rev().page : listOf(k).length).map(box), ib("menu", "Menu", revMenu, { id: "rmenu" })); $("rbar").querySelector(".now")?.scrollIntoView({ inline: "center", block: "nearest" });
+  ROW.replaceChildren(...PILES.filter((k) => k === "new" ? rev().page : listOf(k).length).map(box)); paintBar();
 }
 /** The bottom row: Next, Start and Back. New also has Listen and Parts, to learn the page with. */
 function revBar() {
@@ -920,9 +924,6 @@ function allDone() {
   RV.fix = null; const [first, then] = tomorrow(rev()), t = first.length ? "Tomorrow: " + sayList(first) + (then.length ? " first, then " + sayList(then) : " again") : then.length ? "Tomorrow: " + sayList(then) : "See you tomorrow"; const k = ["old", "recent", "new"].find((x) => listOf(x).length);
   if (k) { RV.pile = k; RV.over = false; showRev(Math.max(0, listOf(k).length - 1)); RV.over = true; paintRow(); } else home();
   pop("All done for today", t, two(...(rev().day.old.list.length && canAdd(rev()) ? [btn2("A few more", () => { const p = addMore(rev()); save(); RV.over = false; openPile("old", rev().day.old.list.indexOf(p)); }, 1)] : []), btn2("Finish", leaveRev)));
-}
-function revMenu() {
-  drop($("rmenu"), 270, opt("Change my plan", "›", () => { shutDrop(); setup(1); }), opt("Back to the normal page", "›", () => { shutDrop(); leaveRev(); }), el("div", { className: "sets" }, toggle("Dark page", "Easier at night", P.dark === "1", (on) => { P.dark = on ? "1" : "0"; save(); theme(); }, "dark")));
 }
 /* setup: three short screens, and any time later from the Menu */
 function setup(step, D) {
@@ -978,7 +979,7 @@ async function boot() {
   };
   m.addEventListener("touchend", () => letGo(true), { passive: true }); m.addEventListener("touchcancel", () => letGo(false), { passive: true });
   document.addEventListener("keydown", (e) => { if (/^(INPUT|SELECT)$/.test(e.target.tagName) || e.altKey || e.metaKey || e.ctrlKey || !$("veil").hidden || !$("golist").hidden || dropFor || busy()) return; if (e.key === "ArrowLeft") turn(1); if (e.key === "ArrowRight") turn(-1); });
-  for (const [id, icon, label, fn] of [["tHide", "hide", "Hide", flipHide], ["bMenu", "menu", "Menu", () => goCard()]]) { face($(id), icon, label); $(id).onclick = fn; }
+  for (const [id, icon, label, fn] of [["tHide", "hide", "Hide", flipHide], ["bMenu", "menu", "Menu", () => goCard()], ["back1", "book", "Mushaf", leaveRev]]) { face($(id), icon, label); $(id).onclick = fn; }
   // On a phone, leaving the page ends the round. On a computer another window may just be on top, so keep listening.
   document.addEventListener("visibilitychange", () => { if (!matchMedia("(pointer: coarse)").matches) return; if (document.hidden && S?.mic && S.round && !S.round.done) finish().then(() => S && pause()); else if (document.hidden && S?.mic) { if (S.engine) pause(); } });
   if (P.v !== 25) { P.v = 25; P.hide = P.first = "0"; if (P.by === "ayah" && P.surah) P.page = pageOf(P.surah, P.from || 1); for (const k of ["vowels", "loop", "mode", "by", "surah", "from", "to"]) delete P[k]; } // from here on the app opens as a free page
