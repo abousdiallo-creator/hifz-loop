@@ -163,3 +163,9 @@ html,#dock{background:var(--page)}body::before{background:var(--page)}
 .w.here.miss{color:#fff;background-image:linear-gradient(#c4122f,#c4122f)}.w.here.maybe{color:#fff;background-image:linear-gradient(#a34b00,#a34b00)}.w.given.here{color:var(--hlt)}
 .btns .fill,.dots .on{background:var(--hl);color:var(--hlt)}.btns button,.chips button{border-radius:8px;border-width:1px}.saved{background:var(--page)}#fbar button{border-radius:8px;border-width:1px}
 #dock .main.wide{width:118px}
+/* the ayah card says what each button does */
+#sheet .acts button{display:grid;grid-template-columns:22px 1fr;gap:0 9px;align-items:center;text-align:start;padding:8px 10px;min-height:58px;line-height:1.25}#sheet .acts svg{width:22px;height:22px}#sheet .acts b{display:block;font-weight:600;font-size:15px}#sheet .acts small{display:block;font-size:13px;color:var(--soft)}#sheet .acts button:nth-child(3):last-child{grid-column:1/-1}#sheet .acts .lit{background:var(--hl);color:var(--hlt)}#sheet .acts .lit small{color:inherit}
+/* menu: settings at the bottom */
+.sets{border-top:1px solid var(--goldl);margin-top:2px;padding:4px 2px 0}.sets .sr{min-height:54px}#savedrow{border-top:0}
+/* scroll up and down */
+.scrolly.rest #status{position:sticky!important;top:var(--bh);margin:0!important;padding:3px 0;background:var(--page);z-index:2!important}.scrolly.rest #rounds:not(:empty){position:sticky;top:calc(var(--bh) + 27px);background:var(--page);z-index:2;padding-bottom:6px}.scrolly .pg{margin-bottom:22px}

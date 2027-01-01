@@ -14,7 +14,7 @@ const I = {
   part: '<path d="M8 4H4.500v16H8M16 4h3.500v16H16M9 12h6"/>', stop: '<path d="M5 5m0 2a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2z"/>',
   again: '<path d="M4 12a8 8 0 1 0 2.500-5.800M4 4v4.500h4.500"/>', plus: '<path d="M12 5v14M5 12h14"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
   split: '<circle cx="6" cy="6.500" r="2.500"/><circle cx="6" cy="17.500" r="2.500"/><path d="M8 8l12 9M8 16l12-9"/>', ok: '<path d="M5 12.500l4.500 4.500L19 7.500"/>',
-  list: '<path d="M9 6.500h11M9 12h11M9 17.500h11M4.500 6.500v.1M4.500 12v.1M4.500 17.500v.1"/>', go: '<path d="M7 4.500l12 7.500-12 7.500z"/>',
+  list: '<path d="M9 6.500h11M9 12h11M9 17.500h11M4.500 6.500v.1M4.500 12v.1M4.500 17.500v.1"/>', go: '<path d="M7 4v16l13 -8z"/>',
 };
 export const svg = (n) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + I[n] + "</svg>";
 /** A button with an icon and a tiny word under it. */

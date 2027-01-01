@@ -48,6 +48,7 @@ function paintBar() {
 /** Show another mushaf page. Looking around never changes the focus. dir: 1 = the next page, sliding in from the left. from: how far a finger already dragged it. */
 function goPage(n, dir = 0, from = 0) { shutPick();
   if (busy()) return toast("Finish or stop this round first");
+  if (scrolly()) return rollTo(n, dir);
   const m = $("mushaf"), old = m.querySelector(".pg"), up = scrollY, one = m.querySelectorAll(".pg").length === 1; m.getAnimations().forEach((a) => a.cancel());
   P.page = Math.min(604, Math.max(1, Math.round(n) || 1)); home(); scrollTo(0, 0);
   if (dir && one && old) { const g = el("div", { className: "ghost" }, old), W = innerWidth; g.style.top = -up + "px"; g.style.left = dir * W + "px"; m.append(g); glide(m, from - dir * W, () => g.remove()); }
@@ -57,6 +58,35 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)");
 function glide(m, x, then) { const a = m.animate([{ transform: "translateX(" + x + "px)" }, { transform: "none" }], { duration: calm.matches ? 1 : Math.max(180, Math.min(380, Math.abs(x) * .95)), easing: "cubic-bezier(.22,.8,.3,1)" }); a.onfinish = a.oncancel = then; }
 const busy = () => S?.mic || (S?.round && !S.round.done) || (S?.test && !S.test.over) || S?.part;
 const turn = (d, from) => { const p = P.page + d; if (p >= 1 && p <= 604) goPage(p, d, from); };
+/* Scroll up and down: the page in use sits between its neighbors (.nb), which are only there to look at.
+   Once the scrolling rests on a neighbor, that one becomes the page in use, without moving anything on screen. */
+const scrolly = () => P.scroll === "1", inUse = () => $("mushaf").querySelector(".pg:not(.nb)"), SIDE = 3;
+const pageTop = () => $("bar").offsetHeight + ($("status").offsetHeight || 0) + ($("rounds").childElementCount ? $("rounds").offsetHeight : 0);
+/** y: where the top of the page in use should sit on screen. */
+function near(y = pageTop()) {
+  const m = $("mushaf"), me = inUse(); m.querySelectorAll(".nb").forEach((x) => x.remove()); if (!me || m.querySelectorAll(".pg").length > 1) return;
+  for (let d = -SIDE; d <= SIDE; d++) { const n = P.page + d; if (!d || n < 1 || n > 604) continue; const r = pagePart(n), a = r ? wordAt(r.from.surah, r.from.ayah) : 0, x = pageEl(n, a, r ? lastWord(r.to) + 1 : 0, false); x.classList.add("nb"); x.dataset.p = n; d < 0 ? me.before(x) : m.append(x); }
+  scrollBy({ top: me.getBoundingClientRect().top - y, behavior: "instant" });
+}
+function noNear() { const nb = $("mushaf").querySelectorAll(".nb"); if (!nb.length) return; const me = inUse(), y = me.getBoundingClientRect().top; nb.forEach((x) => x.remove()); scrollBy({ top: me.getBoundingClientRect().top - y, behavior: "instant" }); }
+let still = false;
+/** Make page n the one in use. dir: then slide to its top. */
+function rollTo(n, dir) {
+  n = Math.min(604, Math.max(1, Math.round(n) || 1)); const nb = $("mushaf").querySelector('.nb[data-p="' + n + '"]'), y = nb?.getBoundingClientRect().top; P.page = n;
+  still = true; home(); still = false; if (y === undefined) return; near(y);
+  if (dir) scrollBy({ top: y - pageTop(), behavior: calm.matches ? "instant" : "smooth" });
+}
+let rest1, touching = false;
+addEventListener("touchstart", () => { touching = true; }, { passive: true }); for (const k of ["touchend", "touchcancel"]) addEventListener(k, (e) => { touching = e.touches.length > 0; rolled(); }, { passive: true });
+function rolled() {
+  if (!scrolly()) return; clearTimeout(rest1); rest1 = setTimeout(() => {
+    if (touching || !resting() || playing || picked || !$("tour").hidden) return; const mid = ($("bar").offsetHeight + $("dock").getBoundingClientRect().top) / 2;
+    const on = [...$("mushaf").querySelectorAll(".nb")].find((x) => { const b = x.getBoundingClientRect(); return b.top <= mid && b.bottom > mid; }); if (on) rollTo(+on.dataset.p);
+  }, 160);
+}
+addEventListener("scroll", rolled, { passive: true });
+new ResizeObserver(() => document.documentElement.style.setProperty("--bh", $("bar").offsetHeight + "px")).observe($("bar"));
+function setScroll(on) { P.scroll = on ? "1" : "0"; save(); document.body.classList.toggle("scrolly", on); if (!resting()) return; if (on) near(); else { noNear(); scrollTo(0, 0); } }
 let soon;
 /** Resting: the text is showing, nothing is running. */
 function home() { shutPick();
@@ -64,18 +94,19 @@ function home() { shutPick();
   dues();
   dock(bi(NAV.next, ib("hear", "Listen", listen, { id: "listen" }), ib("mic", "Start", begin, { id: "start", className: "main" }), ib("test", "Test me", testCard, { id: "test" }), NAV.prev));
   clearTimeout(soon); soon = setTimeout(() => { if (resting() && !playing) ayahUrls().slice(0, 2).forEach((x) => fetchAhead(x[0])); }, 500); // ready for Listen once they settle on a page
-  document.body.classList.add("rest"); restCover(); if (P.focus && spans.length) requestAnimationFrame(() => resting() && follow(0, { base: 0 }));
+  document.body.classList.add("rest"); restCover(); if (scrolly()) near(); if (P.focus && spans.length && !still) requestAnimationFrame(() => resting() && follow(0, { base: 0 }));
 }
 /** Ranges whose day has come, above the page. */
 function dues() { if (S?.round || S?.test || S?.part) return; const due = Object.values(db.ranges).filter((e) => e.due <= day()); $("rounds").replaceChildren(...(P.focus ? [] : due).map((e) => el("button", { textContent: "Today: " + rangeName(e.range), onclick: () => setFocus(e.range) }))); }
 /** The reciter goes on page after page. With a focus he stays inside it. */
-function listen() {
+function listen(at) {
   if (playing) return stopAudio(); const f = P.focus, first = f ? pageOf(f.from.surah, f.from.ayah) : 1, last = f ? pageOf(f.to.surah, f.to.ayah) : 604; if (!spans.length) goPage(first);
-  const go = () => play(ayahUrls(), $("listen"), () => { if (!resting()) return; if (P.page < last) { goPage(P.page + 1, 1); go(); } else if (f && looping()) { goPage(first); go(); } }, (i) => { if (i >= groups.size - 2 && P.page < last) { const w = flat[pageWord[P.page]]; if (w) fetchAhead(url(w.s, w.a)); } }); go();
+  let skip = at?.surah ? Math.max(0, [...groups.keys()].indexOf(at.surah + ":" + at.ayah)) : 0; // at: the ayah to start on, only for the first page
+  const go = () => play(ayahUrls().slice(skip), $("listen"), () => { if (!resting()) return; skip = 0; if (P.page < last) { goPage(P.page + 1, 1); go(); } else if (f && looping()) { goPage(first); go(); } }, (i) => { if (i + skip >= groups.size - 2 && P.page < last) { const w = flat[pageWord[P.page]]; if (w) fetchAhead(url(w.s, w.a)); } }); go();
 }
 /** Resting with Hide on: the words are covered right away, so the switch does what it says. */
 const resting = () => document.body.classList.contains("rest");
-function restCover() { if (resting()) spans.forEach((s) => s.classList.toggle("hid", covers())); }
+function restCover() { if (resting()) [...spans, ...document.querySelectorAll("#mushaf .nb .w")].forEach((s) => s.classList.toggle("hid", covers())); }
 /** A short message above the bottom row. */
 let toastT; function toast(t) { const b = $("toast"); b.textContent = t; b.style.bottom = $("dock").offsetHeight + 10 + "px"; b.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => b.classList.remove("show"), 3200); }
 const bi = (...b) => el("div", { className: "bi" }, ...b), run = (left, ...b) => el("div", { className: "run" }, left, ...b);
@@ -94,7 +125,9 @@ const opt = (text, mark, fn) => el("button", { className: "opt" + (mark === "✓
 function menu() {
   const all = list(), box = el("div", { className: "saved", hidden: true }), more = opt("Saved ranges", all.length ? all.length + " ▾" : "▾", () => { box.hidden = !box.hidden; more.setAttribute("aria-expanded", !box.hidden); }); more.id = "savedrow"; more.setAttribute("aria-expanded", "false");
   box.append(...(all.length ? all.map(savedRow) : [el("p", { textContent: "Nothing yet. Set a focus, turn Hide on and say it to the end. It gets saved here with the day to do it again." })]));
-  drop($("bMenu"), 290, toggle("Dark page", "Easier at night", P.dark === "1", (on) => { P.dark = on ? "1" : "0"; save(); theme(); }, "dark"), more, box, opt("Show me around", "›", () => tour(0)), opt("About the app", "›", () => { shutDrop(); about(); }));
+  const how = (on) => on ? "On: pages move up and down" : "Off: swipe pages sideways", roll = toggle("Scroll up and down", how(scrolly()), scrolly(), (on) => { roll.querySelector("small").textContent = how(on); setScroll(on); }, "scroll");
+  drop($("bMenu"), 290, more, box, opt("Show me around", "›", () => tour(0)), opt("About the app", "›", () => { shutDrop(); about(); }),
+    el("div", { className: "sets" }, toggle("Dark page", "Easier at night", P.dark === "1", (on) => { P.dark = on ? "1" : "0"; save(); theme(); }, "dark"), roll));
 }
 /** Tap the name to work on it. ✕ takes it off, with a way back while the menu is open. */
 function savedRow(e) {
@@ -381,6 +414,7 @@ function verdict(r, note, streak = 0) {
 const where = (w) => names[w.s - 1][0] + " " + w.a, dock = (...k) => { mode(false); $("dock").replaceChildren(...k); }, live = (...k) => { mode(true); $("dock").replaceChildren(...k); };
 /** Reciting: the top bar goes away. Hold the text still when it comes or goes. */
 function mode(on) {
+  noNear();
   const c = document.body.classList; c.remove("rest"); if (c.contains("live") === on) return; const m = $("mushaf"), y = m.getBoundingClientRect().top, down = scrollY > 0;
   c.toggle("live", on); if (down) scrollBy(0, m.getBoundingClientRect().top - y);
 }
@@ -691,15 +725,22 @@ function partsPick() { if (picked && picked.a === picked.b) { const o = ayahOf(p
 const akey = (w) => w.s * 1000 + w.a;
 function shutPick() { if (!picked) return; picked = null; stopAudio(); $("sheet").hidden = true; document.querySelectorAll("#mushaf .away").forEach((s) => s.classList.remove("away")); }
 function pick(t) {
-  const all = [...document.querySelectorAll("#mushaf .w,#mushaf .o")], sp = t.closest(".w,.o"); if (!sp) return aiming ? undefined : shutPick();
+  const wordsIn = (x) => [...x.querySelectorAll(".w,.o")]; let sp = t.closest(".w,.o"); if (!sp) return aiming ? undefined : shutPick();
+  const side = sp.closest(".nb"); if (side) { const k = wordsIn(side).indexOf(sp); rollTo(+side.dataset.p); sp = wordsIn(inUse())[k]; } // a tap on the page above or below
+  const all = wordsIn(inUse());
   const at = pageWord[P.page - 1], w = flat[at + all.indexOf(sp)]; if (!w) return; stopAudio(); shutDrop(); if (aiming) { aim(false); return partStart({ from: ayahOf(w), to: ayahOf(w) }); }
   if (!picked || picked.b !== picked.a || picked.a.s !== w.s || picked.a === flat[wordAt(w.s, w.a)]) picked = { a: flat[wordAt(w.s, w.a)] }, picked.b = picked.a; else { const q = flat[wordAt(w.s, w.a)]; picked = akey(q) < akey(picked.a) ? { a: q, b: picked.a } : { a: picked.a, b: q }; }
   const { a, b } = picked, one = a === b, r = { from: ayahOf(a), to: ayahOf(b) };
   all.forEach((s, k) => { const x = akey(flat[at + k]); s.classList.toggle("away", x < akey(a) || x > akey(b)); });
   fetchAhead(url(a.s, a.a));
-  const hear = el("button", { textContent: "Listen", onclick: () => { const l = []; for (let y = a.a; y <= b.a; y++) l.push([url(a.s, y), groups.get(a.s + ":" + y)]); const on = playing?.b === hear; play(l, hear); if (!on) hear.textContent = "Stop"; } }), sh = $("sheet");
+  const name = a.a + (one ? "" : " to " + b.a), tile = (icon, label, note, fn, id) => { const x = el("button", { id, onclick: fn }); x.innerHTML = svg(icon) + "<span><b></b><small></small></span>"; x.querySelector("b").textContent = label; x.querySelector("small").textContent = note; return x; };
+  const say = (on) => { const n = tile(on ? "stop" : "hear", on ? "Stop" : "Listen", one ? "Only this ayah" : "Only " + name); hear.innerHTML = n.innerHTML; hear.classList.toggle("lit", on); };
+  const hear = el("button", { id: "pickhear", onclick: () => { const l = []; for (let y = a.a; y <= b.a; y++) l.push([url(a.s, y), groups.get(a.s + ":" + y)]); const on = playing?.b === hear; play(l, hear); say(!on); } }), sh = $("sheet");
   sh.replaceChildren(el("div", { className: "dh" }, rangeName(r), el("button", { ariaLabel: "Close", textContent: "✕", onclick: shutPick })), el("p", { textContent: one ? "Want more? Tap another ayah." : "Tap any ayah to start over." }),
-    el("div", { className: "acts" }, hear, el("button", { className: "main", id: "pickfocus", textContent: "Focus", onclick: () => { shutPick(); setFocus(r); } })));
+    el("div", { className: "acts" }, hear,
+      tile("go", "Play from here", one ? "Then keeps going" : "From " + a.a + ", keeps on", () => { shutPick(); if (P.focus && !groups.has(a.s + ":" + a.a)) clearFocus(); listen(r.from); }, "pickon"),
+      tile("focus", "Focus", one ? "Stay on this ayah" : "Stay on " + name, () => { shutPick(); setFocus(r); }, "pickfocus"),
+      ...(one ? [tile("parts", "Parts", "Learn it in pieces", () => { shutPick(); partStart(r); }, "pickparts")] : []))); say(false);
   sh.hidden = false; const d = $("dock").getBoundingClientRect().top, y = sp.getBoundingClientRect(); sh.style.cssText = y.bottom > d - sh.offsetHeight - 16 && y.top > innerHeight / 2 ? "top:" + ($("bar").getBoundingClientRect().bottom + 10) + "px" : "bottom:" + (innerHeight - d + 10) + "px";
 }
 document.addEventListener("pointerdown", (e) => { if (picked && !e.target.closest("#sheet,#mushaf,#tParts")) shutPick(); if (aiming && e.target.closest("#start,#listen,#test,#tFocus,#bMenu,#rounds")) aim(false); });
@@ -746,6 +787,6 @@ async function boot() {
   // On a phone, leaving the page ends the round. On a computer another window may just be on top, so keep listening.
   document.addEventListener("visibilitychange", () => { if (!matchMedia("(pointer: coarse)").matches) return; if (document.hidden && S?.mic && S.round && !S.round.done) finish().then(() => S && pause()); else if (document.hidden && S?.mic) { if (S.engine) pause(); } });
   if (P.v !== 25) { P.v = 25; P.hide = P.first = "0"; if (P.by === "ayah" && P.surah) P.page = pageOf(P.surah, P.from || 1); for (const k of ["vowels", "loop", "mode", "by", "surah", "from", "to"]) delete P[k]; } // from here on the app opens as a free page
-  if (!RECITERS.some(([v]) => v === P.reciter)) P.reciter = { Abdul_Basit_Murattal_192kbps: "Abdul_Basit_Murattal_64kbps" }[P.reciter] || "Husary_64kbps"; theme(); home(); if (!P.toured && !PREVIEW) document.fonts.ready.then(() => tour(0)); if (TEST) window.__t = { get S() { return S; }, pr: (a, z) => ({ from: pageRange(a).from, to: pageRange(z).to }), draw, cut, clock, home, goPage, setFocus, clearFocus, P, db, spots, rangeWords, flat, juz, counts };
+  if (!RECITERS.some(([v]) => v === P.reciter)) P.reciter = { Abdul_Basit_Murattal_192kbps: "Abdul_Basit_Murattal_64kbps" }[P.reciter] || "Husary_64kbps"; theme(); document.body.classList.toggle("scrolly", scrolly()); home(); if (!P.toured && !PREVIEW) document.fonts.ready.then(() => tour(0)); if (TEST) window.__t = { get S() { return S; }, pr: (a, z) => ({ from: pageRange(a).from, to: pageRange(z).to }), draw, cut, clock, home, goPage, setFocus, clearFocus, P, db, spots, rangeWords, flat, juz, counts };
 }
 boot();
