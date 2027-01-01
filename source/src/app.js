@@ -2,6 +2,7 @@ import { loadData, rangeWords, pageRange, pageOf, flat, pageWord, juz, lines, wo
 import { db, save, day, logRound, logFirst, forget } from "./store.js";
 import { ib, face, svg } from "./icons.js";
 import { Round, bare, VOWEL } from "./round.js";
+import { knownPages, recentPages, oldPages, daysAround, startDay, refreshDay, check, remark, canAdd, addMore, pass, tomorrow } from "./plan.js";
 
 const $ = (i) => document.getElementById(i), P = db.prefs, audio = $("audio");
 const RECITERS = [["Husary_64kbps", "Al-Husary (slow, clear)"], ["Husary_Muallim_128kbps", "Al-Husary, teaching style"], ["Minshawy_Murattal_128kbps", "Al-Minshawi"], ["Alafasy_128kbps", "Mishary Alafasy"], ["Abdul_Basit_Murattal_64kbps", "Abdul Basit"]];
@@ -48,7 +49,7 @@ function shutList() { $("golist").hidden = true; $("golist").replaceChildren(); 
 /* The two bars float over the page. bare: they are away and only the page shows, with a small Start (or Stop) in the corner. */
 const isBare = () => document.body.classList.contains("bare");
 function clean(on) { if (on === isBare()) return; if (on) { shutDrop(); aim(false); } document.body.classList.toggle("bare", on); }
-function corner() { face($("quick"), playing ? "stop" : "mic", playing ? "Stop" : "Start"); }
+function corner() { if (RV?.fix && RV.heard && !playing && resting()) { RV.heard = false; clean(false); fixPop(); } face($("quick"), playing ? "stop" : "mic", playing ? "Stop" : "Start"); }
 /** The part of the screen that nothing covers: [top, bottom]. */
 function open2() { const c = document.body.classList; if (c.contains("rest") && c.contains("bare")) return [4, innerHeight - 20]; return [c.contains("live") ? 4 : $("bar").getBoundingClientRect().bottom, $("dock").getBoundingClientRect().top]; }
 const theme = () => { const d = P.dark === "1"; document.documentElement.dataset.theme = d ? "dark" : "light"; document.querySelector("meta[name=theme-color]").content = d ? "#3a2923" : "#F6EEDD"; };
@@ -71,10 +72,10 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)");
 /** Slide the page to rest from x. */
 function glide(m, x, then) { const a = m.animate([{ transform: "translateX(" + x + "px)" }, { transform: "none" }], { duration: calm.matches ? 1 : Math.max(180, Math.min(380, Math.abs(x) * .95)), easing: "cubic-bezier(.22,.8,.3,1)" }); a.onfinish = a.oncancel = then; }
 const busy = () => S?.mic || (S?.round && !S.round.done) || (S?.test && !S.test.over) || S?.part;
-const turn = (d, from) => { const p = P.page + d; if (p >= 1 && p <= 604) goPage(p, d, from); };
+const turn = (d, from) => { if (RV) return revStep(d); const p = P.page + d; if (p >= 1 && p <= 604) goPage(p, d, from); };
 /* Scroll up and down: the page in use sits between its neighbors (.nb), which are only there to look at.
    Once the scrolling rests on a neighbor, that one becomes the page in use, without moving anything on screen. */
-const scrolly = () => P.scroll === "1", inUse = () => $("mushaf").querySelector(".pg:not(.nb)"), SIDE = 3;
+const scrolly = () => P.scroll === "1" && !RV, inUse = () => $("mushaf").querySelector(".pg:not(.nb)"), SIDE = 3;
 const pageTop = () => 6;
 /** y: where the top of the page in use should sit on screen. */
 function near(y = pageTop()) {
@@ -104,15 +105,15 @@ function setScroll(on) { P.scroll = on ? "1" : "0"; save(); document.body.classL
 let soon;
 const restBar = () => [el("div", { className: "where" }, NAV.mid, el("button", { id: "fold", ariaLabel: "Hide the buttons", title: "Hide the buttons", onclick: () => clean(true) })), bi(NAV.next, ib("hear", "Listen", listen, { id: "listen" }), ib("mic", "Start", begin, { id: "start", className: "main" }), ib("test", "Test me", testCard, { id: "test" }), NAV.prev)];
 /** Resting: the text is showing, nothing is running. */
-function home() { shutPick();
+function home() { shutPick(); if (RV) { shutPop(); P.hide = RV.pile === "new" || RV.look ? "0" : "1"; }
   const r = pagePart(P.page); open("mic", r || pageRange(P.page), !r); paintBar(); status("");
   dues();
-  dock(...restBar()); corner();
+  dock(...(RV ? [revBar()] : restBar())); corner();
   clearTimeout(soon); soon = setTimeout(() => { if (resting() && !playing) ayahUrls().slice(0, 2).forEach((x) => fetchAhead(x[0])); }, 500); // ready for Listen once they settle on a page
   document.body.classList.add("rest"); restCover(); if (scrolly()) near(); if (P.focus && spans.length && !still) requestAnimationFrame(() => resting() && follow(0, { base: 0 }));
 }
 /** Ranges whose day has come, above the page. */
-function dues() { if (S?.round || S?.test || S?.part) return; const due = Object.values(db.ranges).filter((e) => e.due <= day()); $("rounds").replaceChildren(...(P.focus ? [] : due).map((e) => el("button", { textContent: "Today: " + rangeName(e.range), onclick: () => setFocus(e.range) }))); }
+function dues() { if (RV) return $("rounds").replaceChildren(); if (S?.round || S?.test || S?.part) return; const due = Object.values(db.ranges).filter((e) => e.due <= day()); $("rounds").replaceChildren(...(P.focus ? [] : due).map((e) => el("button", { textContent: "Today: " + rangeName(e.range), onclick: () => setFocus(e.range) }))); }
 /** The reciter goes on page after page. With a focus he stays inside it. */
 function listen(at) {
   if (playing) return stopAudio(); const f = P.focus, first = f ? pageOf(f.from.surah, f.from.ayah) : 1, last = f ? pageOf(f.to.surah, f.to.ayah) : 604; if (!spans.length) goPage(first);
@@ -141,7 +142,7 @@ function menu() {
   const all = list(), box = el("div", { className: "saved", hidden: true }), more = opt("Saved ranges", all.length ? all.length + " ▾" : "▾", () => { box.hidden = !box.hidden; more.setAttribute("aria-expanded", !box.hidden); }); more.id = "savedrow"; more.setAttribute("aria-expanded", "false");
   box.append(...(all.length ? all.map(savedRow) : [el("p", { textContent: "Nothing yet. Set a focus, turn Hide on and say it to the end. It gets saved here with the day to do it again." })]));
   const how = (on) => on ? "On: pages move up and down" : "Off: swipe pages sideways", roll = toggle("Scroll up and down", how(scrolly()), scrolly(), (on) => { roll.querySelector("small").textContent = how(on); setScroll(on); }, "scroll");
-  drop($("bMenu"), 290, more, box, opt("Show me around", "›", () => tour(0)), opt("About the app", "›", () => { shutDrop(); about(); }),
+  drop($("bMenu"), 290, el("button", { className: "opt rv", id: "revision", onclick: revision }, el("span", { textContent: "Revision" }), el("span", { textContent: "›" })), more, box, opt("Show me around", "›", () => tour(0)), opt("About the app", "›", () => { shutDrop(); about(); }),
     el("div", { className: "sets" }, toggle("Dark page", "Easier at night", P.dark === "1", (on) => { P.dark = on ? "1" : "0"; save(); theme(); }, "dark"), roll));
 }
 /** Tap the name to work on it. ✕ takes it off, with a way back while the menu is open. */
@@ -152,9 +153,9 @@ function savedRow(e) {
   full(); return row;
 }
 const about = () => ask("About the app", "Version " + VERSION + ". Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
-function reciterMenu() {
+function reciterMenu(at) {
   const names5 = () => RECITERS.map(([v, t]) => opt(t, v === P.reciter ? "✓" : "", () => { if (playing) stopAudio(); P.reciter = v; save(); times(); list.replaceChildren(...names5()); })), list = el("div", {}, ...names5());
-  drop($("tFirst"), 290, toggle("Reciter goes first", "He says an ayah, then you", P.first === "1", (on) => { P.first = on ? "1" : "0"; paintBar(); if (!resting()) home(); }, "first"), list);
+  drop(RV ? at : $("tFirst"), 290, ...(RV ? [] : [toggle("Reciter goes first", "He says an ayah, then you", P.first === "1", (on) => { P.first = on ? "1" : "0"; paintBar(); if (!resting()) home(); }, "first")]), list);
 }
 /** Where the pickers start: the focus, or the page on screen. */
 function pickFrom() {
@@ -271,6 +272,7 @@ function open(input, r, none) {
   draw(); scrollTo(0, 0);
 }
 async function begin() {
+  shutPop();
   if (PREVIEW) return ask("Listening is off in this preview", "This preview page can't use the microphone. You can still see how everything looks.", [["Close"]]);
   let mic; try { mic = (await0()).openMic(P.mic); } catch (e) { return micFail(e); } shutDrop();
   const f = P.focus, step = P.first === "1"; if (f) P.page = pageOf(f.from.surah, f.from.ayah);
@@ -394,7 +396,7 @@ async function finish() {
   r.graded = true; S.streak = r.clean && !r.stopped ? S.streak + 1 : 0;
   if (S.free) { r.stopped = false; const w = r.words[Math.max(0, r.reached - 1)]; P.page = pageOf(w.s, w.a); save(); } // no fixed end here: wherever they stop is the end
   if (S.step) return stepReview(r);
-  if (S.free) S.log = null; else if (S.from) S.from = null; else if (!r.stopped && covers()) S.log = logRound(S.range, r.clean, r.miss.size + r.hints.size); else S.log = null;
+  if (S.free) S.log = null; else if (S.from) S.from = null; else if (!r.stopped && covers() && !RV) S.log = logRound(S.range, r.clean, r.miss.size + r.hints.size); else S.log = null;
   review(r);
 }
 function closeMic() { S.mic?.close(); S.mic = null; }
@@ -425,7 +427,7 @@ function pause() {
   if (S.part) return partDock(S.round?.graded ? S.round : null);
   if (S.step) return stepPause();
   clearInterval(S.timer); closeMic(); const r = S.round;
-  keepRec(r);
+  keepRec(r); if (RV) return revReview(r);
   const clean = r.clean && !r.stopped, msg = verdict(r, S.free ? spanName(r) : clean && !r.maybe.size ? (S.log ? "Best next step: rest it and come back " + when(S.log.due).toLowerCase() + "." : !covers() ? "Ready? Turn Hide on and say it from memory." : "Now say the whole range from the start.") : r.stopped ? "You stopped early, so this one isn't saved." : clean ? "Tap an orange word if you said it right." : "Tap a red word to hear yourself.");
   const slips = r.miss.size + r.hints.size;
   dock(msg, bi(ib("x", "Close", home), listenTo(() => slipUrls(r)), heard(r), ib("again", "Say it again", () => again(), { className: slips ? "" : "main" }), ...(slips ? [ib("focus", "Focus on mistakes", () => focusMistakes(r), { className: "main wide", id: "drill" })] : [])));
@@ -738,6 +740,7 @@ async function partHear(b) {
   play(list, b, () => S === me && status(partName()), (i) => status(partName() + (P.reps > 1 ? ". Playing " + (Math.floor(i / one.length) + 1) + " of " + P.reps : "")));
 }
 async function partTurn() {
+  if (RV) P.hide = "1"; // say the piece from memory
   const me = S; stopAudio(); let mic; try { mic = await0().openMic(P.mic); } catch (e) { return micFail(e); } S.mic = mic;
   if (!S.engine) { if (!(await getReady(S))) return; } else { try { await mic.ready; } catch (e) { home(); return micFail(e); } if (S !== me) return; }
   const [a, z] = partPaint(), words = S.words.slice(a, z + 1); S.from = { words, off: a, range: { from: ayahOf(words[0]), to: ayahOf(words.at(-1)) }, ends: [words.length - 1] }; newRound();
@@ -759,7 +762,7 @@ function rangeHear(l, name) {
   const rep = el("button", { className: "ib rep", id: "rreps", ariaLabel: "How many times the reciter repeats", onclick: () => { reps = REPS[(REPS.indexOf(reps) + 1) % REPS.length]; rep.firstChild.textContent = reps + "×"; if (playing) tell(); } }, el("b", { textContent: "1×" }), el("small", { textContent: "Repeat" }));
   const row = bi(ib("x", "Close", shutPick), b, rep); row.classList.add("few"); $("dock").replaceChildren(row); go();
 }
-function endRange() { if (!ranging) return; ranging = false; $("dock").replaceChildren(...restBar()); status(""); document.body.classList.remove("ranging"); }
+function endRange() { if (!ranging) return; ranging = false; $("dock").replaceChildren(...(RV ? [revBar()] : restBar())); status(""); document.body.classList.remove("ranging"); }
 function shutPick() { if (!picked) return; picked = null; document.body.classList.remove("picking"); stopAudio(); endRange(); $("sheet").hidden = true; document.querySelectorAll("#mushaf .away").forEach((s) => s.classList.remove("away")); }
 function pick(t) {
   const wordsIn = (x) => [...x.querySelectorAll(".w,.o")]; let sp = t.closest(".w,.o"); if (!sp) return aiming ? undefined : shutPick();
@@ -792,6 +795,7 @@ function nearWord(e) {
 $("mushaf").addEventListener("click", (e) => {
   if (S?.part && !S.mic) { const t = e.target.closest(".w"), i = t ? +t.dataset.i : -1, p = S.part; if (!S.round || (S.round.done && t && (i < p.list[p.x][0] || i > p.list[p.y][1]))) { if (t) partTap(i); return; } }
   if (!S?.round && resting() && !busy()) {
+    if (RV && !aiming) { if (foldTap) return; if (!$("pop").hidden) return shutPop(); return clean(!isBare()); }
     if (e.target.closest(".pn b")) return goCard(); if (isBare()) { // the first tap brings the buttons back; on a line they would cover, it opens the card too
       const t = nearWord(e), b = t?.getBoundingClientRect(); clean(false); if (b && (b.top < $("bar").offsetHeight + 12 || b.bottom > innerHeight - $("dock").offsetHeight - 12)) pick(t); return;
     }
@@ -810,15 +814,130 @@ $("mushaf").addEventListener("click", (e) => {
     ["Hear reciter say the ayah", () => { const g = groups.get(w.s + ":" + w.a); play([[url(w.s, w.a), g]], null); }, heardMe ? 0 : 1],
     ...(maybe ? [["I said it right", () => { r.clear(i); fix(r, i); }]] : []), bad ? ["I said it right, clear it", () => { r.clear(i); fix(r, i); }] : ["Mark it as a mistake", () => { r.st[i] === "hid" && (r.st[i] = "show"); r.mark(i, "self"); fix(r, i); }], ["Close"]], q);
 });
-function fix(r, i) { paint(r, i); if (!S.test && !S.part && covers() && !S.step && !S.free && !r.base && r === S.round && !r.stopped) S.log = logRound(S.range, r.clean, r.miss.size + r.hints.size); S.view = r; refresh(r); if (r === S.round) pause(); }
+function fix(r, i) { paint(r, i); if (!RV && !S.test && !S.part && covers() && !S.step && !S.free && !r.base && r === S.round && !r.stopped) S.log = logRound(S.range, r.clean, r.miss.size + r.hints.size); S.view = r; refresh(r); if (r === S.round) pause(); }
 
 /* ---------- start up ---------- */
+/* ---------- Revision: three piles a day (New, Recent, Old). Optional, from the Menu. The rules are in plan.js. ---------- */
+let RV = null; // { pile, i, look, mark }: where they are right now. Everything that must last is in db.rev.
+const PILES = ["new", "recent", "old"], TITLE = { new: "New", recent: "Recent", old: "Old" }, rev = () => db.rev;
+const listOf = (k) => k === "new" ? (rev().page && !rev().paused ? [rev().page] : []) : rev().day[k].list, doneWith = (k) => k === "new" ? rev().day.newDone || !listOf("new").length : rev().day[k].state === "done" || !listOf(k).length;
+const pg1 = () => listOf(RV.pile)[RV.i], halfName = () => rev().half ? (rev().part === 2 ? ", bottom half" : ", top half") : "";
+function revision() { shutDrop(); if (!rev()?.set) return setup(1); enterRev(); }
+function enterRev() {
+  stopAll(); aim(false); clean(false); const r = rev(); r.back ??= { page: P.page, focus: P.focus || null, hide: P.hide, first: P.first }; P.first = "0"; RV = { pile: "new", i: 0 }; document.body.classList.add("rev"); document.body.classList.remove("scrolly"); startDay(r, day()); save(); nextPile();
+}
+/** Back to the normal page, just as they left it. */
+function putBack() { const b = db.rev?.back; if (!b) return; Object.assign(P, b); delete db.rev.back; save(); }
+function leaveRev() { RV = null; shutPop(); document.body.classList.remove("rev"); document.body.classList.toggle("scrolly", P.scroll === "1"); putBack(); document.body.classList.toggle("scrolly", scrolly()); clean(false); home(); }
+/** The first pile that is not finished, or the end of the day. */
+function nextPile() { startDay(rev(), day()); const k = PILES.find((x) => !doneWith(x)); if (k) openPile(k); else allDone(); }
+function openPile(k, i) {
+  startDay(rev(), day()); shutPop(); const d = rev().day[k], list = listOf(k); RV.pile = k; RV.fix = null; RV.over = false;
+  if (k === "new") { if (!list.length) return; showRev(0); if (rev().ready && rev().ready !== day()) passPop(); return; }
+  if (d.state === "fix" && i === undefined) return fixNext(); showRev(i ?? Math.max(0, d.state === "go" ? list.findIndex((p) => !d.seen[p]) : 0));
+}
+/** The ayahs of a page, or of the half being learned: cut at the ayah closest to the middle. */
+function revRange(p) {
+  const r = pageRange(p); if (RV.pile !== "new" || !rev().half) return r; const a = pageWord[p - 1], z = pageWord[p] ?? flat.length, mid = (a + z) / 2; let cut1 = null;
+  for (let i = a; i < z - 1; i++) if (flat[i].end && (cut1 === null || Math.abs(i + 1 - mid) < Math.abs(cut1 + 1 - mid))) cut1 = i; if (cut1 === null) return r;
+  return rev().part === 2 ? { from: ayahOf(flat[cut1 + 1]), to: r.to } : { from: r.from, to: ayahOf(flat[cut1]) };
+}
+function showRev(i, look = false) { RV.i = i; RV.look = look; shutPop(); const p = pg1(), r = revRange(p); P.page = p; P.focus = { from: r.from, to: r.to, name: "Page " + p, repeat: false, by: "page" }; clean(false); home(); }
+/** The slim row on top: the pile they are on is open, finished ones are a check mark. */
+function paintRow() {
+  const d = rev().day, chip = (p, cls, text = p, fn) => el("button", { className: cls, textContent: text, onclick: fn }), tick = () => { const s = el("span", { className: "d" }); s.innerHTML = svg("ok"); return s; };
+  const box = (k) => {
+    const on = RV.pile === k && !RV.over, list = listOf(k), q = el("div", { className: "q" });
+    if (k === "new") { if (rev().paused) q.append(el("span", { textContent: "Paused" })); else if (on) q.append(chip(0, "now", "Page " + rev().page + halfName(), () => openPile("new"))); else q.append(d.newDone ? tick() : el("span", { textContent: rev().page })); }
+    else if (on) q.append(...list.map((p, i) => chip(p, (i === RV.i ? "now" : d[k].marks[p] && !d[k].fixed[p] ? "r" : d[k].seen[p] || d[k].state !== "go" ? "d" : "") + (d[k].marks[p] ? " bad" : ""), p, () => { RV.fix = null; showRev(i); if (d[k].state !== "go" && !d[k].fresh.includes(p)) markPop(k, p); })));
+    else q.append(doneWith(k) ? tick() : el("span", { textContent: list.length }));
+    const b = el("div", { className: "pile" + (on ? " wide1" : ""), role: on ? "group" : "button", ariaLabel: TITLE[k] }, TITLE[k], q); if (!on) b.onclick = () => k === "new" && rev().paused ? unpausePop() : openPile(k); return b;
+  };
+  $("rbar").replaceChildren(...PILES.filter((k) => k === "new" ? rev().page : listOf(k).length).map(box), ib("menu", "Menu", revMenu, { id: "rmenu" })); $("rbar").querySelector(".now")?.scrollIntoView({ inline: "center", block: "nearest" });
+}
+/** The bottom row: Next, Start and Back. New also has Listen and Parts, to learn the page with. */
+function revBar() {
+  paintRow(); NAV.next.disabled = false; NAV.prev.disabled = RV.i <= 0; const start = ib("mic", "Start", revStart, { id: "start", className: "main" }); if (RV.pile !== "new") return bi(NAV.next, start, NAV.prev);
+  const hear = ib("hear", "Listen", () => { if (held) { held = false; return; } listen(); }, { id: "listen" }); let t, held = false; // hold it to change the reciter
+  hear.onpointerdown = () => { held = false; if (!playing) t = setTimeout(() => { held = true; reciterMenu(hear); }, 450); }; hear.onpointerup = hear.onpointerleave = hear.onpointercancel = () => clearTimeout(t); hear.oncontextmenu = (e) => e.preventDefault();
+  return bi(NAV.next, hear, start, ib("parts", "Parts", partsPick, { id: "rparts" }), NAV.prev);
+}
+function revStart() { shutPop(); P.hide = "1"; begin(); }
+const seeIt = () => { const d = rev().day[RV.pile]; if (d) { d.seen[pg1()] = 1; save(); } };
+function revStep(dir) {
+  if (busy()) return; seeIt(); if (RV.fix) return dir > 0 ? goodPop() : undefined; const n = RV.i + dir, list = listOf(RV.pile); if (n < 0) return; if (n < list.length) return showRev(n);
+  if (RV.pile === "new") return readyPop(); if (rev().day[RV.pile].state === "go") return checkPop(); if (rev().day[RV.pile].state === "fix") return fixNext(); nextPile();
+}
+/** After reciting: what was heard. It only helps them decide, so it never marks a page. */
+function revReview(r) {
+  seeIt(); dock(verdict(r, r.stopped ? "You stopped early." : r.clean && !r.maybe.size ? "" : r.miss.size ? "Tap a red word to see what was heard." : "Tap an orange word if you said it right."), revBar()); if (RV.fix && !r.stopped) goodPop();
+}
+/* the small cards above the bottom row */
+function pop(title, small, ...kids) { const b = $("pop"); b.replaceChildren(el("p", { textContent: title }), ...(small ? [el("small", { textContent: small })] : []), ...kids.filter(Boolean)); b.hidden = false; clean(false); }
+function shutPop() { $("pop").hidden = true; }
+const btn2 = (label, fn, fill, id) => el("button", { className: fill ? "fill" : "", textContent: label, onclick: fn, id: id || "" }), two = (...b) => el("div", { className: "b2" }, ...b);
+function readyPop() { const end = (yes) => { rev().ready = yes ? day() : null; rev().day.newDone = true; save(); nextPile(); }; pop("Ready for class?", "Page " + rev().page + halfName(), two(btn2("Yes", () => end(true), 1), btn2("Not yet", () => end(false)))); }
+function passPop() { const was = rev().page, h = halfName(); pop("Did your teacher pass it?", "Page " + was + h, two(btn2("Passed", () => { pass(rev()); save(); if (!rev().page) return nextPile(); openPile("new"); toast("Your new page is " + rev().page + halfName()); }, 1), btn2("Not yet", () => { rev().ready = null; save(); shutPop(); }))); }
+function checkPop() {
+  const k = RV.pile, d = rev().day[k]; pop("How did these go?", "Tap any page that needs work", el("div", { className: "g" }, ...d.list.map((p) => { const b = el("button", { className: d.marks[p] ? "k" : "", textContent: p, ariaPressed: String(!!d.marks[p]), onclick: () => { if (d.marks[p]) delete d.marks[p]; else { d.marks[p] = 1; delete d.fixed[p]; } b.className = d.marks[p] ? "k" : ""; b.setAttribute("aria-pressed", !!d.marks[p]); save(); } }); return b; })),
+    btn2("Done", () => { check(rev(), k); save(); if (k === "old" && rev().stuck >= 3 && rev().page && !rev().paused) return pausePop(); fixNext(); }, 1, "checked"));
+}
+function pausePop() { const l = rev().day.old.list, end = (yes) => { rev().stuck = 0; if (yes) { rev().paused = true; } save(); fixNext(); }; paintRow(); pop("Pause new pages for now?", "Pages " + sayList(l) + " needed work 3 days in a row", two(btn2("Pause", () => end(true), 1), btn2("Keep going", () => end(false)))); }
+function unpausePop() { pop("Start new pages again?", "Page " + rev().page, two(btn2("Yes", () => { rev().paused = false; rev().day.newDone = false; save(); openPile("new"); }, 1), btn2("Not yet", shutPop))); }
+/** Needs work: look or listen, then recite it hidden, until they say it is good. */
+function fixNext() { const d = rev().day[RV.pile], i = d.list.findIndex((p) => d.marks[p] && !d.fixed[p]); if (i < 0) { d.state = "done"; save(); return nextPile(); } RV.fix = d.list[i]; showRev(i); fixPop(); }
+function fixPop() { pop("Page " + RV.fix + " needs work", "Look or listen, then recite it hidden", two(btn2("Look", () => showRev(RV.i, true)), btn2("Listen", () => { shutPop(); RV.heard = true; listen(); })), btn2("Recite it again", revStart, 1)); }
+function goodPop() { pop("Is page " + RV.fix + " good now?", "", two(btn2("Yes", () => { rev().day[RV.pile].fixed[RV.fix] = 1; RV.fix = null; save(); fixNext(); }, 1), btn2("Not yet", () => { showRev(RV.i); fixPop(); }))); }
+function markPop(k, p) { const bad = !!rev().day[k].marks[p], set = (b) => { remark(rev(), k, p, b); save(); if (b) { RV.pile = k; return fixNext(); } shutPop(); paintRow(); }; pop("Page " + p, "Change its mark", two(btn2("Good", () => set(false), !bad), btn2("Needs work", () => set(true), bad))); }
+const sayList = (a) => a.length < 2 ? "" + a : a.slice(0, -1).join(", ") + " and " + a.at(-1);
+function allDone() {
+  RV.fix = null; const [first, then] = tomorrow(rev()), t = first.length ? "Tomorrow: " + sayList(first) + (then.length ? " first, then " + sayList(then) : " again") : then.length ? "Tomorrow: " + sayList(then) : "See you tomorrow"; const k = ["old", "recent", "new"].find((x) => listOf(x).length);
+  if (k) { RV.pile = k; RV.over = false; showRev(Math.max(0, listOf(k).length - 1)); RV.over = true; paintRow(); } else home();
+  pop("All done for today", t, two(...(rev().day.old.list.length && canAdd(rev()) ? [btn2("A few more", () => { const p = addMore(rev()); save(); RV.over = false; openPile("old", rev().day.old.list.indexOf(p)); }, 1)] : []), btn2("Finish", leaveRev)));
+}
+function revMenu() {
+  drop($("rmenu"), 270, opt("Change my plan", "›", () => { shutDrop(); setup(1); }), opt("Back to the normal page", "›", () => { shutDrop(); leaveRev(); }), el("div", { className: "sets" }, toggle("Dark page", "Easier at night", P.dark === "1", (on) => { P.dark = on ? "1" : "0"; save(); theme(); }, "dark")));
+}
+/* setup: three short screens, and any time later from the Menu */
+function setup(step, D) {
+  shutDrop(); shutPick(); stopAudio(); const r = rev(), box = $("golist"), home1 = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  D ??= r?.set ? { page: r.page, half: r.half, known: r.known.map((k) => ({ ...k })), learned: [...(r.learned || [])], recent: r.recent, old: r.old, at: r.at, last: r.last, was: r.page, part: r.part } : { page: P.page, half: false, known: [], learned: [], recent: 5, old: 3, at: 0, last: 0 };
+  const num = (label, value, fn) => el("input", { type: "number", inputMode: "numeric", min: 1, max: 604, ariaLabel: label, value, onfocus: (e) => e.target.select(), oninput: (e) => fn(Math.min(604, Math.max(1, Math.round(+e.target.value) || 1))) });
+  const tabs = (opts, now, fn) => el("div", { className: "tabs" }, ...opts.map(([k, t]) => el("button", { className: k === now ? "on" : "", textContent: t, onclick: () => fn(k) }))), line = (t, ...x) => el("div", { className: "rw" }, el("span", {}, t), ...x), go = (t, fn, off) => el("button", { className: "big", id: "sgo", textContent: t, onclick: fn, disabled: !!off });
+  const put = (title, ...k) => { const b = k.pop(); box.replaceChildren(el("div", { className: "gh" }, step > 1 ? el("button", { className: "back", textContent: "Back", onclick: () => setup(step - 1, D) }) : el("span", { className: "back" }), el("b", { textContent: step + " of 3" }), el("button", { className: "x", ariaLabel: "Close", textContent: "✕", onclick: shutList })), el("div", { className: "su" }, el("h3", { textContent: title }), ...k.filter(Boolean)), el("div", { className: "sf" }, b)); box.hidden = false; };
+  const tmp = () => ({ ...D, need: [], known: D.known, page: D.page });
+  if (step === 1) {
+    const who = el("small"), name = () => { who.textContent = names[flat[pageWord[(D.page || 1) - 1]].s - 1][0]; }; if (D.page) name();
+    return put("Where are you memorizing now?", ...(D.page ? [line(el("span", {}, "Page", who), num("Page", D.page, (v) => { D.page = v; name(); })), line("Lesson", tabs([[false, "Whole page"], [true, "Half page"]], D.half, (v) => { D.half = v; setup(1, D); }))] : []),
+      el("button", { className: "ad" + (D.page ? "" : " on"), textContent: "I'm not learning new pages", onclick: () => { D.page = D.page ? null : D.was || P.page; setup(1, D); } }), home1 || !matchMedia("(pointer: coarse)").matches ? null : el("p", { className: "tip", textContent: "On your phone, add this app to your Home Screen first and set it up there, so your place is saved." }), go("Next", () => setup(2, D)));
+  }
+  if (step === 2) {
+    D.by ??= "juz"; D.j ??= 30; D.s ??= 2; const span = (s) => [pageOf(s, 1), pageOf(s, counts[s])]; D.sp ??= span(D.s); D.pp ??= [1, 1];
+    const sel = (label, list, v, fn) => { const e = el("select", { ariaLabel: label }); e.replaceChildren(...list.map(([a, t]) => new Option(t, a))); e.value = v; e.onchange = () => fn(+e.value); return e; }, range = (a, z) => Array.from({ length: z - a + 1 }, (_, i) => [a + i, a + i]);
+    const pick1 = D.by === "juz" ? [sel("Juz", Array.from({ length: 30 }, (_, i) => [i + 1, "Juz " + (i + 1)]), D.j, (v) => { D.j = v; })] : D.by === "surah" ? [sel("Surah", names.map((n, i) => [i + 1, i + 1 + ". " + n[0]]), D.s, (v) => { D.s = v; D.sp = span(v); setup(2, D); }), ...(span(D.s)[0] === span(D.s)[1] ? [] : [el("span", { textContent: "pages" }), sel("From page", range(...span(D.s)), D.sp[0], (v) => { D.sp[0] = v; if (D.sp[1] < v) D.sp[1] = v; setup(2, D); }), "to", sel("To page", range(...span(D.s)), D.sp[1], (v) => { D.sp[1] = v; if (D.sp[0] > v) D.sp[0] = v; setup(2, D); })])] : [el("span", { textContent: "Page" }), num("From page", D.pp[0], (v) => { D.pp[0] = v; }), "to", num("To page", D.pp[1], (v) => { D.pp[1] = v; })];
+    const add = () => {
+      let k; if (D.by === "juz") { const w = juz[D.j] ?? flat.length, a = flat[juz[D.j - 1]], z = flat[w - 1]; k = { name: "Juz " + D.j, from: pageOf(a.s, a.a), to: pageOf(z.s, z.a) }; }
+      else if (D.by === "surah") { const [a, z] = span(D.s), all = D.sp[0] === a && D.sp[1] === z; k = { name: names[D.s - 1][0] + (all ? "" : ", " + D.sp[0] + "–" + D.sp[1]), from: D.sp[0], to: D.sp[1] }; } else { const [a, z] = [...D.pp].sort((x, y) => x - y); k = { name: a === z ? "Page " + a : "Pages " + a + "–" + z, from: a, to: z }; }
+      if (!D.known.some((x) => x.from === k.from && x.to === k.to)) D.known.push(k); setup(2, D);
+    };
+    return put("What have you memorized?", tabs([["juz", "Juz"], ["surah", "Surah"], ["page", "Pages"]], D.by, (v) => { D.by = v; setup(2, D); }), el("div", { className: "pages" }, ...pick1), el("button", { className: "ad", id: "addk", textContent: "+ Add it", onclick: add }), ...D.known.map((k, i) => line(k.name, el("button", { className: "x", ariaLabel: "Remove " + k.name, textContent: "✕", onclick: () => { D.known.splice(i, 1); setup(2, D); } }))),
+      ...(D.learned.length ? [line("Passed in the app: " + plural(D.learned.length, "page"), el("button", { className: "x", ariaLabel: "Remove passed pages", textContent: "✕", onclick: () => { D.learned = []; setup(2, D); } }))] : []), !D.known.length && !D.learned.length ? el("p", { className: "tip", textContent: D.page ? "Nothing yet? Press Next." : "Add at least one part." }) : null, go("Next", () => setup(3, D), !D.page && !D.known.length && !D.learned.length));
+  }
+  const all = knownPages(tmp()); if (!D.page && !all.includes(D.last)) D.last = D.known.at(-1)?.to ?? all.at(-1); const olds = oldPages(tmp()), rec = recentPages(tmp()); if (!olds.includes(D.at)) D.at = olds.find((p) => p >= D.at) ?? olds[0] ?? 0;
+  const count = (label, key, max) => line(label, el("span", { className: "num3" }, el("button", { ariaLabel: "Less", textContent: "−", disabled: D[key] <= 1, onclick: () => { D[key]--; setup(3, D); } }), el("b", { textContent: D[key] }), el("button", { ariaLabel: "More", textContent: "+", disabled: D[key] >= max, onclick: () => { D[key]++; setup(3, D); } }))), choose = (label, list, key) => { const e = el("select", { ariaLabel: label }); e.replaceChildren(...list.map((p) => new Option("Page " + p, p))); e.value = D[key]; e.onchange = () => { D[key] = +e.value; setup(3, D); }; return line(label, e); };
+  const spans = (a) => runs(a).replaceAll("-", "–"), plan = el("div", { className: "pl" }, ...[D.page ? "New: " + D.page + (D.half ? ", half a page" : "") : "", rec.length ? "Recent: " + spans(rec) : "", olds.length ? "Old: " + spans(olds) : "Old: none yet", olds.length ? "All old pages in about " + plural(daysAround(tmp()), "day") : ""].filter(Boolean).map((t) => el("div", { textContent: t })));
+  return put("How much can you revise a day?", count("Recent pages", "recent", 20), count("Old pages", "old", 20), D.page ? null : choose("Last page you learned", all, "last"), olds.length ? choose("Start old pages at", olds, "at") : null, plan, go(r?.set ? "Save" : "Start revising", () => {
+    const n = (db.rev ??= { need: [], stuck: 0, same: "", ready: null, paused: false, day: null }); if (n.page !== D.page) Object.assign(n, { part: 1, ready: null, paused: false }); if (n.day && n.page !== D.page) n.day.newDone = false; if (n.half !== D.half) n.part = 1;
+    Object.assign(n, { set: true, page: D.page, half: D.half, known: D.known, learned: D.learned, recent: D.recent, old: D.old, at: D.at, last: D.last }); if (n.day?.date === day()) refreshDay(n); save(); shutList(); enterRev();
+  }));
+}
+
 async function boot() {
-  $("quick").onclick = () => { if (playing) return stopAudio(); clean(false); begin(); }; new ResizeObserver(() => document.documentElement.style.setProperty("--dh", $("dock").offsetHeight + "px")).observe($("dock"));
+  $("quick").onclick = () => { if (playing) return stopAudio(); clean(false); if (RV) return revStart(); begin(); }; new ResizeObserver(() => document.documentElement.style.setProperty("--dh", $("dock").offsetHeight + "px")).observe($("dock"));
   try { await loadData(); } catch (e) { console.error(e); $("status").textContent = "The Quran text didn't load. Check your internet and reload."; return; }
   // Turn pages like a real mushaf: the page follows the finger. Dragging to the right brings the next page. Never while reciting.
   const m = $("mushaf"); let g = null;
-  m.addEventListener("touchstart", (e) => { const t = e.touches[0]; g = e.touches.length === 1 && t.clientX > 24 && t.clientX < innerWidth - 24 && !busy() && m.querySelectorAll(".pg").length === 1 ? { x: t.clientX, y: t.clientY, t: Date.now(), dx: 0, go: false } : null; }, { passive: true });
+  m.addEventListener("touchstart", (e) => { const t = e.touches[0]; g = !RV && e.touches.length === 1 && t.clientX > 24 && t.clientX < innerWidth - 24 && !busy() && m.querySelectorAll(".pg").length === 1 ? { x: t.clientX, y: t.clientY, t: Date.now(), dx: 0, go: false } : null; }, { passive: true });
   m.addEventListener("touchmove", (e) => {
     if (!g) return; const t = e.touches[0], dx = t.clientX - g.x, dy = t.clientY - g.y; if (e.touches.length > 1) return letGo(false);
     if (!g.go) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { g = null; return; } if (Math.abs(dx) < 9) return; g.go = true; document.body.classList.add("drag"); g.x += Math.sign(dx) * 9; m.getAnimations().forEach((a) => a.cancel()); }
@@ -836,6 +955,6 @@ async function boot() {
   // On a phone, leaving the page ends the round. On a computer another window may just be on top, so keep listening.
   document.addEventListener("visibilitychange", () => { if (!matchMedia("(pointer: coarse)").matches) return; if (document.hidden && S?.mic && S.round && !S.round.done) finish().then(() => S && pause()); else if (document.hidden && S?.mic) { if (S.engine) pause(); } });
   if (P.v !== 25) { P.v = 25; P.hide = P.first = "0"; if (P.by === "ayah" && P.surah) P.page = pageOf(P.surah, P.from || 1); for (const k of ["vowels", "loop", "mode", "by", "surah", "from", "to"]) delete P[k]; } // from here on the app opens as a free page
-  if (!RECITERS.some(([v]) => v === P.reciter)) P.reciter = { Abdul_Basit_Murattal_192kbps: "Abdul_Basit_Murattal_64kbps" }[P.reciter] || "Husary_64kbps"; theme(); document.body.classList.toggle("scrolly", scrolly()); home(); if (!P.toured && !PREVIEW) document.fonts.ready.then(() => tour(0)); if (TEST) window.__t = { get S() { return S; }, pr: (a, z) => ({ from: pageRange(a).from, to: pageRange(z).to }), draw, cut, clock, home, goPage, setFocus, clearFocus, P, db, spots, rangeWords, flat, juz, counts };
+  if (!RECITERS.some(([v]) => v === P.reciter)) P.reciter = { Abdul_Basit_Murattal_192kbps: "Abdul_Basit_Murattal_64kbps" }[P.reciter] || "Husary_64kbps"; theme(); putBack(); document.body.classList.toggle("scrolly", scrolly()); home(); if (!P.toured && !PREVIEW) document.fonts.ready.then(() => tour(0)); if (TEST) window.__t = { get S() { return S; }, get RV() { return RV; }, startDay, pr: (a, z) => ({ from: pageRange(a).from, to: pageRange(z).to }), draw, cut, clock, home, goPage, setFocus, clearFocus, P, db, spots, rangeWords, flat, juz, counts };
 }
 boot();
