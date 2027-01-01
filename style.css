@@ -169,3 +169,4 @@ html,#dock{background:var(--page)}body::before{background:var(--page)}
 .sets{border-top:1px solid var(--goldl);margin-top:2px;padding:4px 2px 0}.sets .sr{min-height:54px}#savedrow{border-top:0}
 /* scroll up and down */
 .scrolly.rest #status{position:sticky!important;top:var(--bh);margin:0!important;padding:3px 0;background:var(--page);z-index:2!important}.scrolly.rest #rounds:not(:empty){position:sticky;top:calc(var(--bh) + 27px);background:var(--page);z-index:2;padding-bottom:6px}.scrolly .pg{margin-bottom:22px}
+.bi.few{justify-content:space-around}

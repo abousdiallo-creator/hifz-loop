@@ -41,7 +41,6 @@ function logFirst(range, misses) {
 
 // src/icons.js
 var I = {
-  rep: '<path d="M4 12v-3a3 3 0 0 1 3 -3h13m-3 -3l3 3l-3 3"/><path d="M20 12v3a3 3 0 0 1 -3 3h-13m3 3l-3 -3l3 -3"/>',
   hide: '<path d="M10.585 10.587a2 2 0 0 0 2.829 2.828"/><path d="M16.681 16.673a8.717 8.717 0 0 1 -4.681 1.327c-3.6 0 -6.6 -2 -9 -6c1.272 -2.12 2.712 -3.678 4.32 -4.674m2.86 -1.146a9.055 9.055 0 0 1 1.82 -.18c3.6 0 6.6 2 9 6c-.666 1.11 -1.379 2.067 -2.138 2.87"/><path d="M3 3l18 18"/>',
   first: '<path d="M15 8a5 5 0 0 1 0 8"/><path d="M17.7 5a9 9 0 0 1 0 14"/><path d="M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5"/>',
   loop: '<path d="M17 2.500l3.500 3.500L17 9.500M20.500 6H8a4.500 4.500 0 0 0-4.500 4.500V12M7 21.500L3.500 18 7 14.500M3.500 18H16a4.500 4.500 0 0 0 4.500-4.500V12"/>',
@@ -374,11 +373,11 @@ new ResizeObserver(() => document.documentElement.style.setProperty("--bh", $("b
 function setScroll(on) {
   P.scroll = on ? "1" : "0", save(), document.body.classList.toggle("scrolly", on), resting() && (on ? near() : (noNear(), scrollTo(0, 0)));
 }
-var soon;
+var soon, restBar = () => bi(NAV.next, ib("hear", "Listen", listen, { id: "listen" }), ib("mic", "Start", begin, { id: "start", className: "main" }), ib("test", "Test me", testCard, { id: "test" }), NAV.prev);
 function home() {
   shutPick();
   let r = pagePart(P.page);
-  open("mic", r || pageRange(P.page), !r), paintBar(), $("status").replaceChildren(NAV.mid), dues(), dock(bi(NAV.next, ib("hear", "Listen", listen, { id: "listen" }), ib("mic", "Start", begin, { id: "start", className: "main" }), ib("test", "Test me", testCard, { id: "test" }), NAV.prev)), clearTimeout(soon), soon = setTimeout(() => {
+  open("mic", r || pageRange(P.page), !r), paintBar(), $("status").replaceChildren(NAV.mid), dues(), dock(restBar()), clearTimeout(soon), soon = setTimeout(() => {
     resting() && !playing && ayahUrls().slice(0, 2).forEach((x) => fetchAhead(x[0]));
   }, 500), document.body.classList.add("rest"), restCover(), scrolly() && near(), P.focus && spans.length && !still && requestAnimationFrame(() => resting() && follow(0, { base: 0 }));
 }
@@ -463,7 +462,7 @@ function savedRow(e) {
   } }));
   return full(), row;
 }
-var about = () => ask("About the app", "Version 35. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
+var about = () => ask("About the app", "Version 36. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
 function reciterMenu() {
   let names5 = () => RECITERS.map(([v, t]) => opt(t, v === P.reciter ? "\u2713" : "", () => {
     playing && stopAudio(), P.reciter = v, save(), times(), list2.replaceChildren(...names5());
@@ -1143,7 +1142,7 @@ function report(r, g) {
     let i = r.idx(e.location);
     return (i === void 0 ? "outside" : e.location.ayah + ":" + e.location.word + " " + r.words[i].text) + " " + e.errorClass.replace("_", " ") + " (" + e.state + (e.confidence ? " " + Math.round(e.confidence * 100) + "%" : "") + ")";
   });
-  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 35.";
+  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 36.";
 }
 var heard = (r) => ib("list", "Mistakes", () => mistakes(r), { id: "mistakes" });
 function mistakes(r) {
@@ -1452,9 +1451,30 @@ function partsPick() {
   if (shutPick(), shutDrop(), aiming) return aim(!1);
   (!resting() || playing) && (stopAudio(), home()), aim(!0);
 }
-var akey = (w) => w.s * 1e3 + w.a;
+var akey = (w) => w.s * 1e3 + w.a, ranging = !1;
+function rangeHear(l, name) {
+  let reps = 1, n = 1;
+  ranging = !0, $("sheet").hidden = !0;
+  let b = ib("hear", "Listen", () => {
+    if (playing)
+      return stopAudio(), status(name);
+    n = 1, go();
+  }, { id: "rlisten", className: "main" }), tell = () => status(name + (reps > 1 || n > 1 ? ". Playing " + n + " of " + Math.max(n, reps) : "")), go = () => {
+    tell(), play(l, b, () => {
+      ranging && (n < reps ? (n++, go()) : status(name));
+    }, (i) => {
+      i === l.length - 1 && n < reps && fetchAhead(l[0][0]);
+    });
+  }, rep = el("button", { className: "ib rep", id: "rreps", ariaLabel: "How many times the reciter repeats", onclick: () => {
+    reps = REPS[(REPS.indexOf(reps) + 1) % REPS.length], rep.firstChild.textContent = reps + "\xD7", playing && tell();
+  } }, el("b", { textContent: "1\xD7" }), el("small", { textContent: "Repeat" })), row = bi(ib("x", "Close", shutPick), b, rep);
+  row.classList.add("few"), $("dock").replaceChildren(row), go();
+}
+function endRange() {
+  ranging && (ranging = !1, $("dock").replaceChildren(restBar()), $("status").replaceChildren(NAV.mid));
+}
 function shutPick() {
-  picked && (picked = null, stopAudio(), $("sheet").hidden = !0, document.querySelectorAll("#mushaf .away").forEach((s) => s.classList.remove("away")));
+  picked && (picked = null, stopAudio(), endRange(), $("sheet").hidden = !0, document.querySelectorAll("#mushaf .away").forEach((s) => s.classList.remove("away")));
 }
 function pick(t) {
   let wordsIn = (x) => [...x.querySelectorAll(".w,.o")], sp = t.closest(".w,.o");
@@ -1466,7 +1486,7 @@ function pick(t) {
   }
   let all = wordsIn(inUse()), at = pageWord[P.page - 1], w = flat[at + all.indexOf(sp)];
   if (!w) return;
-  if (stopAudio(), shutDrop(), aiming)
+  if (stopAudio(), endRange(), shutDrop(), aiming)
     return aim(!1), partStart({ from: ayahOf(w), to: ayahOf(w) });
   if (!picked || picked.b !== picked.a || picked.a.s !== w.s || picked.a === flat[wordAt(w.s, w.a)]) picked = { a: flat[wordAt(w.s, w.a)] }, picked.b = picked.a;
   else {
@@ -1481,22 +1501,16 @@ function pick(t) {
   let name = a.a + (one ? "" : " to " + b.a), tile = (icon, label, note, fn, id2) => {
     let x = el("button", { id: id2, onclick: fn });
     return x.innerHTML = svg(icon) + "<span><b></b><small></small></span>", x.querySelector("b").textContent = label, x.querySelector("small").textContent = note, x;
-  }, times1 = 1, say = (on) => {
-    let n = tile(on ? "stop" : "hear", on ? "Stop" : "Listen", one ? "Only this ayah" : times1 > 1 ? name + ", " + times1 + "\xD7" : "Only " + name);
+  }, say = (on) => {
+    let n = tile(on ? "stop" : "hear", on ? "Stop" : "Listen", one ? "Only this ayah" : "Only " + name);
     hear2.innerHTML = n.innerHTML, hear2.classList.toggle("lit", on);
   }, hear2 = el("button", { id: "pickhear", onclick: () => {
     let l = [];
     for (let y2 = a.a; y2 <= b.a; y2++) l.push([url(a.s, y2), groups.get(a.s + ":" + y2)]);
     let on = playing?.b === hear2;
-    play(Array.from({ length: one ? 1 : times1 }, () => l).flat(), hear2, null, (i) => {
-      !one && times1 > 1 && setTimeout(() => {
-        let n = hear2.querySelector("small");
-        n && hear2.classList.contains("lit") && (n.textContent = "Playing " + (Math.floor(i / l.length) + 1) + " of " + times1);
-      }, 0);
-    }), say(!on);
-  } }), sh = $("sheet"), rep = one ? null : tile("rep", "Repeat 1\xD7", "Tap to change", () => {
-    stopAudio(), times1 = REPS[(REPS.indexOf(times1) + 1) % REPS.length], rep.querySelector("b").textContent = "Repeat " + times1 + "\xD7", say(!1);
-  }, "pickrep");
+    if (!one) return rangeHear(l, rangeName(r));
+    play(l, hear2), say(!on);
+  } }), sh = $("sheet");
   sh.replaceChildren(
     el("div", { className: "dh" }, rangeName(r), el("button", { ariaLabel: "Close", textContent: "\u2715", onclick: shutPick })),
     el("p", { textContent: one ? "Want more? Tap another ayah." : "Tap any ayah to start over." }),
@@ -1512,14 +1526,14 @@ function pick(t) {
       }, "pickfocus"),
       ...one ? [tile("parts", "Parts", "Learn it in pieces", () => {
         shutPick(), partStart(r);
-      }, "pickparts")] : [rep]
+      }, "pickparts")] : []
     )
   ), say(!1), sh.hidden = !1;
   let d = $("dock").getBoundingClientRect().top, y = sp.getBoundingClientRect();
   sh.style.cssText = y.bottom > d - sh.offsetHeight - 16 && y.top > innerHeight / 2 ? "top:" + ($("bar").getBoundingClientRect().bottom + 10) + "px" : "bottom:" + (innerHeight - d + 10) + "px";
 }
 document.addEventListener("pointerdown", (e) => {
-  picked && !e.target.closest("#sheet,#mushaf,#tParts") && shutPick(), aiming && e.target.closest("#start,#listen,#test,#tFocus,#bMenu,#rounds") && aim(!1);
+  picked && !e.target.closest("#sheet,#mushaf,#tParts" + (ranging ? ",#dock" : "")) && shutPick(), aiming && e.target.closest("#start,#listen,#test,#tFocus,#bMenu,#rounds") && aim(!1);
 });
 var lastTap = 0;
 $("mushaf").addEventListener("click", (e) => {

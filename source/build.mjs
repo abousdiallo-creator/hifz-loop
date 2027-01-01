@@ -1,5 +1,5 @@
 import * as esbuild from "esbuild"; import fs from "node:fs"; 
-const VERSION="35";
+const VERSION="36";
 for (const [out,PREVIEW,TEST] of [["dist","false","false"],["preview","true","false"],["disttest","false","true"]]) {
   fs.rmSync(out,{recursive:true,force:true}); for (const d of ["data","fonts"]) fs.mkdirSync(out+"/"+d,{recursive:true});
   await esbuild.build({entryPoints:["src/app.js"],bundle:true,format:"esm",splitting:true,outdir:out,define:{PREVIEW,TEST,VERSION:JSON.stringify(VERSION)},minifySyntax:true,target:"safari16.4",

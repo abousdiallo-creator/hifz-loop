@@ -88,11 +88,12 @@ addEventListener("scroll", rolled, { passive: true });
 new ResizeObserver(() => document.documentElement.style.setProperty("--bh", $("bar").offsetHeight + "px")).observe($("bar"));
 function setScroll(on) { P.scroll = on ? "1" : "0"; save(); document.body.classList.toggle("scrolly", on); if (!resting()) return; if (on) near(); else { noNear(); scrollTo(0, 0); } }
 let soon;
+const restBar = () => bi(NAV.next, ib("hear", "Listen", listen, { id: "listen" }), ib("mic", "Start", begin, { id: "start", className: "main" }), ib("test", "Test me", testCard, { id: "test" }), NAV.prev);
 /** Resting: the text is showing, nothing is running. */
 function home() { shutPick();
   const r = pagePart(P.page); open("mic", r || pageRange(P.page), !r); paintBar(); $("status").replaceChildren(NAV.mid);
   dues();
-  dock(bi(NAV.next, ib("hear", "Listen", listen, { id: "listen" }), ib("mic", "Start", begin, { id: "start", className: "main" }), ib("test", "Test me", testCard, { id: "test" }), NAV.prev));
+  dock(restBar());
   clearTimeout(soon); soon = setTimeout(() => { if (resting() && !playing) ayahUrls().slice(0, 2).forEach((x) => fetchAhead(x[0])); }, 500); // ready for Listen once they settle on a page
   document.body.classList.add("rest"); restCover(); if (scrolly()) near(); if (P.focus && spans.length && !still) requestAnimationFrame(() => resting() && follow(0, { base: 0 }));
 }
@@ -723,28 +724,37 @@ let picked = null, aiming = false;
 function aim(on) { if (aiming === on) return; aiming = on; $("tParts").setAttribute("aria-expanded", on); paintBar(); }
 function partsPick() { if (picked && picked.a === picked.b) { const o = ayahOf(picked.a); shutPick(); return partStart({ from: o, to: o }); } shutPick(); shutDrop(); if (aiming) return aim(false); if (!resting() || playing) { stopAudio(); home(); } aim(true); }
 const akey = (w) => w.s * 1000 + w.a;
-function shutPick() { if (!picked) return; picked = null; stopAudio(); $("sheet").hidden = true; document.querySelectorAll("#mushaf .away").forEach((s) => s.classList.remove("away")); }
+/** Listen on a picked range: the card closes, the range stays lit, and the bottom bar holds Close, Listen and Repeat. */
+let ranging = false;
+function rangeHear(l, name) {
+  let reps = 1, n = 1; ranging = true; $("sheet").hidden = true;
+  const b = ib("hear", "Listen", () => { if (playing) { stopAudio(); return status(name); } n = 1; go(); }, { id: "rlisten", className: "main" }), tell = () => status(name + (reps > 1 || n > 1 ? ". Playing " + n + " of " + Math.max(n, reps) : ""));
+  const go = () => { tell(); play(l, b, () => { if (!ranging) return; if (n < reps) { n++; go(); } else status(name); }, (i) => { if (i === l.length - 1 && n < reps) fetchAhead(l[0][0]); }); };
+  const rep = el("button", { className: "ib rep", id: "rreps", ariaLabel: "How many times the reciter repeats", onclick: () => { reps = REPS[(REPS.indexOf(reps) + 1) % REPS.length]; rep.firstChild.textContent = reps + "×"; if (playing) tell(); } }, el("b", { textContent: "1×" }), el("small", { textContent: "Repeat" }));
+  const row = bi(ib("x", "Close", shutPick), b, rep); row.classList.add("few"); $("dock").replaceChildren(row); go();
+}
+function endRange() { if (!ranging) return; ranging = false; $("dock").replaceChildren(restBar()); $("status").replaceChildren(NAV.mid); }
+function shutPick() { if (!picked) return; picked = null; stopAudio(); endRange(); $("sheet").hidden = true; document.querySelectorAll("#mushaf .away").forEach((s) => s.classList.remove("away")); }
 function pick(t) {
   const wordsIn = (x) => [...x.querySelectorAll(".w,.o")]; let sp = t.closest(".w,.o"); if (!sp) return aiming ? undefined : shutPick();
   const side = sp.closest(".nb"); if (side) { const k = wordsIn(side).indexOf(sp); rollTo(+side.dataset.p); sp = wordsIn(inUse())[k]; } // a tap on the page above or below
   const all = wordsIn(inUse());
-  const at = pageWord[P.page - 1], w = flat[at + all.indexOf(sp)]; if (!w) return; stopAudio(); shutDrop(); if (aiming) { aim(false); return partStart({ from: ayahOf(w), to: ayahOf(w) }); }
+  const at = pageWord[P.page - 1], w = flat[at + all.indexOf(sp)]; if (!w) return; stopAudio(); endRange(); shutDrop(); if (aiming) { aim(false); return partStart({ from: ayahOf(w), to: ayahOf(w) }); }
   if (!picked || picked.b !== picked.a || picked.a.s !== w.s || picked.a === flat[wordAt(w.s, w.a)]) picked = { a: flat[wordAt(w.s, w.a)] }, picked.b = picked.a; else { const q = flat[wordAt(w.s, w.a)]; picked = akey(q) < akey(picked.a) ? { a: q, b: picked.a } : { a: picked.a, b: q }; }
   const { a, b } = picked, one = a === b, r = { from: ayahOf(a), to: ayahOf(b) };
   all.forEach((s, k) => { const x = akey(flat[at + k]); s.classList.toggle("away", x < akey(a) || x > akey(b)); });
   fetchAhead(url(a.s, a.a));
   const name = a.a + (one ? "" : " to " + b.a), tile = (icon, label, note, fn, id) => { const x = el("button", { id, onclick: fn }); x.innerHTML = svg(icon) + "<span><b></b><small></small></span>"; x.querySelector("b").textContent = label; x.querySelector("small").textContent = note; return x; };
-  let times1 = 1; // how many times Listen plays a range
-  const say = (on) => { const n = tile(on ? "stop" : "hear", on ? "Stop" : "Listen", one ? "Only this ayah" : times1 > 1 ? name + ", " + times1 + "×" : "Only " + name); hear.innerHTML = n.innerHTML; hear.classList.toggle("lit", on); };
-  const hear = el("button", { id: "pickhear", onclick: () => { const l = []; for (let y = a.a; y <= b.a; y++) l.push([url(a.s, y), groups.get(a.s + ":" + y)]); const on = playing?.b === hear; play(Array.from({ length: one ? 1 : times1 }, () => l).flat(), hear, null, (i) => { if (!one && times1 > 1) setTimeout(() => { const n = hear.querySelector("small"); if (n && hear.classList.contains("lit")) n.textContent = "Playing " + (Math.floor(i / l.length) + 1) + " of " + times1; }, 0); }); say(!on); } }), sh = $("sheet"), rep = one ? null : tile("rep", "Repeat 1×", "Tap to change", () => { stopAudio(); times1 = REPS[(REPS.indexOf(times1) + 1) % REPS.length]; rep.querySelector("b").textContent = "Repeat " + times1 + "×"; say(false); }, "pickrep");
+  const say = (on) => { const n = tile(on ? "stop" : "hear", on ? "Stop" : "Listen", one ? "Only this ayah" : "Only " + name); hear.innerHTML = n.innerHTML; hear.classList.toggle("lit", on); };
+  const hear = el("button", { id: "pickhear", onclick: () => { const l = []; for (let y = a.a; y <= b.a; y++) l.push([url(a.s, y), groups.get(a.s + ":" + y)]); const on = playing?.b === hear; if (!one) return rangeHear(l, rangeName(r)); play(l, hear); say(!on); } }), sh = $("sheet");
   sh.replaceChildren(el("div", { className: "dh" }, rangeName(r), el("button", { ariaLabel: "Close", textContent: "✕", onclick: shutPick })), el("p", { textContent: one ? "Want more? Tap another ayah." : "Tap any ayah to start over." }),
     el("div", { className: "acts" }, hear,
       tile("go", "Play from here", one ? "Then keeps going" : "From " + a.a + ", keeps on", () => { shutPick(); if (P.focus && !groups.has(a.s + ":" + a.a)) clearFocus(); listen(r.from); }, "pickon"),
       tile("focus", "Focus", one ? "Stay on this ayah" : "Stay on " + name, () => { shutPick(); setFocus(r); }, "pickfocus"),
-      ...(one ? [tile("parts", "Parts", "Learn it in pieces", () => { shutPick(); partStart(r); }, "pickparts")] : [rep]))); say(false);
+      ...(one ? [tile("parts", "Parts", "Learn it in pieces", () => { shutPick(); partStart(r); }, "pickparts")] : []))); say(false);
   sh.hidden = false; const d = $("dock").getBoundingClientRect().top, y = sp.getBoundingClientRect(); sh.style.cssText = y.bottom > d - sh.offsetHeight - 16 && y.top > innerHeight / 2 ? "top:" + ($("bar").getBoundingClientRect().bottom + 10) + "px" : "bottom:" + (innerHeight - d + 10) + "px";
 }
-document.addEventListener("pointerdown", (e) => { if (picked && !e.target.closest("#sheet,#mushaf,#tParts")) shutPick(); if (aiming && e.target.closest("#start,#listen,#test,#tFocus,#bMenu,#rounds")) aim(false); });
+document.addEventListener("pointerdown", (e) => { if (picked && !e.target.closest("#sheet,#mushaf,#tParts" + (ranging ? ",#dock" : ""))) shutPick(); if (aiming && e.target.closest("#start,#listen,#test,#tFocus,#bMenu,#rounds")) aim(false); });
 
 /* ---------- taps on the page ---------- */
 let lastTap = 0;
