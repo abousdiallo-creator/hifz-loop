@@ -46,6 +46,7 @@ var I = {
   loop: '<path d="M17 2.500l3.500 3.500L17 9.500M20.500 6H8a4.500 4.500 0 0 0-4.500 4.500V12M7 21.500L3.500 18 7 14.500M3.500 18H16a4.500 4.500 0 0 0 4.500-4.500V12"/>',
   voice: '<path d="M3.500 14v-2a8.500 8.500 0 0 1 17 0v2"/><rect x="2.500" y="13.500" width="4.500" height="7" rx="2"/><rect x="17" y="13.500" width="4.500" height="7" rx="2"/>',
   focus: '<path d="M4 8.5V5.5A1.5 1.5 0 0 1 5.5 4h3M15.5 4h3A1.5 1.5 0 0 1 20 5.5v3M20 15.5v3a1.5 1.5 0 0 1-1.5 1.5h-3M8.5 20h-3A1.5 1.5 0 0 1 4 18.5v-3"/><circle cx="12" cy="12" r="3"/>',
+  parts: '<path d="M4 6h16M4 12h9M17 12h3M4 18h5M13 18h7"/>',
   menu: '<path d="M4 6.500h16M4 12h16M4 17.500h16"/>',
   left: '<path d="M15 5l-7 7 7 7"/>',
   right: '<path d="M9 5l7 7-7 7"/>',
@@ -303,7 +304,7 @@ function paintBar() {
   let pg = P.page, last = pageWord[pg] ?? flat.length, f = P.focus;
   NAV.juz = juz.filter((x) => x < last).length, NAV.next.disabled = pg >= 604, NAV.prev.disabled = pg <= 1, NAV.mid.textContent = names[flat[pageWord[pg - 1]].s - 1][0] + " \xB7 Page " + pg + " \xB7 Juz " + NAV.juz + " \u25BE", save();
   for (let [id2, on] of [["tHide", P.hide === "1"], ["tFirst", P.first === "1"], ["tFocus", !!f]]) $(id2).setAttribute("aria-pressed", on);
-  $("fbar").hidden = !f, f && $("fbar").replaceChildren(el("span", {}, el("b", { textContent: f.name }), f.repeat ? " \xB7 repeating" : ""), ...pagePart(pg) ? [] : [el("button", { id: "backto", textContent: "Back to it", onclick: () => goPage(pageOf(f.from.surah, f.from.ayah)) })], el("button", { id: "unfocus", className: "x", ariaLabel: "Turn focus off", textContent: "\u2715", onclick: clearFocus }));
+  $("fbar").hidden = !f && !aiming, aiming ? $("fbar").replaceChildren(el("span", { id: "aimtext" }, el("b", { textContent: "Tap the ayah" }), " you want in parts"), el("button", { className: "x", ariaLabel: "Never mind", textContent: "\u2715", onclick: () => aim(!1) })) : f && $("fbar").replaceChildren(el("span", {}, el("b", { textContent: f.name }), f.repeat ? " \xB7 repeating" : ""), ...pagePart(pg) ? [] : [el("button", { id: "backto", textContent: "Back to it", onclick: () => goPage(pageOf(f.from.surah, f.from.ayah)) })], el("button", { id: "unfocus", className: "x", ariaLabel: "Turn focus off", textContent: "\u2715", onclick: clearFocus }));
 }
 function goPage(n, dir = 0, from = 0) {
   if (shutPick(), busy()) return toast("Finish or stop this round first");
@@ -391,7 +392,7 @@ function savedRow(e) {
   } }));
   return full(), row;
 }
-var about = () => ask("About the app", "Version 30. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
+var about = () => ask("About the app", "Version 31. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
 function reciterMenu() {
   let names5 = () => RECITERS.map(([v, t]) => opt(t, v === P.reciter ? "\u2713" : "", () => {
     playing && stopAudio(), P.reciter = v, save(), times(), list2.replaceChildren(...names5());
@@ -407,21 +408,18 @@ function pickFrom() {
 function focusMenu() {
   if (dropFor === $("tFocus")) return shutDrop();
   resting() || home();
-  let f = P.focus, T = pickFrom(), repeat = looping(), go = el("button", { className: "big", id: "gofocus", textContent: "Focus on this" }), split = el("button", { className: "split", id: "split", textContent: "Split it into parts" }), k = picker(T, () => {
+  let f = P.focus, T = pickFrom(), repeat = looping(), go = el("button", { className: "big", id: "gofocus", textContent: "Focus on this" }), k = picker(T, () => {
     let js = T.juz, gap = T.by === "juz" && js.length && js.at(-1) - js[0] !== js.length - 1;
-    go.disabled = T.by === "juz" && !js.length || gap, go.textContent = gap ? "Pick juz that are side by side" : "Focus on this", split.hidden = !(T.by === "ayah" && T.a1 === T.a2);
+    go.disabled = T.by === "juz" && !js.length || gap, go.textContent = gap ? "Pick juz that are side by side" : "Focus on this";
   }), use = () => {
     let [rs, name] = k.chosen();
     return [{ from: rs[0].from, to: rs.at(-1).to }, name, repeat, T.by];
   };
   go.onclick = () => {
     shutDrop(), setFocus(...use());
-  }, split.onclick = () => {
-    let u = use();
-    shutDrop(), setFocus(...u), partStart(u[0]);
   }, drop($("tFocus"), 370, el("div", { className: "dh" }, "Focus on", ...f ? [el("button", { id: "clear", textContent: "Clear", onclick: () => {
     clearFocus(), shutDrop(), focusMenu();
-  } })] : []), k.tabs, k.body, split, toggle("Repeat it", "Starts over after each round", repeat, (on) => {
+  } })] : []), el("p", { className: "why", textContent: "Start and Listen will stay on what you pick." }), k.tabs, k.body, toggle("Repeat it", "Starts over after each round", repeat, (on) => {
     repeat = on, P.focus && (P.focus.repeat = on, paintBar());
   }, "repeat"), go), k.show();
 }
@@ -440,7 +438,8 @@ var when = (d) => d === day(1) ? "Tomorrow" : (/* @__PURE__ */ new Date(d + "T12
   ["tHide", "Hide", "Covers the words. They show up as you say them, so you can test your memory."],
   ["listen", "Listen", "The reciter recites the page, and a box follows his voice."],
   ["tFirst", "Reciter", "Let him say each ayah first, then you. You also pick his voice here."],
-  ["tFocus", "Focus", "Tap any ayah on the page to work on it. For a whole surah, juz or pages, pick it here."],
+  ["tParts", "Parts", "For a long ayah. Press it, tap the ayah, and learn it piece by piece."],
+  ["tFocus", "Focus", "Pick a range, like a few ayahs, a surah or a juz. Start and Listen stay on it."],
   ["test", "Test me", "Gives you random spots. You carry on from there."],
   ["", "Your turn", "Your phone will ask to use the mic. Say yes, so the app can hear you. Your voice stays on your phone."]
 ], tourAt = -1;
@@ -1073,7 +1072,7 @@ function report(r, g) {
     let i = r.idx(e.location);
     return (i === void 0 ? "outside" : e.location.ayah + ":" + e.location.word + " " + r.words[i].text) + " " + e.errorClass.replace("_", " ") + " (" + e.state + (e.confidence ? " " + Math.round(e.confidence * 100) + "%" : "") + ")";
   });
-  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 30.";
+  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 31.";
 }
 var heard = (r) => ib("list", "Mistakes", () => mistakes(r), { id: "mistakes" });
 function mistakes(r) {
@@ -1327,16 +1326,30 @@ function partReview(r) {
     return S.rounds.pop(), S.round = null, partDock(), status("I didn't hear this part. Try again.");
   r.graded = !0, S.view = r, partDock(r), r.miss.size && follow(Math.min(...r.miss.keys()));
 }
-var picked = null, akey = (w) => w.s * 1e3 + w.a;
+var picked = null, aiming = !1;
+function aim(on) {
+  aiming !== on && (aiming = on, $("tParts").setAttribute("aria-expanded", on), paintBar());
+}
+function partsPick() {
+  if (picked && picked.a === picked.b) {
+    let o = ayahOf(picked.a);
+    return shutPick(), partStart({ from: o, to: o });
+  }
+  if (shutPick(), shutDrop(), aiming) return aim(!1);
+  (!resting() || playing) && (stopAudio(), home()), aim(!0);
+}
+var akey = (w) => w.s * 1e3 + w.a;
 function shutPick() {
   picked && (picked = null, stopAudio(), $("sheet").hidden = !0, document.querySelectorAll("#mushaf .away").forEach((s) => s.classList.remove("away")));
 }
 function pick(t) {
   let all = [...document.querySelectorAll("#mushaf .w,#mushaf .o")], sp = t.closest(".w,.o");
-  if (!sp) return shutPick();
+  if (!sp) return aiming ? void 0 : shutPick();
   let at = pageWord[P.page - 1], w = flat[at + all.indexOf(sp)];
   if (!w) return;
-  if (stopAudio(), shutDrop(), !picked || picked.b !== picked.a || picked.a.s !== w.s || picked.a === flat[wordAt(w.s, w.a)]) picked = { a: flat[wordAt(w.s, w.a)] }, picked.b = picked.a;
+  if (stopAudio(), shutDrop(), aiming)
+    return aim(!1), partStart({ from: ayahOf(w), to: ayahOf(w) });
+  if (!picked || picked.b !== picked.a || picked.a.s !== w.s || picked.a === flat[wordAt(w.s, w.a)]) picked = { a: flat[wordAt(w.s, w.a)] }, picked.b = picked.a;
   else {
     let q = flat[wordAt(w.s, w.a)];
     picked = akey(q) < akey(picked.a) ? { a: q, b: picked.a } : { a: picked.a, b: q };
@@ -1354,10 +1367,8 @@ function pick(t) {
   } }), sh = $("sheet");
   sh.replaceChildren(
     el("div", { className: "dh" }, rangeName(r), el("button", { ariaLabel: "Close", textContent: "\u2715", onclick: shutPick })),
-    el("p", { textContent: one ? "Want more? Tap another ayah." : "Parts work on one ayah at a time." }),
-    el("div", { className: "acts" }, hear2, el("button", { id: "inparts", textContent: "In parts", disabled: !one, onclick: () => {
-      shutPick(), partStart(r);
-    } }), el("button", { className: "main", id: "pickfocus", textContent: "Focus", onclick: () => {
+    el("p", { textContent: one ? "Want more? Tap another ayah." : "Tap any ayah to start over." }),
+    el("div", { className: "acts" }, hear2, el("button", { className: "main", id: "pickfocus", textContent: "Focus", onclick: () => {
       shutPick(), setFocus(r);
     } }))
   ), sh.hidden = !1;
@@ -1365,7 +1376,7 @@ function pick(t) {
   sh.style.cssText = y.bottom > d - sh.offsetHeight - 16 && y.top > innerHeight / 2 ? "top:" + ($("bar").getBoundingClientRect().bottom + 10) + "px" : "bottom:" + (innerHeight - d + 10) + "px";
 }
 document.addEventListener("pointerdown", (e) => {
-  picked && !e.target.closest("#sheet,#mushaf") && shutPick();
+  picked && !e.target.closest("#sheet,#mushaf,#tParts") && shutPick(), aiming && e.target.closest("#start,#listen,#test,#tFocus,#bMenu,#rounds") && aim(!1);
 });
 var lastTap = 0;
 $("mushaf").addEventListener("click", (e) => {
@@ -1458,7 +1469,7 @@ async function boot() {
   m.addEventListener("touchend", () => letGo(!0), { passive: !0 }), m.addEventListener("touchcancel", () => letGo(!1), { passive: !0 }), document.addEventListener("keydown", (e) => {
     /^(INPUT|SELECT)$/.test(e.target.tagName) || e.altKey || e.metaKey || e.ctrlKey || !$("veil").hidden || dropFor || busy() || (e.key === "ArrowLeft" && turn(1), e.key === "ArrowRight" && turn(-1));
   });
-  for (let [id2, icon, label, fn] of [["tHide", "hide", "Hide", flipHide], ["tFirst", "first", "Reciter", reciterMenu], ["tFocus", "focus", "Focus", focusMenu], ["bMenu", "menu", "Menu", menu]])
+  for (let [id2, icon, label, fn] of [["tHide", "hide", "Hide", flipHide], ["tFirst", "first", "Reciter", reciterMenu], ["tParts", "parts", "Parts", partsPick], ["tFocus", "focus", "Focus", focusMenu], ["bMenu", "menu", "Menu", menu]])
     face($(id2), icon, label), $(id2).onclick = fn;
   if (document.addEventListener("visibilitychange", () => {
     matchMedia("(pointer: coarse)").matches && (document.hidden && S?.mic && S.round && !S.round.done ? finish().then(() => S && pause()) : document.hidden && S?.mic && S.engine && pause());
