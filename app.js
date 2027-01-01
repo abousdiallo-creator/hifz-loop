@@ -41,21 +41,21 @@ function logFirst(range, misses) {
 
 // src/icons.js
 var I = {
-  hide: '<path d="M4 4l16 16M9.5 5.9A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-3 3.7M6.3 7.7A15.5 15.5 0 0 0 2.5 12s3.5 6.5 9.5 6.5a9.5 9.5 0 0 0 4.2-1M10 10.1a3 3 0 0 0 4 4"/>',
-  first: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.4-4 3-6 6.5-6s6.100 2 6.500 6M16.500 6.200a4 4 0 0 1 0 4M19 4a7.500 7.500 0 0 1 0 8.400"/>',
+  hide: '<path d="M10.585 10.587a2 2 0 0 0 2.829 2.828"/><path d="M16.681 16.673a8.717 8.717 0 0 1 -4.681 1.327c-3.6 0 -6.6 -2 -9 -6c1.272 -2.12 2.712 -3.678 4.32 -4.674m2.86 -1.146a9.055 9.055 0 0 1 1.82 -.18c3.6 0 6.6 2 9 6c-.666 1.11 -1.379 2.067 -2.138 2.87"/><path d="M3 3l18 18"/>',
+  first: '<path d="M15 8a5 5 0 0 1 0 8"/><path d="M17.7 5a9 9 0 0 1 0 14"/><path d="M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5"/>',
   loop: '<path d="M17 2.500l3.500 3.500L17 9.500M20.500 6H8a4.500 4.500 0 0 0-4.500 4.500V12M7 21.500L3.500 18 7 14.500M3.500 18H16a4.500 4.500 0 0 0 4.500-4.500V12"/>',
   voice: '<path d="M3.500 14v-2a8.500 8.500 0 0 1 17 0v2"/><rect x="2.500" y="13.500" width="4.500" height="7" rx="2"/><rect x="17" y="13.500" width="4.500" height="7" rx="2"/>',
-  focus: '<path d="M4 8.5V5.5A1.5 1.5 0 0 1 5.5 4h3M15.5 4h3A1.5 1.5 0 0 1 20 5.5v3M20 15.5v3a1.5 1.5 0 0 1-1.5 1.5h-3M8.5 20h-3A1.5 1.5 0 0 1 4 18.5v-3"/><circle cx="12" cy="12" r="3"/>',
-  parts: '<path d="M4 6h16M4 12h9M17 12h3M4 18h5M13 18h7"/>',
-  menu: '<path d="M4 6.500h16M4 12h16M4 17.500h16"/>',
-  left: '<path d="M15 5l-7 7 7 7"/>',
-  right: '<path d="M9 5l7 7-7 7"/>',
-  hear: '<path d="M4 9.500v5h3.500L13 19V5L7.500 9.500zM16.500 9a4.500 4.500 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/>',
-  test: '<circle cx="12" cy="12" r="9"/><path d="M9.300 9.300a2.800 2.800 0 1 1 4 2.700c-.9.500-1.300 1-1.300 2M12 17v.1"/>',
-  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>',
+  focus: '<circle cx="12" cy="12" r=".5" fill="currentColor"/><path d="M12 12m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M12 3l0 2"/><path d="M3 12l2 0"/><path d="M12 19l0 2"/><path d="M19 12l2 0"/>',
+  parts: '<path d="M7 17m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M17 17m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M9.15 14.85l8.85 -10.85"/><path d="M6 4l8.85 10.85"/>',
+  menu: '<path d="M4 6l16 0"/><path d="M4 12l16 0"/><path d="M4 18l16 0"/>',
+  left: '<path d="M5 12l14 0"/><path d="M5 12l6 6"/><path d="M5 12l6 -6"/>',
+  right: '<path d="M5 12l14 0"/><path d="M13 18l6 -6"/><path d="M13 6l6 6"/>',
+  hear: '<path d="M4 13m0 2a2 2 0 0 1 2 -2h1a2 2 0 0 1 2 2v3a2 2 0 0 1 -2 2h-1a2 2 0 0 1 -2 -2z"/><path d="M15 13m0 2a2 2 0 0 1 2 -2h1a2 2 0 0 1 2 2v3a2 2 0 0 1 -2 2h-1a2 2 0 0 1 -2 -2z"/><path d="M4 15v-3a8 8 0 0 1 16 0v3"/>',
+  test: '<path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M12 17l0 .01"/><path d="M12 13.5a1.5 1.5 0 0 1 1 -1.5a2.6 2.6 0 1 0 -3 -4"/>',
+  mic: '<path d="M9 2m0 3a3 3 0 0 1 3 -3h0a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3h0a3 3 0 0 1 -3 -3z"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M8 21l8 0"/><path d="M12 17l0 4"/>',
   any: '<circle cx="10.500" cy="10.500" r="7"/><path d="M15.700 15.700L21 21M8 9.500v2M10.500 7.500v6M13 9.500v2"/>',
   part: '<path d="M8 4H4.500v16H8M16 4h3.500v16H16M9 12h6"/>',
-  stop: '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/>',
+  stop: '<path d="M5 5m0 2a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2z"/>',
   again: '<path d="M4 12a8 8 0 1 0 2.500-5.800M4 4v4.500h4.500"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
@@ -298,7 +298,8 @@ function goCard() {
   }, ask("Go to", "", [["Go", go, 1], ["Close"]]), $("card").querySelector("p").replaceWith(el("label", { className: "go" }, "Surah", s), el("label", { className: "go" }, "Juz", j), el("label", { className: "go" }, "Or type a page, 1 to 604", p));
 }
 var theme = () => {
-  document.documentElement.dataset.theme = P.dark === "1" ? "dark" : "light";
+  let d = P.dark === "1";
+  document.documentElement.dataset.theme = d ? "dark" : "light", document.querySelector("meta[name=theme-color]").content = d ? "#3a2923" : "#F6EEDD";
 };
 function paintBar() {
   let pg = P.page, last = pageWord[pg] ?? flat.length, f = P.focus;
@@ -392,7 +393,7 @@ function savedRow(e) {
   } }));
   return full(), row;
 }
-var about = () => ask("About the app", "Version 31. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
+var about = () => ask("About the app", "Version 32. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
 function reciterMenu() {
   let names5 = () => RECITERS.map(([v, t]) => opt(t, v === P.reciter ? "\u2713" : "", () => {
     playing && stopAudio(), P.reciter = v, save(), times(), list2.replaceChildren(...names5());
@@ -1072,7 +1073,7 @@ function report(r, g) {
     let i = r.idx(e.location);
     return (i === void 0 ? "outside" : e.location.ayah + ":" + e.location.word + " " + r.words[i].text) + " " + e.errorClass.replace("_", " ") + " (" + e.state + (e.confidence ? " " + Math.round(e.confidence * 100) + "%" : "") + ")";
   });
-  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 31.";
+  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 32.";
 }
 var heard = (r) => ib("list", "Mistakes", () => mistakes(r), { id: "mistakes" });
 function mistakes(r) {
@@ -1105,10 +1106,23 @@ var p3 = (n) => String(n).padStart(3, "0"), url = (s, a) => "https://everyayah.c
   let [s, a] = k.split(":");
   return [url(s, a), g];
 }), playing = null;
-function stopAudio() {
+function hush() {
+  audio.pause(), audio.removeAttribute("src"), audio.load();
+}
+audio.addEventListener("play", () => {
+  !playing && !audio.src.startsWith("data:") && hush();
+});
+if (navigator.mediaSession) for (let [k, f] of [["play", () => {
+  playing && audio.play().catch(() => {
+  });
+}], ["pause", () => stopAudio()], ["stop", () => stopAudio()]]) try {
+  navigator.mediaSession.setActionHandler(k, f);
+} catch {
+}
+function stopAudio(keep) {
   if (!playing) return;
   let q = playing;
-  playing = null, clearInterval(q.tick), audio.onended = audio.onerror = audio.onloadedmetadata = audio.onseeked = null, audio.muted = !1, audio.volume = 1, audio.pause(), q.g?.classList.remove("playing"), q.box?.classList.remove("say"), q.b && (q.b.innerHTML = q.face, q.b.classList.remove("lit")), restCover();
+  playing = null, clearInterval(q.tick), audio.onended = audio.onerror = audio.onloadedmetadata = audio.onseeked = null, audio.muted = !1, audio.volume = 1, keep === !0 ? audio.pause() : hush(), q.g?.classList.remove("playing"), q.box?.classList.remove("say"), q.b && (q.b.innerHTML = q.face, q.b.classList.remove("lit")), restCover();
 }
 var clock = {};
 function times(who = P.reciter) {
@@ -1166,8 +1180,10 @@ function play(list2, b, done, each) {
   times(who);
   let go = async () => {
     if (playing !== q) return;
-    if (audio.volume = 1, clearInterval(q.tick), q.g?.classList.remove("playing"), q.box?.classList.remove("say"), q.box = null, i >= list2.length)
-      return stopAudio(), done?.();
+    if (audio.volume = 1, clearInterval(q.tick), q.g?.classList.remove("playing"), q.box?.classList.remove("say"), q.box = null, i >= list2.length) {
+      stopAudio(!0), done?.(), playing || hush();
+      return;
+    }
     let [src, g, a, z] = list2[i];
     each?.(i), i++, q.g = g;
     let T = () => clock[who]?.now, at = g?.at, n = g?.list.length;

@@ -37,7 +37,7 @@ function goCard() {
   p.onfocus = () => p.select(); p.onkeydown = (e) => { if (e.key === "Enter") { p.blur(); shut(); go(); } };
   ask("Go to", "", [["Go", go, 1], ["Close"]]); $("card").querySelector("p").replaceWith(el("label", { className: "go" }, "Surah", s), el("label", { className: "go" }, "Juz", j), el("label", { className: "go" }, "Or type a page, 1 to 604", p));
 }
-const theme = () => { document.documentElement.dataset.theme = P.dark === "1" ? "dark" : "light"; };
+const theme = () => { const d = P.dark === "1"; document.documentElement.dataset.theme = d ? "dark" : "light"; document.querySelector("meta[name=theme-color]").content = d ? "#3a2923" : "#F6EEDD"; };
 function paintBar() {
   const pg = P.page, last = pageWord[pg] ?? flat.length, f = P.focus; NAV.juz = juz.filter((x) => x < last).length; NAV.next.disabled = pg >= 604; NAV.prev.disabled = pg <= 1;
   NAV.mid.textContent = names[flat[pageWord[pg - 1]].s - 1][0] + " · Page " + pg + " · Juz " + NAV.juz + " ▾"; save();
@@ -570,7 +570,12 @@ const p3 = (n) => String(n).padStart(3, "0"), url = (s, a) => "https://everyayah
 const slipUrls = (r) => { const k = new Set([...r.miss.keys(), ...r.hints].map((i) => r.words[i].s + ":" + r.words[i].a)), all = ayahUrls(); if (!k.size && S.free) r.words.slice(0, r.reached).forEach((w) => k.add(w.s + ":" + w.a)); return k.size ? all.filter((_, i) => k.has([...groups.keys()][i])) : all; };
 const ayahUrls = () => [...groups].map(([k, g]) => { const [s, a] = k.split(":"); return [url(s, a), g]; });
 let playing = null;
-function stopAudio() { if (!playing) return; const q = playing; playing = null; clearInterval(q.tick); audio.onended = audio.onerror = audio.onloadedmetadata = audio.onseeked = null; audio.muted = false; audio.volume = 1; audio.pause(); q.g?.classList.remove("playing"); q.box?.classList.remove("say"); if (q.b) { q.b.innerHTML = q.face; q.b.classList.remove("lit"); } restCover(); }
+/** Stop for good: with the recording unloaded, a car, Bluetooth or the lock screen has nothing left to start again. */
+function hush() { audio.pause(); audio.removeAttribute("src"); audio.load(); }
+audio.addEventListener("play", () => { if (!playing && !audio.src.startsWith("data:")) hush(); });
+if (navigator.mediaSession) for (const [k, f] of [["play", () => { if (playing) audio.play().catch(() => {}); }], ["pause", () => stopAudio()], ["stop", () => stopAudio()]]) try { navigator.mediaSession.setActionHandler(k, f); } catch { /* not on this browser */ }
+/** keep: the next page is about to play, so leave the sound open. */
+function stopAudio(keep) { if (!playing) return; const q = playing; playing = null; clearInterval(q.tick); audio.onended = audio.onerror = audio.onloadedmetadata = audio.onseeked = null; audio.muted = false; audio.volume = 1; keep === true ? audio.pause() : hush(); q.g?.classList.remove("playing"); q.box?.classList.remove("say"); if (q.b) { q.b.innerHTML = q.face; q.b.classList.remove("lit"); } restCover(); }
 /** When each word is said: [gap, length] per word, in 10 ms steps. One file per reciter, loaded the first time it is needed. */
 const clock = {};
 function times(who = P.reciter) {
@@ -597,7 +602,7 @@ function play(list, b, done, each) {
   if (resting()) spans.forEach((s) => s.classList.remove("hid")); // listening: read along
   const q = playing = { b, face: b?.innerHTML }; let i = 0; if (b?.classList.contains("ib")) { face(b, "stop", "Stop"); b.classList.add("lit"); } const who = P.reciter; times(who);
   const go = async () => {
-    if (playing !== q) return; audio.volume = 1; clearInterval(q.tick); q.g?.classList.remove("playing"); q.box?.classList.remove("say"); q.box = null; if (i >= list.length) { stopAudio(); return done?.(); }
+    if (playing !== q) return; audio.volume = 1; clearInterval(q.tick); q.g?.classList.remove("playing"); q.box?.classList.remove("say"); q.box = null; if (i >= list.length) { stopAudio(true); done?.(); if (!playing) hush(); return; }
     const [src, g, a, z] = list[i]; each?.(i); i++; q.g = g; const T = () => clock[who]?.now, at = g?.at, n = g?.list.length;
     if (g && !T()) g.classList.add("playing"); if (g) keepInView(g.list[a ?? 0]);
     const from = a ? Math.max(a ? T().to[at + a - 1] : 0, T().from[at + a] - 60) : 0, to = z !== undefined && z < n - 1 ? Math.min(T().to[at + z] + 140, Math.max(T().to[at + z], T().from[at + z + 1] - 20)) : Infinity;
