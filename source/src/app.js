@@ -29,21 +29,37 @@ const ayahOf = (w) => ({ surah: w.s, ayah: w.a }), looping = () => !!P.focus?.re
 function setFocus(r, name = rangeName(r), repeat = false, by) { P.focus = { from: r.from, to: r.to, name, repeat, by: by || (r.from.surah === r.to.surah ? "ayah" : "page") }; P.page = pageOf(r.from.surah, r.from.ayah); home(); }
 function clearFocus() { P.focus = null; home(); }
 /** Next and Back sit in the bottom row; the page and juz sit just above the text. */
-const NAV = { pg: 1, juz: 1, next: ib("left", "Next", () => turn(1), { id: "next", ariaLabel: "Next page" }), prev: ib("right", "Back", () => turn(-1), { id: "prev", ariaLabel: "Page before" }), mid: el("button", { id: "goto", ariaLabel: "Go to a page or juz", onclick: () => goCard() }) };
+const NAV = { pg: 1, juz: 1, next: ib("left", "Next", () => turn(1), { id: "next", ariaLabel: "Next page" }), prev: ib("right", "Back", () => turn(-1), { id: "prev", ariaLabel: "Page before" }), mid: el("button", { id: "goto", ariaLabel: "Go to a page or juz", onclick: (e) => { if (!P.focus) return goCard(); if (!e.target.closest("i")) return focusCard(); shutDrop(); clearFocus(); toast("Focus is off"); } }) };
 /** The list for jumping around: surahs, juz or pages, with a strip of numbers on the side to slide on. */
 function goCard(by = "Surah") {
-  shutPick(); if (playing) stopAudio(); const box = $("golist"), pageAt = (w) => pageWord.findLastIndex((x) => x <= w) + 1, end = (pageWord[P.page] ?? flat.length) - 1;
+  shutPick(); if (playing) stopAudio(); const pageAt = (w) => pageWord.findLastIndex((x) => x <= w) + 1, end = (pageWord[P.page] ?? flat.length) - 1;
   const surah = flat.slice(pageWord[P.page - 1], end + 1).find((w) => w.a === 1)?.s ?? flat[pageWord[P.page - 1]].s;
   const all = by === "Surah" ? names.map((n, k) => [k + 1, n[0], counts[k + 1] + " ayahs", pageOf(k + 1, 1)]) : by === "Juz" ? juz.map((w, k) => [k + 1, "Juz " + (k + 1), "Starts at " + names[flat[w].s - 1][0] + " " + flat[w].a, pageAt(w)]) : pageWord.slice(0, 604).map((w, k) => [k + 1, "Page " + (k + 1), names[flat[w].s - 1][0] + " " + flat[w].a, ""]);
   const now = (by === "Surah" ? surah : by === "Juz" ? NAV.juz : P.page) - 1, go = (n) => { shutList(); clean(true); goPage(n); };
-  const rows = all.map(([n, name, small, pg], k) => el("button", { className: "gr" + (k === now ? " on" : ""), onclick: () => go(pg || n) }, el("i", { textContent: n }), el("span", {}, name, el("small", { textContent: small })), el("u", { textContent: pg })));
-  const list = el("div", { className: "gl" }, ...(by === "Page" ? [el("form", { className: "gt", onsubmit: (e) => { e.preventDefault(); const v = +e.target.firstChild.value; if (v) go(v); } }, el("input", { id: "page", type: "number", inputMode: "numeric", min: 1, max: 604, placeholder: "Type a page, 1 to 604", ariaLabel: "Type a page" }), el("button", { textContent: "Go" }))] : []), ...rows);
+  const only = (n) => { const a = by === "Juz" ? flat[juz[n - 1]] : null, z = a && flat[(juz[n] ?? flat.length) - 1]; return by === "Surah" ? [{ from: { surah: n, ayah: 1 }, to: { surah: n, ayah: counts[n] } }, names[n - 1][0], "surah"] : a ? [{ from: ayahOf(a), to: ayahOf(z) }, "Juz " + n, "juz"] : [(({ from, to }) => ({ from, to }))(pageRange(n)), "Page " + n, "page"]; };
+  const mark = (n, name) => { const b = el("button", { className: "fo", ariaLabel: "Focus on " + name, title: "Focus on " + name, onclick: () => { const [x, nm, kind] = only(n); shutList(); setFocus(x, nm, false, kind); toast("Focus is on " + nm); } }); b.innerHTML = svg("focus"); return b; };
+  const rows = all.map(([n, name, small, pg], k) => el("div", { className: "gr" + (k === now ? " on" : "") }, el("button", { className: "gm", onclick: () => go(pg || n) }, el("i", { textContent: n }), el("span", {}, name, el("small", { textContent: small })), el("u", { textContent: pg })), mark(n, name)));
+  const list = el("div", { className: "gl" }, ...(by === "Page" ? [el("form", { className: "gt", onsubmit: (e) => { e.preventDefault(); const v = +e.target.firstChild.value; if (v) go(Math.min(604, Math.max(1, v))); } }, el("input", { id: "page", type: "number", inputMode: "numeric", min: 1, max: 604, placeholder: "Type a page, 1 to 604", ariaLabel: "Type a page" }), el("button", { textContent: "Go" }))] : []), ...rows);
   const step = Math.ceil(all.length / 24), marks = []; for (let k = 0; k < all.length - step / 2; k += step) marks.push(k ? Math.round(k / (step > 1 ? 5 : 1)) * (step > 1 ? 5 : 1) || 1 : 1); marks.push(all.length);
   const side = el("div", { className: "gs", ariaHidden: "true" }, ...[...new Set(marks)].map((x) => el("span", { textContent: x }))), to = (k) => rows[k].scrollIntoView({ block: "center", behavior: "instant" });
   const slide = (e) => { const b = side.getBoundingClientRect(); to(Math.round(Math.max(0, Math.min(1, (e.clientY - b.top) / b.height)) * (all.length - 1))); };
   side.onpointerdown = (e) => { side.setPointerCapture(e.pointerId); side.onpointermove = slide; slide(e); }; side.onpointerup = side.onpointercancel = () => { side.onpointermove = null; };
-  box.replaceChildren(el("div", { className: "gh" }, el("div", { className: "tabs" }, ...["Surah", "Juz", "Page"].map((t) => el("button", { className: t === by ? "on" : "", textContent: t, onclick: () => goCard(t) }))), el("button", { className: "x", ariaLabel: "Close", textContent: "✕", onclick: shutList })), list, side);
-  box.hidden = false; to(now);
+  sheetPage("List", el("div", { className: "gh" }, el("div", { className: "tabs" }, ...["Surah", "Juz", "Page"].map((t) => el("button", { className: t === by ? "on" : "", textContent: t, onclick: () => goCard(t) }))), el("button", { className: "x", ariaLabel: "Close", textContent: "✕", onclick: shutList })), el("button", { className: "ad rng", id: "focusrange", textContent: "Focus on a longer range", onclick: rangePage }), list, side);
+  to(now);
+}
+/** The Menu: a full page with tabs at the bottom. Without a tab name it is a page of its own. */
+function sheetPage(tab, ...k) {
+  shutDrop(); const box = $("golist"), tabs = [["List", "list", () => goCard()], ["Test me", "test", testCard], ["Saved", "saved", savedPage], ["Settings", "gear", settings]];
+  box.replaceChildren(...k, ...(tab ? [el("div", { className: "tb" }, ...tabs.map(([t, icon, fn]) => { const b = ib(icon, t, fn, { className: t === tab ? "on" : "" }); if (t === tab) b.setAttribute("aria-current", "page"); return b; }))] : [])); box.className = tab ? "tabbed" : ""; box.hidden = false;
+}
+/** A titled page inside the Menu. */
+const menuPage = (tab, title, ...k) => sheetPage(tab, el("div", { className: "pgx" }, el("div", { className: "pt" }, el("h3", { textContent: title }), el("button", { className: "x", ariaLabel: "Close", textContent: "✕", onclick: shutList })), ...k));
+const grp = (...k) => el("div", { className: "grp" }, ...k), lab2 = (t) => el("p", { className: "lab2", textContent: t });
+function savedPage() { const all = list(); menuPage("Saved", "Saved ranges", all.length ? grp(...all.map(savedRow)) : el("p", { className: "tip", textContent: "Nothing yet. Put Focus on something, turn Hide on and say it to the end. It gets saved here with the day to do it again." })); }
+function settings() {
+  const how = (on) => on ? "On: pages move up and down" : "Off: swipe pages sideways", roll = toggle("Scroll up and down", how(P.scroll === "1"), P.scroll === "1", (on) => { roll.querySelector("small").textContent = how(on); setScroll(on); }, "scroll");
+  const who = () => RECITERS.find(([v]) => v === P.reciter)[1], voices = el("div", { hidden: true }), voice = opt("Voice", "", () => { voices.hidden = !voices.hidden; paint1(); }), paint1 = () => { voice.lastChild.textContent = who() + (voices.hidden ? " ▾" : " ▴"); voices.replaceChildren(...RECITERS.map(([v, t]) => opt(t, v === P.reciter ? "✓" : "", () => { if (playing) stopAudio(); P.reciter = v; save(); times(); voices.hidden = true; paint1(); }))); }; voice.id = "voice"; paint1();
+  menuPage("Settings", "Settings", lab2("Reciter"), grp(voice, voices, toggle("Reciter goes first", "He says an ayah, then you", P.first === "1", (on) => { P.first = on ? "1" : "0"; save(); if (!resting()) home(); }, "first")), lab2("Page"), grp(toggle("Dark page", "Easier at night", P.dark === "1", (on) => { P.dark = on ? "1" : "0"; save(); theme(); }, "dark"), roll), lab2("Help"), grp(opt("Show me around", "›", () => { shutList(); tour(0); }), opt("About the app", "›", () => { shutList(); about(); })));
 }
 function shutList() { $("golist").hidden = true; $("golist").replaceChildren(); }
 /* The two bars float over the page. bare: they are away and only the page shows, with a small Start (or Stop) in the corner. */
@@ -59,10 +75,9 @@ function open2() { const c = document.body.classList; if (c.contains("rest") && 
 const theme = () => { const d = P.dark === "1"; document.documentElement.dataset.theme = d ? "dark" : "light"; document.querySelector("meta[name=theme-color]").content = d ? "#3a2923" : "#F6EEDD"; };
 function paintBar() {
   const pg = P.page, last = pageWord[pg] ?? flat.length, f = P.focus; NAV.juz = juz.filter((x) => x < last).length; NAV.next.disabled = pg >= 604; NAV.prev.disabled = pg <= 1;
-  NAV.mid.textContent = names[flat[pageWord[pg - 1]].s - 1][0] + " · Page " + pg + " · Juz " + NAV.juz + " ▾"; save();
-  for (const [id, on] of [["tHide", P.hide === "1"], ["tFirst", P.first === "1"], ["tFocus", !!f]]) $(id).setAttribute("aria-pressed", on);
-  $("fbar").hidden = !f && !aiming; if (aiming) $("fbar").replaceChildren(el("span", { id: "aimtext" }, el("b", { textContent: "Tap the ayah" }), " you want in parts"), el("button", { className: "x", ariaLabel: "Never mind", textContent: "✕", onclick: () => aim(false) }));
-  else if (f) $("fbar").replaceChildren(el("span", {}, el("b", { textContent: f.name }), f.repeat ? " · repeating" : ""), ...(pagePart(pg) ? [] : [el("button", { id: "backto", textContent: "Back to it", onclick: () => goPage(pageOf(f.from.surah, f.from.ayah)) })]), el("button", { id: "unfocus", className: "x", ariaLabel: "Turn focus off", textContent: "✕", onclick: clearFocus }));
+  NAV.mid.textContent = names[flat[pageWord[pg - 1]].s - 1][0] + " · Page " + pg + " · Juz " + NAV.juz; save(); if (f) NAV.mid.replaceChildren(el("b", { textContent: f.name }), f.repeat ? " · repeating" : "", el("i", { textContent: "✕" })); NAV.mid.classList.toggle("on", !!f);
+  for (const [id, on] of [["tHide", P.hide === "1"]]) $(id).setAttribute("aria-pressed", on);
+  $("fbar").hidden = !aiming; if (aiming) $("fbar").replaceChildren(el("span", { id: "aimtext" }, el("b", { textContent: "Tap the ayah" }), " you want in parts"), el("button", { className: "x", ariaLabel: "Never mind", textContent: "✕", onclick: () => aim(false) }));
 }
 /** Show another mushaf page. Looking around never changes the focus. dir: 1 = the next page, sliding in from the left. from: how far a finger already dragged it. */
 function goPage(n, dir = 0, from = 0) { shutPick();
@@ -107,7 +122,12 @@ addEventListener("scroll", rolled, { passive: true });
 new ResizeObserver(() => document.documentElement.style.setProperty("--bh", $("bar").offsetHeight + "px")).observe($("bar"));
 function setScroll(on) { P.scroll = on ? "1" : "0"; save(); document.body.classList.toggle("scrolly", on); if (!resting()) return; if (on) near(); else { noNear(); scrollTo(0, 0); } }
 let soon;
-const restBar = () => [el("div", { className: "where" }, NAV.mid, el("button", { id: "fold", ariaLabel: "Hide the buttons", title: "Hide the buttons", onclick: () => clean(true) })), bi(NAV.next, ib("hear", "Listen", listen, { id: "listen" }), ib("mic", "Start", begin, { id: "start", className: "main" }), ib("test", "Test me", testCard, { id: "test" }), NAV.prev)];
+/** Listen: tap to play, hold to pick another reciter. */
+function listenBtn() {
+  const b = ib("hear", "Listen", () => { if (held) { held = false; return; } listen(); }, { id: "listen" }); let t, held = false;
+  b.onpointerdown = () => { held = false; if (!playing) t = setTimeout(() => { held = true; reciterMenu(b); }, 450); }; b.onpointerup = b.onpointerleave = b.onpointercancel = () => clearTimeout(t); b.oncontextmenu = (e) => e.preventDefault(); return b;
+}
+const restBar = () => [bi(NAV.next, listenBtn(), ib("mic", "Start", begin, { id: "start", className: "main" }), ib("cal", "Revision", revision, { id: "revision" }), NAV.prev)];
 /** Resting: the text is showing, nothing is running. */
 function home() { shutPick(); if (RV) { shutPop(); P.hide = RV.pile === "new" || RV.look ? "0" : "1"; }
   const r = pagePart(P.page); open("mic", r || pageRange(P.page), !r); paintBar(); status("");
@@ -142,39 +162,34 @@ document.addEventListener("pointerdown", (e) => { if (dropFor && !$("drop").cont
 /** A row with an on and off switch. */
 function toggle(label, note, on, fn, id) { const b = el("button", { className: "sr", id: id || "", onclick: () => { on = !on; b.setAttribute("aria-checked", on); fn(on); } }, el("span", {}, label, el("small", { textContent: note })), el("i")); b.setAttribute("role", "switch"); b.setAttribute("aria-checked", on); return b; }
 const opt = (text, mark, fn) => el("button", { className: "opt" + (mark === "✓" ? " on" : ""), onclick: fn }, el("span", { textContent: text }), el("span", { textContent: mark }));
-function menu() {
-  const all = list(), box = el("div", { className: "saved", hidden: true }), more = opt("Saved ranges", all.length ? all.length + " ▾" : "▾", () => { box.hidden = !box.hidden; more.setAttribute("aria-expanded", !box.hidden); }); more.id = "savedrow"; more.setAttribute("aria-expanded", "false");
-  box.append(...(all.length ? all.map(savedRow) : [el("p", { textContent: "Nothing yet. Set a focus, turn Hide on and say it to the end. It gets saved here with the day to do it again." })]));
-  const how = (on) => on ? "On: pages move up and down" : "Off: swipe pages sideways", roll = toggle("Scroll up and down", how(scrolly()), scrolly(), (on) => { roll.querySelector("small").textContent = how(on); setScroll(on); }, "scroll");
-  drop($("bMenu"), 290, el("button", { className: "opt rv", id: "revision", onclick: revision }, el("span", { textContent: "Revision" }), el("span", { textContent: "›" })), more, box, opt("Show me around", "›", () => tour(0)), opt("About the app", "›", () => { shutDrop(); about(); }),
-    el("div", { className: "sets" }, toggle("Dark page", "Easier at night", P.dark === "1", (on) => { P.dark = on ? "1" : "0"; save(); theme(); }, "dark"), roll));
-}
 /** Tap the name to work on it. ✕ takes it off, with a way back while the menu is open. */
 function savedRow(e) {
   const key = Object.keys(db.ranges).find((k) => db.ranges[k] === e), name = rangeName(e.range), row = el("div", { className: "sv" }), on = P.focus && P.focus.name === name;
-  const full = () => row.replaceChildren(el("button", { className: "nm" + (on ? " on" : ""), onclick: () => { shutDrop(); setFocus(e.range); } }, el("span", { textContent: name }), el("small", { textContent: (e.due <= day() ? "Due today" : "Due " + when(e.due).replace("Tomorrow", "tomorrow")) + (e.misses ? " · " + plural(e.misses, "mistake") : "") })), el("button", { className: "del", ariaLabel: "Delete " + name, textContent: "✕", onclick: () => { delete db.ranges[key]; save(); gone(); dues(); } }));
+  const full = () => row.replaceChildren(el("button", { className: "nm" + (on ? " on" : ""), onclick: () => { shutList(); setFocus(e.range); } }, el("span", { textContent: name }), el("small", { textContent: (e.due <= day() ? "Due today" : "Due " + when(e.due).replace("Tomorrow", "tomorrow")) + (e.misses ? " · " + plural(e.misses, "mistake") : "") })), el("button", { className: "del", ariaLabel: "Delete " + name, textContent: "✕", onclick: () => { delete db.ranges[key]; save(); gone(); dues(); } }));
   const gone = () => row.replaceChildren(el("span", { className: "nm", textContent: "Deleted" }), el("button", { className: "undo", textContent: "Undo", onclick: () => { db.ranges[key] = e; save(); full(); dues(); } }));
   full(); return row;
 }
 const about = () => ask("About the app", "Version " + VERSION + ". Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
 function reciterMenu(at) {
   const names5 = () => RECITERS.map(([v, t]) => opt(t, v === P.reciter ? "✓" : "", () => { if (playing) stopAudio(); P.reciter = v; save(); times(); list.replaceChildren(...names5()); })), list = el("div", {}, ...names5());
-  drop(RV ? at : $("tFirst"), 290, ...(RV ? [] : [toggle("Reciter goes first", "He says an ayah, then you", P.first === "1", (on) => { P.first = on ? "1" : "0"; paintBar(); if (!resting()) home(); }, "first")]), list);
+  drop(at, 290, list);
+}
+/** Focus is on: turn it off, go back to it, or make it start over after each round. */
+function focusCard() {
+  const f = P.focus, away = !pagePart(P.page); if (!resting()) return clearFocus();
+  drop(NAV.mid, 300, ...(away ? [opt("Back to " + f.name, "›", () => { shutDrop(); goPage(pageOf(f.from.surah, f.from.ayah)); })] : []), opt("Turn Focus off", "✕", () => { shutDrop(); clearFocus(); }), el("div", { className: "sets" }, toggle("Repeat it", "Starts over after each round", !!f.repeat, (on) => { f.repeat = on; paintBar(); }, "repeat")));
 }
 /** Where the pickers start: the focus, or the page on screen. */
 function pickFrom() {
   const f = P.focus, r = f || pageRange(P.page), one = r.from.surah === r.to.surah, p1 = pageOf(r.from.surah, r.from.ayah), p2 = pageOf(r.to.surah, r.to.ayah), at = (x) => juz.filter((w) => w <= x).length, j1 = at(wordAt(r.from.surah, r.from.ayah)), j2 = at(lastWord(r.to));
   return { by: f?.by || "ayah", juz: Array.from({ length: j2 - j1 + 1 }, (_, i) => j1 + i), s1: r.from.surah, s2: r.to.surah, p1, p2, s: r.from.surah, a1: r.from.ayah, a2: one ? r.to.ayah : counts[r.from.surah] };
 }
-function focusMenu() {
-  if (dropFor === $("tFocus")) return shutDrop(); if (!resting()) home();
-  if (P.focus) { clearFocus(); return toast("Focus is off"); } // on already: one tap turns it off, the next one opens the picker
-  const T = pickFrom(); let repeat = looping();
-  const go = el("button", { className: "big", id: "gofocus", textContent: "Focus on this" });
-  const k = picker(T, () => { const js = T.juz, gap = T.by === "juz" && js.length && js.at(-1) - js[0] !== js.length - 1; go.disabled = (T.by === "juz" && !js.length) || gap; go.textContent = gap ? "Pick juz that are side by side" : "Focus on this"; });
-  const use = () => { const [rs, name] = k.chosen(); return [{ from: rs[0].from, to: rs.at(-1).to }, name, repeat, T.by]; };
-  go.onclick = () => { shutDrop(); setFocus(...use()); };
-  drop($("tFocus"), 370, el("div", { className: "dh" }, "Focus on"), el("p", { className: "why", textContent: "Start and Listen will stay on what you pick." }), k.tabs, k.body, toggle("Repeat it", "Starts over after each round", repeat, (on) => { repeat = on; }, "repeat"), go); k.show();
+/** Focus on more than one surah, juz or page. */
+function rangePage() {
+  const T = pickFrom(); let repeat = looping(); if (T.by === "ayah") T.by = "page";
+  const go = el("button", { className: "big", id: "gofocus", textContent: "Focus on this" }), k = picker(T, () => { const js = T.juz, gap = T.by === "juz" && js.length && js.at(-1) - js[0] !== js.length - 1; go.disabled = (T.by === "juz" && !js.length) || gap; go.textContent = gap ? "Pick juz that are side by side" : "Focus on this"; });
+  go.onclick = () => { const [rs, name] = k.chosen(); shutList(); setFocus({ from: rs[0].from, to: rs.at(-1).to }, name, repeat, T.by); };
+  menuPage("List", "Focus on", el("p", { className: "sub", textContent: "Start and Listen will stay on what you pick." }), grp(el("div", { className: "tst" }, k.tabs, k.body, toggle("Repeat it", "Starts over after each round", repeat, (on) => { repeat = on; }, "repeat"), go))); k.show();
 }
 /** The ayahs with a slip become the focus. Slips far apart are offered one group at a time. */
 function focusMistakes(r) {
@@ -188,10 +203,9 @@ const TOUR = [["", "As-salamu alaykum", "Recite the Quran out loud, and the app 
   ["start", "Start", "Press this and recite from anywhere. It finds your page, follows each word, and marks mistakes in red."],
   ["tHide", "Hide", "Covers the words. They show up as you say them, so you can test your memory."],
   ["listen", "Listen", "The reciter recites the page, and a box follows his voice."],
-  ["tFirst", "Reciter", "Let him say each ayah first, then you. You also pick his voice here."],
-  ["tParts", "Parts", "For a long ayah. Press it, tap the ayah, and learn it piece by piece."],
-  ["tFocus", "Focus", "Pick a range, like a few ayahs, a surah or a juz. Start and Listen stay on it."],
-  ["test", "Test me", "Gives you random spots. You carry on from there."],
+  ["revision", "Revision", "Keeps what you memorized. It gives you a few pages to go over every day."],
+  ["ayah", "Tap an ayah", "Listen to it, stay on it, or learn it in parts. Tap a second ayah to pick a range."],
+  ["bMenu", "Menu", "Find a surah, a juz or a page. Test me, your saved ranges and the settings are here too."],
   ["", "Your turn", "Your phone will ask to use the mic. Say yes, so the app can hear you. Your voice stays on your phone."]];
 let tourAt = -1;
 function tour(i) {
@@ -202,7 +216,7 @@ function tour(i) {
   else if (last) b.append(btn("wide", "Try it with Al-Fatiha", () => { tour(-1); P.first = "0"; setFocus({ from: { surah: 1, ayah: 1 }, to: { surah: 1, ayah: 7 } }, "Al-Faatiha"); begin(); }), btn("lk", "Not now", () => tour(-1)));
   else b.append(el("div", { className: "ft" }, btn("", "Skip", () => tour(-1)), el("div", { className: "dots" }, ...TOUR.slice(1, -1).map((_, k) => el("i", { className: k + 1 === i ? "on" : "" }))), btn("nx", "Next", () => tour(i + 1))));
   b.setAttribute("role", "dialog"); b.setAttribute("aria-label", title);
-  if (id) { const r = $(id).getBoundingClientRect(), up = r.top < innerHeight / 2, W = Math.min(innerWidth - 32, 420), x = Math.max(16, Math.min(innerWidth - W - 16, r.left + r.width / 2 - W / 2)); hole.style.cssText = "left:" + (r.left - 5) + "px;top:" + (r.top - 4) + "px;width:" + (r.width + 10) + "px;height:" + (r.height + 8) + "px"; b.classList.add(up ? "up" : "dn"); b.style.cssText = "left:" + x + "px;width:" + W + "px;--ar:" + (r.left + r.width / 2 - x - 8) + "px;" + (up ? "top:" + (r.bottom + 18) : "bottom:" + (innerHeight - r.top + 18)) + "px"; }
+  if (id) { const r = (id === "ayah" ? spans[Math.min(spans.length - 1, 12)].closest(".ln") : $(id)).getBoundingClientRect(), up = r.top < innerHeight / 2, W = Math.min(innerWidth - 32, 420), x = Math.max(16, Math.min(innerWidth - W - 16, r.left + r.width / 2 - W / 2)); hole.style.cssText = "left:" + (r.left - 5) + "px;top:" + (r.top - 4) + "px;width:" + (r.width + 10) + "px;height:" + (r.height + 8) + "px"; b.classList.add(up ? "up" : "dn"); b.style.cssText = "left:" + x + "px;width:" + W + "px;--ar:" + (r.left + r.width / 2 - x - 8) + "px;" + (up ? "top:" + (r.bottom + 18) : "bottom:" + (innerHeight - r.top + 18)) + "px"; }
   t.className = id ? "" : "full"; t.replaceChildren(...(id ? [hole] : []), b); t.hidden = false; b.tabIndex = -1; b.focus({ preventScroll: true });
 }
 addEventListener("resize", () => { if (tourAt > 0) tour(tourAt); });
@@ -231,7 +245,7 @@ function draw() {
 function pageEl(p, start, end, keep) {
     let at = pageWord[p - 1]; const frame = el("div", { className: "frame" }), top = flat[at];
     for (const l of lines[p - 1]) {
-      if (l === "b") { frame.append(el("div", { className: "ln mid", textContent: ayahWords(1, 1).join(" ") })); continue; }
+      if (l === "b") { frame.append(el("div", { className: "ln mid bsm", textContent: ayahWords(1, 1).join(" ") })); continue; }
       if (typeof l === "string") { frame.append(el("div", { className: "ln sname" }, el("b", { textContent: names[+l.slice(1) - 1][1] }))); continue; }
       const [n, kind] = Array.isArray(l) ? l : [l, 0], ln = el("div", { className: "ln" + (kind === 1 ? " mid" : "") }); if (kind > 1) ln.style.setProperty("--k", kind);
       for (const stop = at + n; at < stop; at++) {
@@ -244,7 +258,7 @@ function pageEl(p, start, end, keep) {
       }
       frame.append(ln);
     }
-    return el("section", { className: "pg" + (p < 3 ? " open" : "") }, el("div", { className: "ph" }, el("span", { textContent: names[top.s - 1][1] }), el("span", { textContent: "الجُزۡءُ " + digits(juz.filter((x) => x <= pageWord[p - 1]).length) })), el("div", { className: "sprig" }), frame, el("div", { className: "pn" }, el("b", { textContent: digits(p) })));
+    return el("section", { className: "pg" + (p < 3 ? " open" : "") }, el("div", { className: "ph", dir: "ltr", lang: "en" }, el("span", { textContent: "Juz " + juz.filter((x) => x <= pageWord[p - 1]).length }), el("span", { textContent: names[top.s - 1][0] })), el("div", { className: "sprig" }), frame, el("div", { className: "pn" }, el("b", { textContent: digits(p) })));
 }
 /** An ayah runs over several lines, so it is handled as a list of words. */
 const group = (at) => { const list = []; return { list, at, classList: { add: (c) => list.forEach((x) => x.classList.add(c)), remove: (c) => list.forEach((x) => x.classList.remove(c)) }, scrollIntoView: () => list[0].scrollIntoView({ block: "center", behavior: "smooth" }) }; };
@@ -488,13 +502,13 @@ function picker(T, note) {
   return { tabs, body, chosen, show };
 }
 function testCard() {
-  if (dropFor === $("test")) return shutDrop(); if (playing) stopAudio();
+  if (playing) stopAudio(); shutPick();
   const T = { ...(P.focus ? {} : P.test), ...Object.fromEntries(Object.entries(pickFrom()).filter(([k]) => P.focus || !P.test || /^(s|a1|a2)$/.test(k))) }; if (!P.focus && !P.test) T.by = "juz"; let n = P.spots || 5;
   const go = el("button", { className: "big", id: "gotest" }), many = el("div", { className: "tabs" });
   const k = picker(T, () => { const none = T.by === "juz" && !T.juz.length; go.disabled = none; go.textContent = none ? "Tap at least one juz" : "Test " + k.chosen()[1]; });
   const count = () => many.replaceChildren(...[5, 10, 20].map((x) => el("button", { className: x === n ? "on" : "", ariaPressed: String(x === n), textContent: x, onclick: () => { n = P.spots = x; save(); count(); } }))); count();
-  go.onclick = () => { const [rs, name] = k.chosen(); if (!P.focus) P.test = { by: T.by, juz: T.juz, s1: T.s1, s2: T.s2, p1: T.p1, p2: T.p2 }; save(); shutDrop(); startTest(rs, name); };
-  drop($("test"), 370, k.tabs, k.body, el("div", { className: "many" }, "Random spots", many), go); k.show();
+  go.onclick = () => { const [rs, name] = k.chosen(); if (!P.focus) P.test = { by: T.by, juz: T.juz, s1: T.s1, s2: T.s2, p1: T.p1, p2: T.p2 }; save(); shutList(); startTest(rs, name); };
+  menuPage("Test me", "Test me", grp(el("div", { className: "tst" }, k.tabs, k.body, el("div", { className: "many" }, "Random spots", many), go))); k.show();
 }
 /** 1,2,3,5 -> "1 to 3, 5" */
 function runs(a) { const o = []; for (const x of a) { const l = o.at(-1); if (l && l[1] === x - 1) l[1] = x; else o.push([x, x]); } return o.map(([x, y]) => x === y ? x : y === x + 1 ? x + ", " + y : x + " to " + y).join(", "); }
@@ -754,7 +768,7 @@ function partReview(r) { S.from = null; if (r.cur < 0) { S.rounds.pop(); S.round
 /* ---------- tap an ayah: a small card says what you can do with it ---------- */
 let picked = null, aiming = false;
 /** Parts, on top: the next ayah tapped opens in parts. Turning the page to find it is fine. */
-function aim(on) { if (aiming === on) return; aiming = on; document.body.classList.toggle("aiming", on); $("tParts").setAttribute("aria-expanded", on); paintBar(); }
+function aim(on) { if (aiming === on) return; aiming = on; document.body.classList.toggle("aiming", on); paintBar(); }
 function partsPick() { if (picked && picked.a === picked.b) { const o = ayahOf(picked.a); shutPick(); return partStart({ from: o, to: o }); } shutPick(); shutDrop(); if (aiming) return aim(false); if (!resting() || playing) { stopAudio(); home(); } aim(true); }
 const akey = (w) => w.s * 1000 + w.a;
 /** Listen on a picked ayah or range: the card closes so nothing covers the page, the ayahs stay lit, and the bottom bar holds Close, Listen and Repeat. */
@@ -786,7 +800,7 @@ function pick(t) {
       ...(one ? [tile("parts", "Parts", "Learn it in pieces", () => { shutPick(); partStart(r); }, "pickparts")] : [])));
   sh.hidden = false; document.body.classList.add("picking"); const d = $("dock").getBoundingClientRect().top, y = sp.getBoundingClientRect(); sh.style.cssText = y.bottom > d - sh.offsetHeight - 16 && y.top > innerHeight / 2 ? "top:10px" : "bottom:" + (innerHeight - d + 10) + "px";
 }
-document.addEventListener("pointerdown", (e) => { if (picked && !e.target.closest("#sheet,#mushaf,#tParts" + (ranging ? ",#dock" : ""))) shutPick(); if (aiming && e.target.closest("#start,#listen,#test,#tFocus,#bMenu,#rounds")) aim(false); });
+document.addEventListener("pointerdown", (e) => { if (picked && !e.target.closest("#sheet,#mushaf" + (ranging ? ",#dock" : ""))) shutPick(); if (aiming && e.target.closest("#start,#listen,#bMenu,#rounds")) aim(false); });
 
 /* ---------- taps on the page ---------- */
 let lastTap = 0, foldTap = false; document.addEventListener("pointerdown", () => { foldTap = !!dropFor; }, true); // a tap that closes a menu does only that
@@ -825,9 +839,17 @@ let RV = null; // { pile, i, look, mark }: where they are right now. Everything 
 const PILES = ["new", "recent", "old"], TITLE = { new: "New", recent: "Recent", old: "Old" }, rev = () => db.rev;
 const listOf = (k) => k === "new" ? (rev().page && !rev().paused ? [rev().page] : []) : rev().day[k].list, doneWith = (k) => k === "new" ? rev().day.newDone || !listOf("new").length : rev().day[k].state === "done" || !listOf(k).length;
 const pg1 = () => listOf(RV.pile)[RV.i], halfName = () => rev().half ? (rev().part === 2 ? ", bottom half" : ", top half") : "";
-function revision() { shutDrop(); if (!rev()?.set) return setup(1); enterRev(); }
-function enterRev() {
-  stopAll(); aim(false); clean(false); const r = rev(); r.back ??= { page: P.page, focus: P.focus || null, hide: P.hide, first: P.first }; P.first = "0"; RV = { pile: "new", i: 0 }; document.body.classList.add("rev"); document.body.classList.remove("scrolly"); startDay(r, day()); save(); nextPile();
+/** Revision opens on what there is to do today. The first time it says what it is. */
+function revision() {
+  shutDrop(); shutPick(); if (playing) stopAudio(); const r = rev(), card = (mark, name, text, cls, fn) => { const i = el("i", { className: cls === "done" ? "d" : "" }); if (cls === "done") i.innerHTML = svg("ok"); else i.textContent = mark; return el("button", { className: "tc" + (cls === "now" ? " on" : ""), onclick: fn }, i, el("span", {}, el("b", { textContent: name }), el("small", { textContent: text }))); };
+  if (!r?.set) return menuPage(null, "Revision", el("p", { className: "sub", textContent: "Keep what you memorized, a few pages a day." }), card(1, "New", "The page you are learning now"), card(5, "Recent", "The pages right before it, every day"), card(3, "Old", "The rest, a few at a time, in order"), el("button", { className: "big", id: "revgo", textContent: "Set up my plan", onclick: () => setup(1) }));
+  startDay(r, day()); save(); const left = (k) => r.day[k].list.filter((p) => r.day[k].state === "go" ? !r.day[k].seen[p] : r.day[k].marks[p] && !r.day[k].fixed[p]), first = PILES.find((k) => !doneWith(k)), all = PILES.reduce((n, k) => n + listOf(k).length, 0), open1 = (k) => () => { shutList(); enterRev(k); };
+  const row = (k) => { const done = doneWith(k), l = left(k), d = r.day[k]; return card(done ? "" : l.length || d.list.length, TITLE[k], done ? sayList(d.list) : d.state === "fix" ? sayList(l) + " to fix" : !l.length ? "Check how they went" : l.length < d.list.length ? sayList(l) + (l.length > 1 ? " are left" : " is left") : sayList(l), done ? "done" : k === first ? "now" : "", open1(k)); };
+  const fresh = !r.page ? [] : [r.paused ? card("–", "New", "Paused", "", open1("new")) : card(1, "New", "Page " + r.page + halfName() + (r.ready && r.ready !== day() ? ". Did your teacher pass it?" : r.day.newDone ? r.ready ? ", ready for class" : ", not ready yet" : ""), r.day.newDone ? "done" : first === "new" ? "now" : "", open1("new"))], go = daysAround(r);
+  menuPage(null, first ? "Today" : "All done for today", el("p", { className: "sub", textContent: plural(all, "page") + "." + (go ? " About " + plural(go, "day") + " to go through all your old pages." : "") }), ...fresh, ...["recent", "old"].filter((k) => listOf(k).length).map(row), el("button", { className: "big", id: "revgo", textContent: !first ? "See tomorrow" : PILES.some((k) => listOf(k).length && doneWith(k)) || left(first === "new" ? "recent" : first).length < (r.day[first]?.list.length ?? 0) ? "Carry on" : "Start", onclick: open1() }), el("button", { className: "plain", textContent: "Change my plan", onclick: () => setup(1) }));
+}
+function enterRev(k) {
+  stopAll(); aim(false); clean(false); const r = rev(); r.back ??= { page: P.page, focus: P.focus || null, hide: P.hide, first: P.first }; P.first = "0"; RV = { pile: "new", i: 0 }; document.body.classList.add("rev"); document.body.classList.remove("scrolly"); startDay(r, day()); save(); if (k === "new" && r.paused) { nextPile(); return unpausePop(); } k ? openPile(k) : nextPile();
 }
 /** Back to the normal page, just as they left it. */
 function putBack() { const b = db.rev?.back; if (!b) return; Object.assign(P, b); delete db.rev.back; save(); }
@@ -861,9 +883,7 @@ function paintRow() {
 /** The bottom row: Next, Start and Back. New also has Listen and Parts, to learn the page with. */
 function revBar() {
   paintRow(); NAV.next.disabled = false; NAV.prev.disabled = RV.i <= 0; const start = ib("mic", "Start", revStart, { id: "start", className: "main" }); if (RV.pile !== "new") return bi(NAV.next, start, NAV.prev);
-  const hear = ib("hear", "Listen", () => { if (held) { held = false; return; } listen(); }, { id: "listen" }); let t, held = false; // hold it to change the reciter
-  hear.onpointerdown = () => { held = false; if (!playing) t = setTimeout(() => { held = true; reciterMenu(hear); }, 450); }; hear.onpointerup = hear.onpointerleave = hear.onpointercancel = () => clearTimeout(t); hear.oncontextmenu = (e) => e.preventDefault();
-  return bi(NAV.next, hear, start, ib("parts", "Parts", partsPick, { id: "rparts" }), NAV.prev);
+  return bi(NAV.next, listenBtn(), start, ib("parts", "Parts", partsPick, { id: "rparts" }), NAV.prev);
 }
 function revStart() { shutPop(); P.hide = "1"; begin(); }
 const seeIt = () => { const d = rev().day[RV.pile]; if (d) { d.seen[pg1()] = 1; save(); } };
@@ -907,7 +927,7 @@ function setup(step, D) {
   D ??= r?.set ? { page: r.page, half: r.half, known: r.known.map((k) => ({ ...k })), learned: [...(r.learned || [])], recent: r.recent, old: r.old, at: r.at, last: r.last, was: r.page, part: r.part } : { page: P.page, half: false, known: [], learned: [], recent: 5, old: 3, at: 0, last: 0 };
   const num = (label, value, fn) => el("input", { type: "number", inputMode: "numeric", min: 1, max: 604, ariaLabel: label, value, onfocus: (e) => e.target.select(), oninput: (e) => fn(Math.min(604, Math.max(1, Math.round(+e.target.value) || 1))) });
   const tabs = (opts, now, fn) => el("div", { className: "tabs" }, ...opts.map(([k, t]) => el("button", { className: k === now ? "on" : "", textContent: t, onclick: () => fn(k) }))), line = (t, ...x) => el("div", { className: "rw" }, el("span", {}, t), ...x), go = (t, fn, off) => el("button", { className: "big", id: "sgo", textContent: t, onclick: fn, disabled: !!off });
-  const put = (title, ...k) => { const b = k.pop(); box.replaceChildren(el("div", { className: "gh" }, step > 1 ? el("button", { className: "back", textContent: "Back", onclick: () => setup(step - 1, D) }) : el("span", { className: "back" }), el("b", { textContent: step + " of 3" }), el("button", { className: "x", ariaLabel: "Close", textContent: "✕", onclick: shutList })), el("div", { className: "su" }, el("h3", { textContent: title }), ...k.filter(Boolean)), el("div", { className: "sf" }, b)); box.hidden = false; };
+  const put = (title, ...k) => { const b = k.pop(); box.replaceChildren(el("div", { className: "gh" }, step > 1 ? el("button", { className: "back", textContent: "Back", onclick: () => setup(step - 1, D) }) : el("span", { className: "back" }), el("b", { textContent: step + " of 3" }), el("button", { className: "x", ariaLabel: "Close", textContent: "✕", onclick: shutList })), el("div", { className: "su" }, el("h3", { textContent: title }), ...k.filter(Boolean)), el("div", { className: "sf" }, b)); box.className = ""; box.hidden = false; };
   const tmp = () => ({ ...D, need: [], known: D.known, page: D.page });
   if (step === 1) {
     const who = el("small"), name = () => { who.textContent = names[flat[pageWord[(D.page || 1) - 1]].s - 1][0]; }; if (D.page) name();
@@ -937,6 +957,7 @@ function setup(step, D) {
 
 async function boot() {
   $("quick").onclick = () => { if (playing) return stopAudio(); clean(false); if (RV) return revStart(); begin(); }; new ResizeObserver(() => document.documentElement.style.setProperty("--dh", $("dock").offsetHeight + "px")).observe($("dock"));
+  $("mid").replaceWith(NAV.mid);
   try { await loadData(); } catch (e) { console.error(e); $("status").textContent = "The Quran text didn't load. Check your internet and reload."; return; }
   // Turn pages like a real mushaf: the page follows the finger. Dragging to the right brings the next page. Never while reciting.
   const m = $("mushaf"); let g = null;
@@ -954,7 +975,7 @@ async function boot() {
   };
   m.addEventListener("touchend", () => letGo(true), { passive: true }); m.addEventListener("touchcancel", () => letGo(false), { passive: true });
   document.addEventListener("keydown", (e) => { if (/^(INPUT|SELECT)$/.test(e.target.tagName) || e.altKey || e.metaKey || e.ctrlKey || !$("veil").hidden || !$("golist").hidden || dropFor || busy()) return; if (e.key === "ArrowLeft") turn(1); if (e.key === "ArrowRight") turn(-1); });
-  for (const [id, icon, label, fn] of [["tHide", "hide", "Hide", flipHide], ["tFirst", "first", "Reciter", reciterMenu], ["tParts", "parts", "Parts", partsPick], ["tFocus", "focus", "Focus", focusMenu], ["bMenu", "menu", "Menu", menu]]) { face($(id), icon, label); $(id).onclick = fn; }
+  for (const [id, icon, label, fn] of [["tHide", "hide", "Hide", flipHide], ["bMenu", "menu", "Menu", () => goCard()]]) { face($(id), icon, label); $(id).onclick = fn; }
   // On a phone, leaving the page ends the round. On a computer another window may just be on top, so keep listening.
   document.addEventListener("visibilitychange", () => { if (!matchMedia("(pointer: coarse)").matches) return; if (document.hidden && S?.mic && S.round && !S.round.done) finish().then(() => S && pause()); else if (document.hidden && S?.mic) { if (S.engine) pause(); } });
   if (P.v !== 25) { P.v = 25; P.hide = P.first = "0"; if (P.by === "ayah" && P.surah) P.page = pageOf(P.surah, P.from || 1); for (const k of ["vowels", "loop", "mode", "by", "surah", "from", "to"]) delete P[k]; } // from here on the app opens as a free page

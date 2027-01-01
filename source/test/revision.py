@@ -12,7 +12,7 @@ try:
     def P(t): g.wait_for_timeout(120); print(t,"|",g.inner_text("#rbar").replace("\n"," ") if g.is_visible("#rbar") else "-","| dock:",g.inner_text("#dock").replace("\n"," ")[:70],"| pop:",g.inner_text("#pop").replace("\n"," ") if g.is_visible("#pop") else "-","| hid",g.locator(".w.hid").count(),"/",g.locator(".w").count(),"p",g.evaluate("__t.P.page"))
     T=lambda t:g.click(f"#pop >> text='{t}'")
     nx=lambda:(g.click("#next"),g.wait_for_timeout(60))
-    g.click("#bMenu"); s(); g.click("#revision"); g.fill("[aria-label=Page]","106"); s(); g.click("#sgo")
+    g.click("#revision"); s(); g.click("#revgo"); g.fill("[aria-label=Page]","106"); s(); g.click("#sgo")
     g.click("#golist .tabs >> text=Pages"); g.fill("[aria-label='From page']","1"); g.fill("[aria-label='To page']","105"); g.click("#addk"); g.click("#golist .tabs >> text=Surah"); s(); g.click("#sgo"); print(g.inner_text(".pl").replace("\n"," / ")); s(); g.click("#sgo")
     P("New"); s(); g.click("#rparts"); P("aiming"); s(); g.locator("#mushaf .w").nth(30).click(); print("parts",g.inner_text("#status")); g.click("#dock >> text=Close"); P("back from parts")
     bb=g.locator("#listen").bounding_box(); g.mouse.move(bb["x"]+20,bb["y"]+20); g.mouse.down(); g.wait_for_timeout(600); g.mouse.up(); g.wait_for_timeout(100); print("hold Listen",g.inner_text("#drop").replace("\n"," ")[:60]); s(); g.click("#mushaf",position={"x":200,"y":200}); g.wait_for_timeout(100); print("menu shut",not g.is_visible("#drop"))
@@ -25,8 +25,8 @@ try:
     P("good now?"); s(); T("Not yet"); P("not yet"); T("Listen"); g.wait_for_timeout(300); P("listen in fix"); g.click("#quick"); g.wait_for_timeout(200); P("stopped listening"); nx(); T("Yes"); P("all done"); s()
     print("saved",g.evaluate("JSON.stringify((({need,at,stuck,ready})=>({need,at,stuck,ready}))(__t.db.rev))")); T("A few more"); P("more"); s(); nx(); nx(); nx(); P("one check for all"); s(); g.click("#checked"); P("done again"); g.click("#rbar .pile >> nth=2") ; P("reopen old"); g.click(".q button:nth-child(2)"); P("tap page 2"); s(); T("Needs work"); P("2 marked"); nx(); T("Yes"); P("done"); print("need",g.evaluate("JSON.stringify(__t.db.rev.need)")); T("Finish"); P("normal page again"); print("same page",g.evaluate("[__t.P.page,__t.P.focus,__t.P.hide,Object.keys(__t.db.ranges).length]"),"row",g.is_visible("#tHide"))
     # next day
-    g.evaluate("(()=>{const r=__t.db.rev;r.day.date='2026-12-31';r.ready='2026-12-31'})()"); g.click("#bMenu"); g.click("#revision"); P("next day"); s(); T("Passed"); P("passed"); print(g.inner_text("#toast")); nx(); T("Not yet"); P("recent next day")
-    g.reload(); g.wait_for_selector("#start"); g.wait_for_timeout(300); print("after a reload",g.evaluate("[__t.P.page,__t.P.focus,__t.P.hide,!!__t.db.rev.back]"),g.is_visible("#tHide")); g.click("#bMenu"); g.click("#revision"); P("carries on"); g.evaluate("__t.db.rev.day.recent.state='done';__t.db.rev.stuck=2;__t.db.rev.same=[...__t.db.rev.day.old.list].sort((a,b)=>a-b).join()"); g.click("#rbar .pile >> nth=-1"); P("old"); 
+    g.evaluate("(()=>{const r=__t.db.rev;r.day.date='2026-12-31';r.ready='2026-12-31'})()"); g.click("#revision"); g.click("#revgo"); P("next day"); s(); T("Passed"); P("passed"); print(g.inner_text("#toast")); nx(); T("Not yet"); P("recent next day")
+    g.reload(); g.wait_for_selector("#start"); g.wait_for_timeout(300); print("after a reload",g.evaluate("[__t.P.page,__t.P.focus,__t.P.hide,!!__t.db.rev.back]"),g.is_visible("#tHide")); g.click("#revision"); g.click("#revgo"); P("carries on"); g.evaluate("__t.db.rev.day.recent.state='done';__t.db.rev.stuck=2;__t.db.rev.same=[...__t.db.rev.day.old.list].sort((a,b)=>a-b).join()"); g.click("#rbar .pile >> nth=-1"); P("old"); 
     for _ in range(3): nx()
     for k in (1,2,3): g.click(f"#pop .g button:nth-child({k})")
     g.click("#checked"); P("pause?"); s(); T("Pause"); P("fix first"); 
