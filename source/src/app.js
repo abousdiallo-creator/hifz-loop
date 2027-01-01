@@ -58,8 +58,13 @@ function home() {
   const due = Object.values(db.ranges).filter((e) => e.due <= day()); $("rounds").replaceChildren(...due.map((e) => el("button", { textContent: "Today: " + rangeName(e.range), onclick: () => { pick(e.range); home(); } })));
   const b = ib("hear", "Listen", () => play(ayahUrls(), b));
   dock(bi(NAV.next, b, ib("test", "Test me", testCard, { id: "test" }), ib("mic", "Start", () => begin("mic"), { id: "start", className: "main" }), ib("any", "Anywhere", () => begin("mic", true), { id: "find", ariaLabel: "Recite from anywhere" }), ib("part", "Part", partStart, { id: "part", ariaLabel: "Part of an ayah" }), NAV.prev));
-  document.body.classList.add("rest");
+  document.body.classList.add("rest"); restCover();
 }
+/** Resting with Hide on: the words are covered right away, so the switch does what it says. */
+const resting = () => document.body.classList.contains("rest");
+function restCover() { if (resting()) spans.forEach((s) => s.classList.toggle("hid", covers())); }
+/** A short message above the bottom row. */
+let toastT; function toast(t) { const b = $("toast"); b.textContent = t; b.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => b.classList.remove("show"), 3200); }
 const bi = (...b) => el("div", { className: "bi" }, ...b), run = (left, ...b) => el("div", { className: "run" }, left, ...b);
 /** What is used now and then lives here. */
 function menu() {
@@ -405,10 +410,10 @@ function testDone() {
 
 /* ---------- the switches ---------- */
 /** Off: the page stays readable and the box follows along. */
-function flipHide() { P.hide = P.hide === "1" ? "0" : "1"; paintBar(); if (S?.round || S?.step) home(); }
-function flipLoop() { P.loop = P.loop === "1" ? "0" : "1"; paintBar(); } // read at the end of a round, so nothing is interrupted
+function flipHide() { P.hide = P.hide === "1" ? "0" : "1"; paintBar(); if (!resting()) home(); else if (!playing) restCover(); toast(P.hide === "1" ? "Hide is on. Words show up as you say them." : "Hide is off. Press Start and the box follows you."); }
+function flipLoop() { P.loop = P.loop === "1" ? "0" : "1"; paintBar(); toast(P.loop === "1" ? "Loop is on. It starts over after each round." : "Loop is off. It stops after one round."); } // read at the end of a round, so nothing is interrupted
 /** Only reachable while resting, so it never starts the mic: back to the page, and Start uses the new setting. */
-function flipFirst() { P.first = P.first === "1" ? "0" : "1"; paintBar(); if (S?.round || S?.step) home(); }
+function flipFirst() { P.first = P.first === "1" ? "0" : "1"; paintBar(); if (S?.round || S?.step) home(); toast(P.first === "1" ? "Reciter is on. He says each ayah first, then you." : "Reciter is off. You start right away."); }
 const list = () => Object.values(db.ranges).sort((a, b) => a.due < b.due ? -1 : 1);
 function saved() { if (!list().length) return ask("My saved ranges", "Nothing here yet. When you finish a range, it gets saved here with the day to do it again.", [["Close", null, 1]]); ask("My saved ranges", "Tap one to open it.", [...list().map((e) => [rangeName(e.range) + ", " + (e.due <= day() ? "today" : when(e.due)), () => ask(rangeName(e.range), e.misses ? "Last time: " + plural(e.misses, "word") + " to fix." : "Last time: clean.", [["Open", () => { pick(e.range); home(); }, 1], ["Take it off my list", () => { forget(e.range); home(); }], ["Close"]])]), ["Close", null, 1]]); }
 /** iPhones only let a page start sound by itself if a tap already started some. */
@@ -489,7 +494,7 @@ const p3 = (n) => String(n).padStart(3, "0"), url = (s, a) => "https://everyayah
 const slipUrls = (r) => { const k = new Set([...r.miss.keys(), ...r.hints].map((i) => r.words[i].s + ":" + r.words[i].a)), all = ayahUrls(); if (!k.size && S.free) r.words.slice(0, r.reached).forEach((w) => k.add(w.s + ":" + w.a)); return k.size ? all.filter((_, i) => k.has([...groups.keys()][i])) : all; };
 const ayahUrls = () => [...groups].map(([k, g]) => { const [s, a] = k.split(":"); return [url(s, a), g]; });
 let playing = null;
-function stopAudio() { if (!playing) return; const q = playing; playing = null; clearInterval(q.tick); audio.onended = audio.onerror = audio.onloadedmetadata = audio.onseeked = null; audio.muted = false; audio.pause(); q.g?.classList.remove("playing"); q.box?.classList.remove("say"); if (q.b) q.b.innerHTML = q.face; }
+function stopAudio() { if (!playing) return; const q = playing; playing = null; clearInterval(q.tick); audio.onended = audio.onerror = audio.onloadedmetadata = audio.onseeked = null; audio.muted = false; audio.pause(); q.g?.classList.remove("playing"); q.box?.classList.remove("say"); if (q.b) q.b.innerHTML = q.face; restCover(); }
 /** When each word is said: [gap, length] per word, in 10 ms steps. One file per reciter, loaded the first time it is needed. */
 const clock = {};
 function times(who = P.reciter) {
@@ -500,6 +505,7 @@ function times(who = P.reciter) {
 /** list: [url, group of words, first word, last word]. The last two only for a part of an ayah. b: the button that turns into Stop. */
 function play(list, b, done, each) {
   const same = b && playing && playing.b === b; stopAudio(); if (same) return;
+  if (resting()) spans.forEach((s) => s.classList.remove("hid")); // listening: read along
   const q = playing = { b, face: b?.innerHTML }; let i = 0; if (b?.classList.contains("ib")) face(b, "stop", "Stop"); const who = P.reciter; times(who);
   const go = () => {
     if (playing !== q) return; clearInterval(q.tick); q.g?.classList.remove("playing"); q.box?.classList.remove("say"); q.box = null; if (i >= list.length) { stopAudio(); return done?.(); }
@@ -610,6 +616,6 @@ async function boot() {
   for (const [id, icon, label, fn] of [["tHide", "hide", "Hide", flipHide], ["tFirst", "first", "Reciter", flipFirst], ["tLoop", "loop", "Loop", flipLoop], ["bVoice", "voice", "Voice", voiceCard], ["bMenu", "menu", "Menu", menu]]) { face($(id), icon, label); $(id).onclick = fn; }
   // On a phone, leaving the page ends the round. On a computer another window may just be on top, so keep listening.
   document.addEventListener("visibilitychange", () => { if (!matchMedia("(pointer: coarse)").matches) return; if (document.hidden && S?.mic && S.round && !S.round.done) finish().then(() => S && pause()); else if (document.hidden && S?.mic) { if (S.engine) pause(); } });
-  delete P.vowels; P.hide ??= "1"; if (!RECITERS.some(([v]) => v === P.reciter)) P.reciter = { Abdul_Basit_Murattal_192kbps: "Abdul_Basit_Murattal_64kbps" }[P.reciter] || "Husary_64kbps"; theme(); P.loop ??= P.mode === "loop" ? "1" : "0"; home(); if (TEST) window.__t = { get S() { return S; }, pr: (a, z) => ({ from: pageRange(a).from, to: pageRange(z).to }), draw, cut, clock, spots, rangeWords, flat, juz, counts };
+  delete P.vowels; P.hide ??= "1"; if (!RECITERS.some(([v]) => v === P.reciter)) P.reciter = { Abdul_Basit_Murattal_192kbps: "Abdul_Basit_Murattal_64kbps" }[P.reciter] || "Husary_64kbps"; theme(); P.loop ??= P.mode === "loop" ? "1" : "0"; home(); if (covers()) toast("The words are hidden. Tap Hide to see them."); if (TEST) window.__t = { get S() { return S; }, pr: (a, z) => ({ from: pageRange(a).from, to: pageRange(z).to }), draw, cut, clock, spots, rangeWords, flat, juz, counts };
 }
 boot();

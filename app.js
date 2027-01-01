@@ -312,14 +312,23 @@ function home() {
     pick(e.range), home();
   } })));
   let b = ib("hear", "Listen", () => play(ayahUrls(), b));
-  dock(bi(NAV.next, b, ib("test", "Test me", testCard, { id: "test" }), ib("mic", "Start", () => begin("mic"), { id: "start", className: "main" }), ib("any", "Anywhere", () => begin("mic", !0), { id: "find", ariaLabel: "Recite from anywhere" }), ib("part", "Part", partStart, { id: "part", ariaLabel: "Part of an ayah" }), NAV.prev)), document.body.classList.add("rest");
+  dock(bi(NAV.next, b, ib("test", "Test me", testCard, { id: "test" }), ib("mic", "Start", () => begin("mic"), { id: "start", className: "main" }), ib("any", "Anywhere", () => begin("mic", !0), { id: "find", ariaLabel: "Recite from anywhere" }), ib("part", "Part", partStart, { id: "part", ariaLabel: "Part of an ayah" }), NAV.prev)), document.body.classList.add("rest"), restCover();
+}
+var resting = () => document.body.classList.contains("rest");
+function restCover() {
+  resting() && spans.forEach((s) => s.classList.toggle("hid", covers()));
+}
+var toastT;
+function toast(t) {
+  let b = $("toast");
+  b.textContent = t, b.classList.add("show"), clearTimeout(toastT), toastT = setTimeout(() => b.classList.remove("show"), 3200);
 }
 var bi = (...b) => el("div", { className: "bi" }, ...b), run = (left, ...b) => el("div", { className: "run" }, left, ...b);
 function menu() {
   let dark = P.dark === "1";
   ask("Menu", "", [["Saved ranges", saved], [dark ? "Light page" : "Dark page", () => {
     P.dark = dark ? "0" : "1", save(), theme();
-  }], ["Close"]]), $("card").querySelector("p").remove(), $("card").append(el("p", { className: "tech", id: "about", textContent: "Version 23. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one." }));
+  }], ["Close"]]), $("card").querySelector("p").remove(), $("card").append(el("p", { className: "tech", id: "about", textContent: "Version 24. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one." }));
 }
 function voiceCard() {
   ask("Whose voice?", "This is the reciter you listen to.", [...RECITERS.map(([v, t]) => [(v === P.reciter ? "\u2713 " : "") + t, () => {
@@ -851,13 +860,13 @@ function testDone() {
   );
 }
 function flipHide() {
-  P.hide = P.hide === "1" ? "0" : "1", paintBar(), (S?.round || S?.step) && home();
+  P.hide = P.hide === "1" ? "0" : "1", paintBar(), resting() ? playing || restCover() : home(), toast(P.hide === "1" ? "Hide is on. Words show up as you say them." : "Hide is off. Press Start and the box follows you.");
 }
 function flipLoop() {
-  P.loop = P.loop === "1" ? "0" : "1", paintBar();
+  P.loop = P.loop === "1" ? "0" : "1", paintBar(), toast(P.loop === "1" ? "Loop is on. It starts over after each round." : "Loop is off. It stops after one round.");
 }
 function flipFirst() {
-  P.first = P.first === "1" ? "0" : "1", paintBar(), (S?.round || S?.step) && home();
+  P.first = P.first === "1" ? "0" : "1", paintBar(), (S?.round || S?.step) && home(), toast(P.first === "1" ? "Reciter is on. He says each ayah first, then you." : "Reciter is off. You start right away.");
 }
 var list = () => Object.values(db.ranges).sort((a, b) => a.due < b.due ? -1 : 1);
 function saved() {
@@ -944,7 +953,7 @@ function report(r, g) {
     let i = r.idx(e.location);
     return (i === void 0 ? "outside" : e.location.ayah + ":" + e.location.word + " " + r.words[i].text) + " " + e.errorClass.replace("_", " ") + " (" + e.state + (e.confidence ? " " + Math.round(e.confidence * 100) + "%" : "") + ")";
   });
-  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 23.";
+  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 24.";
 }
 var heard = (r) => ib("list", "Mistakes", () => mistakes(r), { id: "mistakes" });
 function mistakes(r) {
@@ -980,7 +989,7 @@ var p3 = (n) => String(n).padStart(3, "0"), url = (s, a) => "https://everyayah.c
 function stopAudio() {
   if (!playing) return;
   let q = playing;
-  playing = null, clearInterval(q.tick), audio.onended = audio.onerror = audio.onloadedmetadata = audio.onseeked = null, audio.muted = !1, audio.pause(), q.g?.classList.remove("playing"), q.box?.classList.remove("say"), q.b && (q.b.innerHTML = q.face);
+  playing = null, clearInterval(q.tick), audio.onended = audio.onerror = audio.onloadedmetadata = audio.onseeked = null, audio.muted = !1, audio.pause(), q.g?.classList.remove("playing"), q.box?.classList.remove("say"), q.b && (q.b.innerHTML = q.face), restCover();
 }
 var clock = {};
 function times(who = P.reciter) {
@@ -997,6 +1006,7 @@ function times(who = P.reciter) {
 function play(list2, b, done, each) {
   let same = b && playing && playing.b === b;
   if (stopAudio(), same) return;
+  resting() && spans.forEach((s) => s.classList.remove("hid"));
   let q = playing = { b, face: b?.innerHTML }, i = 0;
   b?.classList.contains("ib") && face(b, "stop", "Stop");
   let who = P.reciter;
@@ -1233,6 +1243,6 @@ async function boot() {
     face($(id2), icon, label), $(id2).onclick = fn;
   document.addEventListener("visibilitychange", () => {
     matchMedia("(pointer: coarse)").matches && (document.hidden && S?.mic && S.round && !S.round.done ? finish().then(() => S && pause()) : document.hidden && S?.mic && S.engine && pause());
-  }), delete P.vowels, P.hide ??= "1", RECITERS.some(([v]) => v === P.reciter) || (P.reciter = { Abdul_Basit_Murattal_192kbps: "Abdul_Basit_Murattal_64kbps" }[P.reciter] || "Husary_64kbps"), theme(), P.loop ??= P.mode === "loop" ? "1" : "0", home();
+  }), delete P.vowels, P.hide ??= "1", RECITERS.some(([v]) => v === P.reciter) || (P.reciter = { Abdul_Basit_Murattal_192kbps: "Abdul_Basit_Murattal_64kbps" }[P.reciter] || "Husary_64kbps"), theme(), P.loop ??= P.mode === "loop" ? "1" : "0", home(), covers() && toast("The words are hidden. Tap Hide to see them.");
 }
 boot();
