@@ -24,6 +24,7 @@ export function openMic(deviceId) {
     const st = await stream;
     if (mic.closed) return st.getTracks().forEach((t) => t.stop());
     mic.label = st.getAudioTracks()[0]?.label || "Default microphone";
+    for (const k of ["ended", "mute"]) st.getAudioTracks()[0]?.addEventListener(k, () => setTimeout(() => { const t = st.getAudioTracks()[0]; if (!mic.closed && (t.muted || t.readyState === "ended")) mic.onCut?.(); }, 700)); // a phone call took the mic
     const url = URL.createObjectURL(new Blob([TAP], { type: "application/javascript" }));
     await ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url);
     const src = ctx.createMediaStreamSource(st), node = new AudioWorkletNode(ctx, "tap"), mute = ctx.createGain();

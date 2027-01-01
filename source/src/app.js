@@ -92,28 +92,42 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)");
 function glide(m, x, then) { const a = m.animate([{ transform: "translateX(" + x + "px)" }, { transform: "none" }], { duration: calm.matches ? 1 : Math.max(180, Math.min(380, Math.abs(x) * .95)), easing: "cubic-bezier(.22,.8,.3,1)" }); a.onfinish = a.oncancel = then; }
 const busy = () => S?.mic || (S?.round && !S.round.done) || (S?.test && !S.test.over) || S?.part;
 const turn = (d, from) => { if (RV) return revStep(d); const p = P.page + d; if (p >= 1 && p <= 604) goPage(p, d, from); };
-/* Scroll up and down: the page in use sits between its neighbors (.nb), which are only there to look at.
-   Once the scrolling rests on a neighbor, that one becomes the page in use, without moving anything on screen. */
-const scrolly = () => P.scroll === "1" && !RV, inUse = () => $("mushaf").querySelector(".pg:not(.nb)"), SIDE = 3;
+/* Scroll up and down: the whole mushaf is one long strip with a place (.slot) for every page, all the same height, so a fast
+   flick never runs into an end. Pages are drawn as they come near (.nb, only there to look at). Once the scrolling
+   rests on one, it becomes the page in use, without moving anything on screen. */
+const scrolly = () => P.scroll === "1" && !RV, inUse = () => $("mushaf").querySelector(".pg:not(.nb)"), slots = []; let slotH = 0, slotKey = "", filling = 0;
 const pageTop = () => 6;
 /** y: where the top of the page in use should sit on screen. */
 function near(y = pageTop()) {
-  const m = $("mushaf"), me = inUse(); m.querySelectorAll(".nb").forEach((x) => x.remove()); if (!me || m.querySelectorAll(".pg").length > 1) return;
-  for (let d = -SIDE; d <= SIDE; d++) { const n = P.page + d; if (!d || n < 1 || n > 604) continue; const r = pagePart(n), a = r ? wordAt(r.from.surah, r.from.ayah) : 0, x = pageEl(n, a, r ? lastWord(r.to) + 1 : 0, false); x.classList.add("nb"); x.dataset.p = n; d < 0 ? me.before(x) : m.append(x); }
-  scrollBy({ top: me.getBoundingClientRect().top - y, behavior: "instant" });
+  const m = $("mushaf"), me = inUse(); if (!me || m.querySelectorAll(":scope > .pg").length > 1) return;
+  if (!slots.length) for (let p = 1; p <= 604; p++) slots.push(el("div", { className: "slot" }));
+  const h = me.offsetHeight + 26, key = JSON.stringify(P.focus || 0), mine = slots[P.page - 1];
+  for (const x of slots) { const c = x.firstChild; if (c && c !== me && (key !== slotKey || x === mine || !c.classList.contains("nb"))) c.remove(); } slotKey = key;
+  if (h !== slotH || !m.style.getPropertyValue("--sh")) { slotH = h; m.style.setProperty("--sh", h + "px"); } mine.append(me); if (slots[0].parentNode !== m) m.replaceChildren(...slots);
+  scrollBy({ top: me.getBoundingClientRect().top - y, behavior: "instant" }); fill(9);
 }
-function noNear() { const nb = $("mushaf").querySelectorAll(".nb"); if (!nb.length) return; const me = inUse(), y = me.getBoundingClientRect().top; nb.forEach((x) => x.remove()); scrollBy({ top: me.getBoundingClientRect().top - y, behavior: "instant" }); }
+/** Draws the pages around the middle of the screen, nearest first, and clears the ones far away. most: how many at once, the rest come in the next frames. */
+function fill(most = 2) {
+  cancelAnimationFrame(filling); if (slots[0]?.parentNode !== $("mushaf")) return; const on = Math.min(604, Math.max(1, Math.floor((innerHeight / 2 - slots[0].getBoundingClientRect().top) / slotH) + 1));
+  for (const d of [0, 1, -1, 2, -2, 3, -3, 4, -4]) {
+    const n = on + d, x = slots[n - 1]; if (!x || x.firstChild) continue; if (most-- <= 0) { filling = requestAnimationFrame(() => fill()); break; }
+    const r = pagePart(n), a = r ? wordAt(r.from.surah, r.from.ayah) : 0, pg = pageEl(n, a, r ? lastWord(r.to) + 1 : 0, false); pg.classList.add("nb"); pg.dataset.p = n; x.append(pg);
+  }
+  slots.forEach((x, i) => { if (Math.abs(i + 1 - on) > 9 && x.firstChild?.classList.contains("nb")) x.replaceChildren(); });
+}
+function noNear() { const m = $("mushaf"); if (slots[0]?.parentNode !== m) return; const me = inUse(), y = me.getBoundingClientRect().top; m.replaceChildren(me); scrollBy({ top: me.getBoundingClientRect().top - y, behavior: "instant" }); }
+addEventListener("resize", () => { if (scrolly() && resting() && slots[0]?.parentNode === $("mushaf")) { const me = inUse(); near(me.getBoundingClientRect().top); } });
 let still = false;
 /** Make page n the one in use. dir: then slide to its top. */
 function rollTo(n, dir) {
   n = Math.min(604, Math.max(1, Math.round(n) || 1)); const nb = $("mushaf").querySelector('.nb[data-p="' + n + '"]'), y = nb?.getBoundingClientRect().top; P.page = n;
-  still = true; home(); still = false; if (y === undefined) return; near(y);
+  still = true; home(); still = false; if (y === undefined || dir === 0) return; near(y);
   if (dir) scrollBy({ top: y - pageTop(), behavior: calm.matches ? "instant" : "smooth" });
 }
 let rest1, touching = false;
 addEventListener("touchstart", () => { touching = true; }, { passive: true }); for (const k of ["touchend", "touchcancel"]) addEventListener(k, (e) => { touching = e.touches.length > 0; rolled(); }, { passive: true });
 function rolled() {
-  if (!scrolly()) return; clearTimeout(rest1); rest1 = setTimeout(() => {
+  if (!scrolly()) return; if (resting()) fill(); clearTimeout(rest1); rest1 = setTimeout(() => {
     if (touching || !resting() || playing || picked || !$("tour").hidden) return; const mid = innerHeight / 2;
     const on = [...$("mushaf").querySelectorAll(".nb")].find((x) => { const b = x.getBoundingClientRect(); return b.top <= mid && b.bottom > mid; }); if (on) { rollTo(+on.dataset.p); clean(true); }
   }, 160);
@@ -251,7 +265,8 @@ function pageEl(p, start, end, keep) {
       for (const stop = at + n; at < stop; at++) {
         const w = flat[at], i = at - start, on = at >= start && at < end, sp = el("span", { className: on ? "w" : "o", textContent: w.text });
         if (w.pre) ln.append(el("span", { className: "gem", textContent: w.pre }), " ");
-        if (w.stop) sp.append(el("i", { className: "st", textContent: "\u00a0" + w.stop })); ln.append(sp, " ");
+        if (w.stop || w.no) sp.append(el("i", { className: "st", textContent: "\u00a0" + (w.stop || w.no) })); // no: "don't stop here", so Parts never cuts there
+        ln.append(sp, " ");
         if (w.sajda) ln.append(el("span", { className: "gem", title: "Sajdah", textContent: "۩" }), " ");
         if (on && !keep && covers()) sp.classList.add("hid"); if (on && keep) { sp.dataset.i = i; spans.push(sp); const k = w.s + ":" + w.a; if (!groups.has(k)) groups.set(k, group(wordAt(w.s, w.a))); groups.get(k).list.push(sp); }
         if (w.end) ln.append(el("span", { className: on ? "n" : "n o" }, el("b", { textContent: digits(w.a) })), " ");
@@ -312,7 +327,7 @@ async function getReady(me) {
   } catch (e) { clearTimeout(box); if (S === me) { home(); micFail(e); } return false; }
   clearTimeout(box); if (shown) $("veil").hidden = true;
   if (S !== me) return false;
-  navigator.wakeLock?.request("screen").then((l) => (lock = l), () => {});
+  me.mic.onCut = cutOff; awake();
   return true;
 }
 function micFail(e) {
@@ -342,12 +357,12 @@ function newRound() {
       if (me.hold) return; const now = Date.now(); const still = now - me.loudAt > 500; if (r.atEnd && now - r.atEnd > (r.goal === r.last ? 1400 : 2200) + me.wait && (still || now - r.atEnd > 6000)) return finish();
       if (!r.atEnd && me.talk > 100 && now - me.lastWord > 4000) unstick(me, r, part); // over 2 seconds of voice and no word
       me.dbg.lag = Math.max(me.dbg.lag, me.wait);
-      const quiet = now - me.loudAt > 4000, t = me.dbg.peak < 0.003 && quiet ? "I can't hear you." : me.wait > 2500 ? "I'm " + Math.round(me.wait / 1000) + " seconds behind. Slow down a little." : r.away !== null ? (r.where ? "That sounds like " + names[r.where.surah - 1][0] + " " + r.where.ayah + ". " : "That doesn't match. ") + "Go back to the red word." : quiet ? "Waiting for you. Stuck? Double-tap the page." : r.cur < 0 && now - me.t0 > 6000 ? "I hear you. Start from the first word." : now - me.lastWord > 8000 ? "I hear you, but I lost your place. Go back a few words." : "";
+      const quiet = now - me.loudAt > 4000, t = me.dbg.peak < 0.003 && quiet ? "I can't hear you." : me.wait > 2500 ? "I'm " + Math.round(me.wait / 1000) + " seconds behind. Slow down a little." : r.away !== null ? (r.where ? "That sounds like " + names[r.where.surah - 1][0] + " " + r.where.ayah + ". " : "That doesn't match. ") + "Go back to the red word." : quiet ? HINT && covers() && !me.test ? "Waiting for you. Stuck? Tap Hint." : "Waiting for you. Stuck? Double-tap the page." : r.cur < 0 && now - me.t0 > 6000 ? "I hear you. Start from the first word." : now - me.lastWord > 8000 ? "I hear you, but I lost your place. Go back a few words." : "";
       const first = now - me.t0 < 2600 && !t ? (looping() && S.rounds.length > 1 ? "Round " + S.rounds.length + ". Go ahead." : "Go ahead, I'm listening.") : ""; if (t || first) { if (say.textContent !== (t || first)) say.textContent = t || first; } say.classList.toggle("calm", !t && !first); pickMic.hidden = !(me.dbg.peak < 0.003 && quiet);
     }, 200);
     me.heard = el("div", { className: "heard" }, say, pickMic);
   }
-  slim(S.heard, ...(S.test ? [ib("test", "Don't know", finish, { id: "dunno" })] : []), bigStop(S.test ? endTest : halt)); document.body.classList.toggle("told", !!S.test);
+  slim(S.heard, ...(S.test ? [ib("test", "Don't know", finish, { id: "dunno" })] : HINT && covers() ? [ib("bulb", "Hint", giveHint, { id: "hintb" })] : []), bigStop(S.test ? endTest : halt)); document.body.classList.toggle("told", !!S.test);
 }
 /* ---------- find my place: recite from anywhere, it jumps to the page and carries on ---------- */
 function finding() {
@@ -401,6 +416,7 @@ function unstick(me, r, part) {
   const old = me.session, ring = me.ring.slice(), ms = ring.reduce((a, x) => a + x[2], 0); me.dbg.fresh = (me.dbg.fresh || 0) + 1; me.talk = 0; me.lastWord = Date.now(); me.wait = 0;
   r.fresh(); hear(me, r, part, Math.max(0, r.cur), ms); old?.dispose(); for (const [d, rate, m] of ring) feed(me, r, d, rate, m);
 }
+const HINT = TEST; // the Hint button waits for his yes
 function giveHint() { if (!S?.round || S.round.done) return; S.round.hint(); follow(S.round.cur); }
 
 async function finish() {
@@ -417,6 +433,11 @@ async function finish() {
   if (S.free) S.log = null; else if (S.from) S.from = null; else if (!r.stopped && covers() && !RV) S.log = logRound(S.range, r.clean, r.miss.size + r.hints.size); else S.log = null;
   review(r);
 }
+/** A phone call, the lock screen or another app: the sound and the listening both stop. What was recited so far is kept. */
+function cutOff() { const me = S; if (playing) stopAudio(); if (!me?.mic) return; if (me.free && !me.round) return home(); if (me.round && !me.round.done) finish().then(() => S === me && pause()); else if (me.engine) pause(); }
+/** The screen stays on while the reciter plays or the app listens. */
+function awake() { if (lock && !lock.released) return; navigator.wakeLock?.request("screen").then((l) => { if (lock && !lock.released) l.release(); else lock = l; if (!playing && !S?.mic) asleep(); }, () => {}); }
+function asleep() { lock?.release?.().catch(() => {}); lock = null; }
 function closeMic() { S.mic?.close(); S.mic = null; }
 async function again(then = newRound) {
   if (!S) return; const me = S;
@@ -662,7 +683,7 @@ function hush() { audio.pause(); audio.removeAttribute("src"); audio.load(); }
 audio.addEventListener("play", () => { if (!playing && !audio.src.startsWith("data:")) hush(); });
 if (navigator.mediaSession) for (const [k, f] of [["play", () => { if (playing) audio.play().catch(() => {}); }], ["pause", () => stopAudio()], ["stop", () => stopAudio()]]) try { navigator.mediaSession.setActionHandler(k, f); } catch { /* not on this browser */ }
 /** keep: the next page is about to play, so leave the sound open. */
-function stopAudio(keep) { if (!playing) return; const q = playing; playing = null; setTimeout(corner, 0); clearInterval(q.tick); audio.onended = audio.onerror = audio.onloadedmetadata = audio.onseeked = null; audio.muted = false; audio.volume = 1; keep === true ? audio.pause() : hush(); q.g?.classList.remove("playing"); q.box?.classList.remove("say"); if (q.b) { q.b.innerHTML = q.face; q.b.classList.remove("lit"); } restCover(); }
+function stopAudio(keep) { if (!playing) return; const q = playing; playing = null; setTimeout(() => { corner(); if (!playing && !S?.mic) asleep(); }, 0); clearInterval(q.tick); audio.onended = audio.onerror = audio.onloadedmetadata = audio.onseeked = null; audio.muted = false; audio.volume = 1; keep === true ? audio.pause() : hush(); q.g?.classList.remove("playing"); q.box?.classList.remove("say"); if (q.b) { q.b.innerHTML = q.face; q.b.classList.remove("lit"); } restCover(); }
 /** When each word is said: [gap, length] per word, in 10 ms steps. One file per reciter, loaded the first time it is needed. */
 const clock = {};
 function times(who = P.reciter) {
@@ -728,9 +749,9 @@ function fetchAhead(src) {
 function play(list, b, done, each) {
   const same = b && playing && playing.b === b; stopAudio(); if (same) return;
   if (resting()) spans.forEach((s) => s.classList.remove("hid")); // listening: read along
-  const q = playing = { b, face: b?.innerHTML }; corner(); let i = 0; if (b?.classList.contains("ib")) { face(b, "stop", "Stop"); b.classList.add("lit"); } const who = P.reciter; times(who);
+  const q = playing = { b, face: b?.innerHTML }; awake(); corner(); let i = 0; if (b?.classList.contains("ib")) { face(b, "stop", "Stop"); b.classList.add("lit"); } const who = P.reciter; times(who);
   const go = async () => {
-    if (playing !== q) return; audio.volume = 1; clearInterval(q.tick); q.g?.classList.remove("playing"); q.box?.classList.remove("say"); q.box = null; if (i >= list.length) { stopAudio(true); done?.(); if (!playing) hush(); return; }
+    if (playing !== q) return; q.on = q.cut = false; audio.volume = 1; clearInterval(q.tick); q.g?.classList.remove("playing"); q.box?.classList.remove("say"); q.box = null; if (i >= list.length) { stopAudio(true); done?.(); if (!playing) hush(); return; }
     const [src, g, a, z] = list[i]; each?.(i); i++; const next = list.slice(i, i + 2), more = () => { for (const x of next) if (x[2] === undefined) fetchAhead(x[0]); }; if (ahead.get(src)?.u) more(); else audio.addEventListener("playing", more, { once: true }); q.g = g; /* not loaded yet: this ayah gets the whole connection */ const T = () => clock[who]?.now, at = g?.at, n = g?.list.length;
     if (g && !T()) g.classList.add("playing"); if (g) keepInView(g.list[a ?? 0]);
     const from = a ? Math.max(a ? T().to[at + a - 1] : 0, T().from[at + a] - 60) : 0, to = z !== undefined && z < n - 1 ? Math.min(T().to[at + z] + 140, Math.max(T().to[at + z], T().from[at + z + 1] - 20)) : Infinity;
@@ -745,7 +766,7 @@ function play(list, b, done, each) {
     }
     audio.play().catch((e) => { if (e.name !== "AbortError") fail(); });
     if (g) q.tick = setInterval(() => {
-      const t = audio.currentTime * 1000 + off, c = T(); if (playing !== q || !c || !ready) return; if (!u && to - t < FADE) audio.volume = Math.max(0, Math.min(1, (to - t) / FADE)); if (!u && t >= to) { clearInterval(q.tick); audio.pause(); q.box?.classList.remove("say"); setTimeout(go, 450); return; }
+      const t = audio.currentTime * 1000 + off, c = T(); if (playing !== q || !c || !ready) return; if (!u && to - t < FADE) audio.volume = Math.max(0, Math.min(1, (to - t) / FADE)); if (!u && t >= to) { clearInterval(q.tick); q.cut = true; audio.pause(); q.box?.classList.remove("say"); setTimeout(go, 450); return; }
       let k = a ?? 0; while (k + 1 < n && c.from[at + k + 1] <= t + 40) k++; const box = t + 40 < c.from[at + (a ?? 0)] ? null : g.list[k]; if (box === q.box) return;
       g.classList.remove("playing"); q.box?.classList.remove("say"); q.box = box; if (box) { box.classList.add("say"); keepInView(box); }
     }, 45);
@@ -1015,7 +1036,9 @@ async function boot() {
   document.addEventListener("keydown", (e) => { if (/^(INPUT|SELECT)$/.test(e.target.tagName) || e.altKey || e.metaKey || e.ctrlKey || !$("veil").hidden || !$("golist").hidden || dropFor || busy()) return; if (e.key === "ArrowLeft") turn(1); if (e.key === "ArrowRight") turn(-1); });
   for (const [id, icon, label, fn] of [["tHide", "hide", "Hide", flipHide], ["bMenu", "menu", "Menu", () => goCard()]]) { face($(id), icon, label); $(id).onclick = fn; }
   // On a phone, leaving the page ends the round. On a computer another window may just be on top, so keep listening.
-  document.addEventListener("visibilitychange", () => { if (!matchMedia("(pointer: coarse)").matches) return; if (document.hidden && S?.mic && S.round && !S.round.done) finish().then(() => S && pause()); else if (document.hidden && S?.mic) { if (S.engine) pause(); } });
+  document.addEventListener("visibilitychange", () => { if (document.hidden && matchMedia("(pointer: coarse)").matches) cutOff(); });
+  // The phone paused the sound itself (a call, headphones pulled out): the button must not go on saying Stop.
+  audio.addEventListener("playing", () => { if (playing) playing.on = true; }); audio.addEventListener("pause", () => { const q = playing; if (q?.on && !q.cut && audio.paused && !audio.ended) stopAudio(); });
   if (P.v !== 25) { P.v = 25; P.hide = P.first = "0"; if (P.by === "ayah" && P.surah) P.page = pageOf(P.surah, P.from || 1); for (const k of ["vowels", "loop", "mode", "by", "surah", "from", "to"]) delete P[k]; } // from here on the app opens as a free page
   if (!RECITERS.some(([v]) => v === P.reciter)) P.reciter = { Abdul_Basit_Murattal_192kbps: "Abdul_Basit_Murattal_64kbps" }[P.reciter] || "Husary_64kbps"; theme(); putBack(); document.body.classList.toggle("scrolly", scrolly()); home(); if (!P.toured && !PREVIEW) document.fonts.ready.then(() => tour(0)); if (TEST) window.__t = { get S() { return S; }, get RV() { return RV; }, startDay, pr: (a, z) => ({ from: pageRange(a).from, to: pageRange(z).to }), draw, cut, clock, home, goPage, setFocus, clearFocus, P, db, spots, rangeWords, flat, juz, counts };
 }

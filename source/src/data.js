@@ -10,7 +10,7 @@ export async function loadData() {
   let disp; [ref, pages, names, lines, disp] = await Promise.all([get("data/ref.json"), get("data/pages.json"), get("data/surahs.json"), get("data/lines.json"), get("data/disp.json")]);
   const shown = disp.w.split(" ");
   for (const [s, a, ids] of ref.packedAyahs) { ayahs.set(s + ":" + a, ids.map((i) => ref.dict[i][0])); counts[s] = a; first.set(s + ":" + a, flat.length); ids.forEach((d, i) => flat.push({ s, a, text: shown[flat.length], end: i === ids.length - 1 })); }
-  for (const [i, t] of disp.marks) { const w = flat[i], sign = disp.signs[t]; if (disp.before.includes(t)) w.pre = sign; else if (sign === "۩") w.sajda = true; else w.stop = (w.stop || "") + sign; }
+  for (const [i, t] of disp.marks) { const w = flat[i], sign = disp.signs[t]; if (disp.before.includes(t)) w.pre = sign; else if (sign === "۩") w.sajda = true; else if (sign === "ۙ") w.no = sign; else w.stop = (w.stop || "") + sign; }
   juz.push(...disp.juz);
   for (const [k, ids] of ayahs) { const i = first.get(k); ayahs.set(k, ids.map((_, n) => shown[i + n])); }
   let at = 0; for (const p of lines) { pageWord.push(at); for (const l of p) at += typeof l === "string" ? 0 : l[0] ?? l; }

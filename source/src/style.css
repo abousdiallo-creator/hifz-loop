@@ -225,3 +225,6 @@ body:not(.aiming) #bar{background:none;border:0;box-shadow:none;padding:0;overfl
 .ti .ib[aria-pressed=true]{background:var(--hl);border-color:var(--hl);color:var(--hlt)}.tb .ib{width:66px}
 .rvm{opacity:0;transition:opacity .25s}.rest.bare .rvm,.live .rvm{opacity:1}
 #rounds:empty{display:none}
+.slot{height:var(--sh);contain:size layout style}
+.slim #dock #hintb{flex:none;display:grid;width:50px;height:50px;padding:0;border-radius:50%;background:var(--card);border:1px solid var(--act);color:var(--act);box-shadow:0 4px 14px #2a151230}.slim #dock #hintb svg{width:22px;height:22px}.slim #dock #hintb small{font-size:11px!important;line-height:1;margin-top:-4px}
+.slim #dock .heard:has(button:not([hidden]))+#hintb{display:none}
