@@ -1,0 +1,20 @@
+// Slips the listener settles on before the reader goes back: the red must turn into "fixed" once the word is said again, and stay if it is wrong again.
+import { Round } from "../src/round.js";
+const words = Array.from({ length: 11 }, (_, i) => ({ s: 67, a: 2, w: i + 1, text: "كلمة" + "ابتثجحخدذرز"[i] })), ref = (w) => ({ surah: 67, ayah: 2, word: w });
+const pos = (r, w, from, m = 4) => r.event({ type: "position", state: "locked", timeMs: w * 300, speechMs: w * 300, audioMs: w * 300, observed: [{ word: ref(w), span: { start: ref(from) }, per: 0, support: { matched: m, covered: m, length: 4 } }] });
+const chk = (r, w, state, cls, occ = 1, x = {}) => r.event({ type: "checker", id: "67:2:" + w + "#" + occ + cls, state, errorClass: cls, location: ref(w), occurrence: occ, ...x });
+const say = (r, a, z, from = a) => { for (let w = a; w <= z; w++) pos(r, w, from); };
+const show = (r) => "red " + [...r.miss.keys()].map((k) => k + 1) + " orange " + [...r.maybe.keys()].map((k) => k + 1) + " fixed " + [...r.fixed].filter((k) => !r.miss.has(k)).map((k) => k + 1);
+let bad = 0; const is = (name, r, want) => { const got = show(r); if (got !== want) bad++; console.log(got === want ? "ok  " : "BAD ", name, "|", got, got === want ? "" : "wanted " + want); };
+const mk = () => new Round(words, () => {}); let r;
+r = mk(); say(r, 1, 6); chk(r, 5, "confirmed", "short_vowel"); is("wrong vowel", r, "red 5 orange  fixed "); say(r, 4, 8); is("went back, said it right", r, "red  orange  fixed 5");
+r = mk(); say(r, 1, 6); chk(r, 5, "confirmed", "short_vowel"); say(r, 4, 8); chk(r, 5, "confirmed", "short_vowel", 2); is("went back, wrong vowel again", r, "red 5 orange  fixed ");
+r = mk(); say(r, 1, 6); chk(r, 5, "confirmed", "short_vowel"); say(r, 7, 11, 1); is("went on, never fixed", r, "red 5 orange  fixed ");
+r = mk(); say(r, 1, 8); chk(r, 3, "confirmed", "wrong_word"); pos(r, 7, 1); pos(r, 8, 1); is("the place wobbles one word, not a fix", r, "red 3 orange  fixed ");
+r = mk(); say(r, 1, 8); chk(r, 3, "confirmed", "wrong_word"); say(r, 6, 9); is("goes back, but not that far", r, "red 3 orange  fixed ");
+r = mk(); say(r, 1, 8); chk(r, 3, "confirmed", "wrong_word"); say(r, 3, 4); is("goes back to just that word", r, "red  orange  fixed 3");
+r = mk(); say(r, 1, 4); say(r, 4, 8); chk(r, 3, "confirmed", "short_vowel"); is("late news about the first try, word not said again", r, "red 3 orange  fixed ");
+r = mk(); say(r, 1, 6); say(r, 4, 8); chk(r, 5, "confirmed", "short_vowel", 1); is("late news about the first try, already said again", r, "red  orange  fixed 5");
+r = mk(); say(r, 1, 4); chk(r, 5, "confirmed", "added_word", 1, { expected: "liyabluwakum", observed: "wama" }); say(r, 5, 8, 5); is("a strange extra word, then on", r, "red 5 orange  fixed ");
+r = mk(); say(r, 1, 4); chk(r, 5, "confirmed", "added_word", 1, { expected: "liyabluwakum", observed: "liyabluhum" }); say(r, 5, 8, 5); is("a near try, then the right word on the spot", r, "red  orange  fixed 5");
+process.exit(bad ? 1 : 0);

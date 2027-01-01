@@ -1,11 +1,11 @@
 import * as esbuild from "esbuild"; import fs from "node:fs"; 
-const VERSION="48";
+const VERSION="49";
 for (const [out,PREVIEW,TEST] of [["dist","false","false"],["preview","true","false"],["disttest","false","true"]]) {
   fs.rmSync(out,{recursive:true,force:true}); for (const d of ["data","fonts"]) fs.mkdirSync(out+"/"+d,{recursive:true});
   await esbuild.build({entryPoints:["src/app.js"],bundle:true,format:"esm",splitting:true,outdir:out,define:{PREVIEW,TEST,VERSION:JSON.stringify(VERSION)},minifySyntax:true,target:"safari16.4",
     alias:{"onnxruntime-web/all":"onnxruntime-web/wasm"},logLevel:"warning"});
   fs.copyFileSync("src/style.css",out+"/style.css"); 
-  let h=fs.readFileSync("src/index.html","utf8"); if(PREVIEW==="true") h=h.replace(/<link rel="(manifest|icon|apple-touch-icon)".*\n/g,""); fs.writeFileSync(out+"/index.html",h.replaceAll("__V__",VERSION));
+  let h=fs.readFileSync("src/index.html","utf8"); if(PREVIEW==="true") h=h.replace(/<link rel="(manifest|icon|apple-touch-icon)".*\n/g,""); fs.writeFileSync(out+"/index.html",h.replaceAll("__V__",VERSION)); fs.writeFileSync(out+"/version.json",JSON.stringify({v:VERSION}));
   fs.copyFileSync("src/UthmanicHafs-v-3.0.ttf",out+"/fonts/UthmanicHafs-v-3.0.ttf"); fs.copyFileSync("src/kfgqpc-LICENSE.txt",out+"/fonts/KFGQPC-LICENSE.txt"); // the font must stay exactly as it came
   fs.copyFileSync("node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2",out+"/fonts/figtree.woff2");
   const ref=JSON.parse(fs.readFileSync("node_modules/@tilawa/core/assets/ref-v6-45.json"));

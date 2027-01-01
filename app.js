@@ -12,7 +12,7 @@ import {
   rangeName,
   rangeWords,
   wordAt
-} from "./chunk-OZEWFRQW.js";
+} from "./chunk-BZC7NIMB.js";
 
 // src/store.js
 var KEY = "hifzloop.v1", GAPS = [1, 1, 3, 7, 14, 30], db = { prefs: { page: 1, hide: "0", first: "0", reciter: "Husary_64kbps" }, ranges: {} };
@@ -82,10 +82,19 @@ function face(b, icon, label) {
 var VOWEL = /* @__PURE__ */ new Set(["short_vowel", "long_vowel", "vowel_length", "consonant_other"]), glide = (e) => {
   let n = (t) => (t || "").replace(/[^\u0648\u064a]/g, "").length;
   return n(e.expected) !== n(e.observed);
-}, bare = (t) => t.replace(/[^\u0621-\u064a\u0671]/g, "").replace(/[\u0622\u0623\u0625\u0671]/g, "\u0627"), Round = class {
+}, bare = (t) => t.replace(/[^\u0621-\u064a\u0671]/g, "").replace(/[\u0622\u0623\u0625\u0671]/g, "\u0627"), alike = (a = "", b = "") => {
+  if (!a || !b) return 0;
+  let p = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let q = [i];
+    for (let j = 1; j <= b.length; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (a[i - 1] !== b[j - 1]));
+    p = q;
+  }
+  return 1 - p[b.length] / Math.max(a.length, b.length);
+}, Round = class {
   /** ends: where the reader may stop. The first is this round's goal; reciting on past it moves the goal to the next. */
   constructor(words, onChange, ends = [words.length - 1]) {
-    this.ends = ends, this.goal = ends[0], this.words = words, this.at = new Map(words.map((w, i) => [w.s + ":" + w.a + ":" + w.w, i])), this.bare = words.map((w) => bare(w.text)), this.st = words.map(() => "hid"), this.miss = /* @__PURE__ */ new Map(), this.maybe = /* @__PURE__ */ new Map(), this.fixed = /* @__PURE__ */ new Set(), this.backs = [], this.n = 0, this.hints = /* @__PURE__ */ new Set(), this.given = 0, this.events = /* @__PURE__ */ new Map(), this.cur = -1, this.pos = -1, this.back = null, this.far = null, this.t = /* @__PURE__ */ new Map(), this.offs = /* @__PURE__ */ new Map(), this.sup = /* @__PURE__ */ new Map(), this.away = null, this.onChange = onChange, this.done = !1, this.settled = !1, this.atEnd = 0, this.last = words.length - 1;
+    this.ends = ends, this.goal = ends[0], this.words = words, this.at = new Map(words.map((w, i) => [w.s + ":" + w.a + ":" + w.w, i])), this.bare = words.map((w) => bare(w.text)), this.st = words.map(() => "hid"), this.miss = /* @__PURE__ */ new Map(), this.maybe = /* @__PURE__ */ new Map(), this.fixed = /* @__PURE__ */ new Set(), this.backs = [], this.n = 0, this.hints = /* @__PURE__ */ new Set(), this.given = 0, this.events = /* @__PURE__ */ new Map(), this.run = 0, this.from = null, this.again = /* @__PURE__ */ new Map(), this.passes = /* @__PURE__ */ new Map(), this.offRun = /* @__PURE__ */ new Map(), this.cur = -1, this.pos = -1, this.back = null, this.far = null, this.t = /* @__PURE__ */ new Map(), this.offs = /* @__PURE__ */ new Map(), this.sup = /* @__PURE__ */ new Map(), this.away = null, this.onChange = onChange, this.done = !1, this.settled = !1, this.atEnd = 0, this.last = words.length - 1;
   }
   idx(r) {
     return r ? this.at.get(r.surah + ":" + r.ayah + ":" + r.word) : void 0;
@@ -144,7 +153,7 @@ var VOWEL = /* @__PURE__ */ new Set(["short_vowel", "long_vowel", "vowel_length"
     this.reveal(this.far.start, to), this.cur = to, this.stand(to), this.far = null;
     let A = this.words[this.cur < 0 ? 0 : Math.max(0, from - 1)], Z = this.words[Math.max(0, till + 1)];
     if (till >= from && (till - from < 40 || A.s === Z.s && Z.a - A.a <= 1)) {
-      for (let k = from; k <= till; k++) this.st[k] === "hid" && this.offs.set(k, "skipped_passage");
+      for (let k = from; k <= till; k++) this.st[k] === "hid" && (this.offs.set(k, "skipped_passage"), this.offRun.set(k, this.run));
       this.reveal(from, till);
     }
     return !0;
@@ -152,7 +161,18 @@ var VOWEL = /* @__PURE__ */ new Set(["short_vowel", "long_vowel", "vowel_length"
   /** The reader is saying something else: show the word that should have come next, in red. */
   off(where2) {
     let i = this.cur + 1;
-    i > this.last || this.cur < this.given || (where2 && (this.where = where2), this.offs.has(i) || (this.offs.set(i, "off"), this.reveal(i, i), this.where = where2 || null), this.away = i, this.stand(i));
+    i > this.last || this.cur < this.given || (where2 && (this.where = where2), this.offs.has(i) || (this.offs.set(i, "off"), this.offRun.set(i, this.run), this.reveal(i, i), this.where = where2 || null), this.away = i, this.stand(i));
+  }
+  /** A run is one unbroken stretch of recitation; a new one starts when the reader goes back, or picks up after a slip.
+   *  A word said in a later run than the one it went wrong in was said again. s: where the run began, i: the word it has reached. */
+  retake(s, i, full) {
+    s !== this.from && (this.from = s, this.run++);
+    for (let k = Math.max(0, s, i - 60); k <= (full ? i : i - 1); k++) this.again.get(k) !== this.run && (this.again.set(k, this.run), this.passes.set(k, (this.passes.get(k) || 0) + 1));
+    for (let [k, n] of this.offRun) (this.again.get(k) ?? 0) > n && (this.offRun.delete(k), this.offs.delete(k) && this.fixed.add(k));
+  }
+  /** This mistake is from an earlier try, and the word was said again after it. */
+  stale(e, i) {
+    return (this.again.get(i) ?? 0) <= e.run && !(e.occurrence && e.gen === (this.gen || 0) && e.occurrence < (this.passes.get(i) ?? 0)) ? !1 : e.errorClass !== "added_word" || this.backs.some(([b, n]) => b <= i && n >= e.since) || alike(e.expected, e.observed) >= 0.4;
   }
   /** Returns true when the last word of the range has been recited. */
   event(e) {
@@ -175,7 +195,7 @@ var VOWEL = /* @__PURE__ */ new Set(["short_vowel", "long_vowel", "vowel_length"
       if (i === void 0)
         return this.idx(o.span.start) !== void 0 && this.cur >= last - 1 ? (this.show(last), !0) : !1;
       let p = o.support, begun = !p || !p.length || p.matched >= 1, full = !p || !p.length || p.covered / p.length >= 0.5, at = this.pos, here = this.move(o, i, begun);
-      for (this.pos !== at && this.pos >= 0 && this.t.set(this.pos, e.timeMs); !this.done && this.goal < last && this.cur >= this.goal + 2; )
+      for (here && this.retake(this.idx(o.span.start) ?? i, i, full), this.pos !== at && this.pos >= 0 && this.t.set(this.pos, e.timeMs); !this.done && this.goal < last && this.cur >= this.goal + 2; )
         this.goal = this.ends.find((x) => x > this.goal) ?? last, this.atEnd = 0;
       this.recheck();
       let goal = this.goal;
@@ -186,7 +206,7 @@ var VOWEL = /* @__PURE__ */ new Set(["short_vowel", "long_vowel", "vowel_length"
     if (e.type === "checker" && this.gen && this.idx(e.location) <= this.judged) return !1;
     if (e.type === "checker") {
       let key = (this.gen || 0) + e.id, old = this.events.get(key), since = old?.since ?? this.n++, i = this.idx(e.location);
-      e.state === "resolved" && old && i !== void 0 && (this.miss.get(i) === e.errorClass || this.backs.some(([b, n]) => b <= i && n > since)) && this.fixed.add(i), this.events.set(key, { ...e, since }), this.recheck();
+      e.state === "resolved" && old && i !== void 0 && (this.miss.get(i) === e.errorClass || this.backs.some(([b, n]) => b <= i && n > since)) && this.fixed.add(i), this.events.set(key, { ...e, since, run: old?.run ?? this.run, gen: this.gen || 0 }), this.recheck();
     }
     return !1;
   }
@@ -196,6 +216,10 @@ var VOWEL = /* @__PURE__ */ new Set(["short_vowel", "long_vowel", "vowel_length"
     for (let e of this.events.values()) {
       let i = this.idx(e.location);
       if (!(i === void 0 || i < this.given || i > this.cur && this.st[i] === "hid")) {
+        if (this.stale(e, i)) {
+          (this.miss.get(i) === e.errorClass || e.state === "confirmed" || e.due) && this.fixed.add(i);
+          continue;
+        }
         if (e.errorClass === "missing_shadda") {
           e.state === "confirmed" && this.st[i] !== "hid" && maybe.set(i, e.errorClass);
           continue;
@@ -695,7 +719,7 @@ function swipeDel(row, fn) {
     e.target.matches(".del:focus-visible") && put(-92, !0);
   });
 }
-var about = () => ask("About the app", "Version 48. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
+var about = () => ask("About the app", "Version 49. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
 function reciterMenu(at) {
   let names5 = () => RECITERS.map(([v, t]) => opt(t, v === P.reciter ? "\u2713" : "", () => {
     playing && stopAudio(), P.reciter = v, save(), times(), list2.replaceChildren(...names5());
@@ -874,7 +898,7 @@ async function begin() {
     newRound();
   }
 }
-var L = null, lib = import("./listen-S34MAPTA.js").then((m) => L = m, () => {
+var L = null, lib = import("./listen-ZRF5WOTW.js").then((m) => L = m, () => {
 }), await0 = () => {
   if (!L) throw new Error("loading");
   return L;
@@ -1326,9 +1350,9 @@ function endTest(done) {
   testDone();
 }
 function testDone() {
-  let t = S.test, asked = [...new Set(t.qs)].filter((q) => q.first !== void 0), good = asked.filter((q) => q.first).length, bad = asked.filter((q) => !q.first);
+  let t = S.test, asked2 = [...new Set(t.qs)].filter((q) => q.first !== void 0), good = asked2.filter((q) => q.first).length, bad = asked2.filter((q) => !q.first);
   $("mushaf").classList.remove("test"), status("Test on " + t.label), dock(
-    el("div", { className: "verdict " + (bad.length ? "ask" : "yes") }, el("b", { textContent: good + " of " + asked.length }), el("small", { textContent: bad.length ? "right the first time. Tap one you missed to revise it:" : "All right the first time." })),
+    el("div", { className: "verdict " + (bad.length ? "ask" : "yes") }, el("b", { textContent: good + " of " + asked2.length }), el("small", { textContent: bad.length ? "right the first time. Tap one you missed to revise it:" : "All right the first time." })),
     ...bad.length ? [el("div", { className: "spots" }, ...bad.map((q) => el("button", { textContent: rangeName(q.range), onclick: () => setFocus(q.range) })))] : [],
     bi(ib("x", "Close", home), ib("test", "New spots", () => startTest(t.rs, t.label, t.used), { className: "main" }))
   );
@@ -1413,7 +1437,7 @@ function report(r, g) {
     let i = r.idx(e.location);
     return (i === void 0 ? "outside" : e.location.ayah + ":" + e.location.word + " " + r.words[i].text) + " " + e.errorClass.replace("_", " ") + " (" + e.state + (e.confidence ? " " + Math.round(e.confidence * 100) + "%" : "") + ")";
   });
-  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 48.";
+  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 49.";
 }
 var heard = (r) => ib("list", "Mistakes", () => mistakes(r), { id: "mistakes" });
 function mistakes(r) {
@@ -1468,7 +1492,7 @@ function stopAudio(keep) {
 }
 var clock = {};
 function times(who = P.reciter) {
-  return clock[who] ??= fetch("data/times/" + who + ".json?v=48").then((r) => {
+  return clock[who] ??= fetch("data/times/" + who + ".json?v=49").then((r) => {
     if (!r.ok) throw new Error(r.status);
     return r.json();
   }).then(([gap, len]) => {
@@ -2266,6 +2290,20 @@ function setup(step, D) {
     n.page !== D.page && Object.assign(n, { part: 1, ready: null, paused: !1 }), n.day && n.page !== D.page && (n.day.newDone = !1), n.half !== D.half && (n.part = 1), Object.assign(n, { set: !0, page: D.page, half: D.half, known: D.known, learned: D.learned, recent: D.recent, old: D.old, at: D.at, last: D.last }), n.day?.date === day() && refreshDay(n), oldPlan = null, save(), shutList(), enterRev();
   }));
 }
+var asked = 0;
+async function newest() {
+  if (!(Date.now() - asked < 2e4)) {
+    asked = Date.now();
+    try {
+      let { v } = await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json();
+      if (!v || +v <= 49) return;
+      let free = () => resting() && !playing && !picked && $("golist").hidden && $("veil").hidden && $("tour").hidden && !dropFor;
+      if (!free() || sessionStorage.getItem("went") === v) return;
+      sessionStorage.setItem("went", v), await fetch(location.pathname, { cache: "reload" }), free() && location.reload();
+    } catch {
+    }
+  }
+}
 async function boot() {
   $("quick").onclick = () => {
     if (playing) return stopAudio();
@@ -2318,6 +2356,10 @@ async function boot() {
   for (let [id2, icon, label, fn] of [["tHide", "hide", "Hide", flipHide], ["bMenu", "menu", "Menu", () => goCard()]])
     face($(id2), icon, label), $(id2).onclick = fn;
   if (document.addEventListener("visibilitychange", () => {
+    document.hidden || newest();
+  }), addEventListener("pageshow", (e) => {
+    e.persisted && newest();
+  }), setTimeout(newest, 1500), document.addEventListener("visibilitychange", () => {
     document.hidden && matchMedia("(pointer: coarse)").matches && cutOff();
   }), audio.addEventListener("playing", () => {
     playing && (playing.on = !0);

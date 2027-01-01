@@ -1043,6 +1043,16 @@ function setup(step, D) {
   }));
 }
 
+/** The Home Screen app can hold on to an old copy for a long time. Each time it opens or comes back, it asks which version is the newest and loads that one. Never in the middle of anything. */
+let asked = 0;
+async function newest() {
+  if (PREVIEW || Date.now() - asked < 20000) return; asked = Date.now();
+  try {
+    const { v } = await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json(); if (!v || +v <= +VERSION) return;
+    const free = () => resting() && !playing && !picked && $("golist").hidden && $("veil").hidden && $("tour").hidden && !dropFor; if (!free() || sessionStorage.getItem("went") === v) return;
+    sessionStorage.setItem("went", v); await fetch(location.pathname, { cache: "reload" }); if (free()) location.reload(); // the page itself first, past the saved copy
+  } catch { /* offline: carry on with what is here */ }
+}
 async function boot() {
   $("quick").onclick = () => { if (playing) return stopAudio(); clean(false); if (RV) return revStart(); begin(); }; new ResizeObserver(() => document.documentElement.style.setProperty("--dh", $("dock").offsetHeight + "px")).observe($("dock"));
   $("mid").replaceWith(NAV.mid);
@@ -1072,6 +1082,7 @@ async function boot() {
   document.addEventListener("keydown", (e) => { if (/^(INPUT|SELECT)$/.test(e.target.tagName) || e.altKey || e.metaKey || e.ctrlKey || !$("veil").hidden || !$("golist").hidden || dropFor || busy()) return; if (e.key === "ArrowLeft") turn(1); if (e.key === "ArrowRight") turn(-1); });
   for (const [id, icon, label, fn] of [["tHide", "hide", "Hide", flipHide], ["bMenu", "menu", "Menu", () => goCard()]]) { face($(id), icon, label); $(id).onclick = fn; }
   // On a phone, leaving the page ends the round. On a computer another window may just be on top, so keep listening.
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) newest(); }); addEventListener("pageshow", (e) => { if (e.persisted) newest(); }); setTimeout(newest, 1500);
   document.addEventListener("visibilitychange", () => { if (document.hidden && matchMedia("(pointer: coarse)").matches) cutOff(); });
   // The phone paused the sound itself (a call, headphones pulled out): the button must not go on saying Stop.
   audio.addEventListener("playing", () => { if (playing) playing.on = true; }); audio.addEventListener("pause", () => { const q = playing; if (q?.on && !q.cut && audio.paused && !audio.ended) stopAudio(); });
