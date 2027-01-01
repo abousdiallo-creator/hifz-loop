@@ -43,9 +43,9 @@ export function openMic(deviceId) {
   return mic;
 }
 /** 16 kHz chunks -> a WAV the audio tag can play */
-export function wav(chunks) {
+export function wav(chunks, rate = 16000) {
   const n = chunks.reduce((a, c) => a + c.length, 0), b = new DataView(new ArrayBuffer(44)), s = (o, t) => [...t].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
   s(0, "RIFF"); b.setUint32(4, 36 + n * 2, true); s(8, "WAVEfmt "); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true);
-  b.setUint32(24, 16000, true); b.setUint32(28, 32000, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); s(36, "data"); b.setUint32(40, n * 2, true);
+  b.setUint32(24, rate, true); b.setUint32(28, rate * 2, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); s(36, "data"); b.setUint32(40, n * 2, true);
   return URL.createObjectURL(new Blob([b.buffer, ...chunks], { type: "audio/wav" }));
 }

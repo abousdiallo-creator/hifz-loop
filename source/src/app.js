@@ -568,7 +568,7 @@ const p3 = (n) => String(n).padStart(3, "0"), url = (s, a) => "https://everyayah
 const slipUrls = (r) => { const k = new Set([...r.miss.keys(), ...r.hints].map((i) => r.words[i].s + ":" + r.words[i].a)), all = ayahUrls(); if (!k.size && S.free) r.words.slice(0, r.reached).forEach((w) => k.add(w.s + ":" + w.a)); return k.size ? all.filter((_, i) => k.has([...groups.keys()][i])) : all; };
 const ayahUrls = () => [...groups].map(([k, g]) => { const [s, a] = k.split(":"); return [url(s, a), g]; });
 let playing = null;
-function stopAudio() { if (!playing) return; const q = playing; playing = null; clearInterval(q.tick); audio.onended = audio.onerror = audio.onloadedmetadata = audio.onseeked = null; audio.muted = false; audio.pause(); q.g?.classList.remove("playing"); q.box?.classList.remove("say"); if (q.b) { q.b.innerHTML = q.face; q.b.classList.remove("lit"); } restCover(); }
+function stopAudio() { if (!playing) return; const q = playing; playing = null; clearInterval(q.tick); audio.onended = audio.onerror = audio.onloadedmetadata = audio.onseeked = null; audio.muted = false; audio.volume = 1; audio.pause(); q.g?.classList.remove("playing"); q.box?.classList.remove("say"); if (q.b) { q.b.innerHTML = q.face; q.b.classList.remove("lit"); } restCover(); }
 /** When each word is said: [gap, length] per word, in 10 ms steps. One file per reciter, loaded the first time it is needed. */
 const clock = {};
 function times(who = P.reciter) {
@@ -577,27 +577,44 @@ function times(who = P.reciter) {
   }).catch(() => { delete clock[who]; return null; }));
 }
 /** list: [url, group of words, first word, last word]. The last two only for a part of an ayah. b: the button that turns into Stop. */
+/** A piece of an ayah as its own sound, with soft ends. The fade is in the sound itself, because an iPhone ignores audio.volume. Null if the recording can't be read. */
+const raw = new Map(), clips = new Map(); let noClip = false;
+async function clip(src, from, to) {
+  const key = src + "|" + from + "|" + to; if (clips.has(key)) return clips.get(key); if (noClip) return null;
+  try {
+    if (!raw.has(src)) { const res = await fetch(src, { signal: AbortSignal.timeout(8000) }); if (!res.ok) return null; const d = await new OfflineAudioContext(1, 1, 22050).decodeAudioData(await res.arrayBuffer()); if (raw.size > 5) raw.delete(raw.keys().next().value); raw.set(src, d); }
+    const d = raw.get(src), R = d.sampleRate, s0 = Math.floor(from * R / 1000), out = d.getChannelData(0).slice(s0, to === Infinity ? undefined : Math.ceil(to * R / 1000)), n = out.length; if (!n) return null;
+    const soft = (ms, f) => { const k = Math.min(n >> 1, Math.round(ms * R / 1000)); for (let i = 0; i < k; i++) f(i, (1 - Math.cos(Math.PI * i / k)) / 2); };
+    if (from) soft(40, (i, v) => { out[i] *= v; }); if (to !== Infinity) soft(FADE, (i, v) => { out[n - 1 - i] *= v; });
+    const url = L.wav([Int16Array.from(out, (v) => Math.max(-1, Math.min(1, v)) * 32767)], R); if (clips.size > 11) { const [k, u] = clips.entries().next().value; clips.delete(k); URL.revokeObjectURL(u); } clips.set(key, url); return url;
+  } catch (e) { if (e.name !== "TimeoutError") noClip = true; return null; }
+}
+const FADE = 220;
 function play(list, b, done, each) {
   const same = b && playing && playing.b === b; stopAudio(); if (same) return;
   if (resting()) spans.forEach((s) => s.classList.remove("hid")); // listening: read along
   const q = playing = { b, face: b?.innerHTML }; let i = 0; if (b?.classList.contains("ib")) { face(b, "stop", "Stop"); b.classList.add("lit"); } const who = P.reciter; times(who);
-  const go = () => {
-    if (playing !== q) return; clearInterval(q.tick); q.g?.classList.remove("playing"); q.box?.classList.remove("say"); q.box = null; if (i >= list.length) { stopAudio(); return done?.(); }
+  const go = async () => {
+    if (playing !== q) return; audio.volume = 1; clearInterval(q.tick); q.g?.classList.remove("playing"); q.box?.classList.remove("say"); q.box = null; if (i >= list.length) { stopAudio(); return done?.(); }
     const [src, g, a, z] = list[i]; each?.(i); i++; q.g = g; const T = () => clock[who]?.now, at = g?.at, n = g?.list.length;
     if (g && !T()) g.classList.add("playing"); if (g) keepInView(g.list[a ?? 0]);
     const from = a ? Math.max(a ? T().to[at + a - 1] : 0, T().from[at + a] - 60) : 0, to = z !== undefined && z < n - 1 ? Math.min(T().to[at + z] + 140, Math.max(T().to[at + z], T().from[at + z + 1] - 20)) : Infinity;
-    audio.onloadedmetadata = audio.onseeked = null; let ready = !from;
-    const seek = () => { audio.onseeked = () => { audio.onseeked = null; audio.muted = false; ready = true; }; audio.currentTime = from / 1000; };
-    audio.muted = !!from; if (q.src === src && audio.readyState >= 1) { if (from) seek(); else audio.currentTime = 0; } else { q.src = src; if (from) audio.onloadedmetadata = seek; audio.src = src; }
+    audio.onloadedmetadata = audio.onseeked = null; let ready = !from, off = 0, u = null;
+    if (g && (from || to !== Infinity)) { if (i === 1 && !noClip) { audio.onended = null; unlock(); } u = await clip(src, from, to); if (playing !== q) return; }
+    if (u) { ready = true; off = from; q.src = null; audio.muted = false; audio.onended = () => { clearInterval(q.tick); q.box?.classList.remove("say"); setTimeout(go, 450); }; audio.src = u; }
+    else {
+      audio.onended = go; const seek = () => { audio.onseeked = () => { audio.onseeked = null; audio.muted = false; ready = true; }; audio.currentTime = from / 1000; };
+      audio.muted = !!from; if (q.src === src && audio.readyState >= 1) { if (from) seek(); else audio.currentTime = 0; } else { q.src = src; if (from) audio.onloadedmetadata = seek; audio.src = src; }
+    }
     audio.play().catch((e) => { if (e.name !== "AbortError") fail(); });
     if (g) q.tick = setInterval(() => {
-      const t = audio.currentTime * 1000, c = T(); if (playing !== q || !c || !ready) return; if (t >= to) { clearInterval(q.tick); audio.pause(); q.box?.classList.remove("say"); setTimeout(go, 450); return; }
+      const t = audio.currentTime * 1000 + off, c = T(); if (playing !== q || !c || !ready) return; if (!u && to - t < FADE) audio.volume = Math.max(0, Math.min(1, (to - t) / FADE)); if (!u && t >= to) { clearInterval(q.tick); audio.pause(); q.box?.classList.remove("say"); setTimeout(go, 450); return; }
       let k = a ?? 0; while (k + 1 < n && c.from[at + k + 1] <= t + 40) k++; const box = t + 40 < c.from[at + (a ?? 0)] ? null : g.list[k]; if (box === q.box) return;
       g.classList.remove("playing"); q.box?.classList.remove("say"); q.box = box; if (box) { box.classList.add("say"); keepInView(box); }
     }, 45);
   };
   const fail = () => { if (playing !== q) return; stopAudio(); status(PREVIEW ? "Sound is off in this preview" : "Couldn't play the sound. Check your internet."); };
-  audio.onended = go; audio.onerror = fail; go();
+  audio.onended = null; audio.onerror = fail; go();
 }
 
 /* ---------- part of an ayah: pick it, hear it on repeat, say it, join the parts ---------- */

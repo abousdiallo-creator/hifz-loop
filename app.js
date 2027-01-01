@@ -390,7 +390,7 @@ function savedRow(e) {
   } }));
   return full(), row;
 }
-var about = () => ask("About the app", "Version 27. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
+var about = () => ask("About the app", "Version 28. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
 function reciterMenu() {
   let names5 = () => RECITERS.map(([v, t]) => opt(t, v === P.reciter ? "\u2713" : "", () => {
     playing && stopAudio(), P.reciter = v, save(), times(), list2.replaceChildren(...names5());
@@ -551,7 +551,7 @@ async function begin() {
     newRound();
   }
 }
-var L = null, lib = import("./listen-QJSCLKOV.js").then((m) => L = m, () => {
+var L = null, lib = import("./listen-WOCK6O6Y.js").then((m) => L = m, () => {
 }), await0 = () => {
   if (!L) throw new Error("loading");
   return L;
@@ -1072,7 +1072,7 @@ function report(r, g) {
     let i = r.idx(e.location);
     return (i === void 0 ? "outside" : e.location.ayah + ":" + e.location.word + " " + r.words[i].text) + " " + e.errorClass.replace("_", " ") + " (" + e.state + (e.confidence ? " " + Math.round(e.confidence * 100) + "%" : "") + ")";
   });
-  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 27.";
+  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 28.";
 }
 var heard = (r) => ib("list", "Mistakes", () => mistakes(r), { id: "mistakes" });
 function mistakes(r) {
@@ -1108,7 +1108,7 @@ var p3 = (n) => String(n).padStart(3, "0"), url = (s, a) => "https://everyayah.c
 function stopAudio() {
   if (!playing) return;
   let q = playing;
-  playing = null, clearInterval(q.tick), audio.onended = audio.onerror = audio.onloadedmetadata = audio.onseeked = null, audio.muted = !1, audio.pause(), q.g?.classList.remove("playing"), q.box?.classList.remove("say"), q.b && (q.b.innerHTML = q.face, q.b.classList.remove("lit")), restCover();
+  playing = null, clearInterval(q.tick), audio.onended = audio.onerror = audio.onloadedmetadata = audio.onseeked = null, audio.muted = !1, audio.volume = 1, audio.pause(), q.g?.classList.remove("playing"), q.box?.classList.remove("say"), q.b && (q.b.innerHTML = q.face, q.b.classList.remove("lit")), restCover();
 }
 var clock = {};
 function times(who = P.reciter) {
@@ -1122,6 +1122,40 @@ function times(who = P.reciter) {
     return clock[who].now = { from, to };
   }).catch(() => (delete clock[who], null));
 }
+var raw = /* @__PURE__ */ new Map(), clips = /* @__PURE__ */ new Map(), noClip = !1;
+async function clip(src, from, to) {
+  let key = src + "|" + from + "|" + to;
+  if (clips.has(key)) return clips.get(key);
+  if (noClip) return null;
+  try {
+    if (!raw.has(src)) {
+      let res = await fetch(src, { signal: AbortSignal.timeout(8e3) });
+      if (!res.ok) return null;
+      let d2 = await new OfflineAudioContext(1, 1, 22050).decodeAudioData(await res.arrayBuffer());
+      raw.size > 5 && raw.delete(raw.keys().next().value), raw.set(src, d2);
+    }
+    let d = raw.get(src), R = d.sampleRate, s0 = Math.floor(from * R / 1e3), out = d.getChannelData(0).slice(s0, to === 1 / 0 ? void 0 : Math.ceil(to * R / 1e3)), n = out.length;
+    if (!n) return null;
+    let soft = (ms, f) => {
+      let k = Math.min(n >> 1, Math.round(ms * R / 1e3));
+      for (let i = 0; i < k; i++) f(i, (1 - Math.cos(Math.PI * i / k)) / 2);
+    };
+    from && soft(40, (i, v) => {
+      out[i] *= v;
+    }), to !== 1 / 0 && soft(FADE, (i, v) => {
+      out[n - 1 - i] *= v;
+    });
+    let url2 = L.wav([Int16Array.from(out, (v) => Math.max(-1, Math.min(1, v)) * 32767)], R);
+    if (clips.size > 11) {
+      let [k, u] = clips.entries().next().value;
+      clips.delete(k), URL.revokeObjectURL(u);
+    }
+    return clips.set(key, url2), url2;
+  } catch (e) {
+    return e.name !== "TimeoutError" && (noClip = !0), null;
+  }
+}
+var FADE = 220;
 function play(list2, b, done, each) {
   let same = b && playing && playing.b === b;
   if (stopAudio(), same) return;
@@ -1130,9 +1164,9 @@ function play(list2, b, done, each) {
   b?.classList.contains("ib") && (face(b, "stop", "Stop"), b.classList.add("lit"));
   let who = P.reciter;
   times(who);
-  let go = () => {
+  let go = async () => {
     if (playing !== q) return;
-    if (clearInterval(q.tick), q.g?.classList.remove("playing"), q.box?.classList.remove("say"), q.box = null, i >= list2.length)
+    if (audio.volume = 1, clearInterval(q.tick), q.g?.classList.remove("playing"), q.box?.classList.remove("say"), q.box = null, i >= list2.length)
       return stopAudio(), done?.();
     let [src, g, a, z] = list2[i];
     each?.(i), i++, q.g = g;
@@ -1140,29 +1174,40 @@ function play(list2, b, done, each) {
     g && !T() && g.classList.add("playing"), g && keepInView(g.list[a ?? 0]);
     let from = a ? Math.max(a ? T().to[at + a - 1] : 0, T().from[at + a] - 60) : 0, to = z !== void 0 && z < n - 1 ? Math.min(T().to[at + z] + 140, Math.max(T().to[at + z], T().from[at + z + 1] - 20)) : 1 / 0;
     audio.onloadedmetadata = audio.onseeked = null;
-    let ready = !from, seek = () => {
-      audio.onseeked = () => {
-        audio.onseeked = null, audio.muted = !1, ready = !0;
-      }, audio.currentTime = from / 1e3;
-    };
-    audio.muted = !!from, q.src === src && audio.readyState >= 1 ? from ? seek() : audio.currentTime = 0 : (q.src = src, from && (audio.onloadedmetadata = seek), audio.src = src), audio.play().catch((e) => {
-      e.name !== "AbortError" && fail();
-    }), g && (q.tick = setInterval(() => {
-      let t = audio.currentTime * 1e3, c = T();
-      if (playing !== q || !c || !ready) return;
-      if (t >= to) {
-        clearInterval(q.tick), audio.pause(), q.box?.classList.remove("say"), setTimeout(go, 450);
-        return;
+    let ready = !from, off = 0, u = null;
+    if (!(g && (from || to !== 1 / 0) && (i === 1 && !noClip && (audio.onended = null, unlock()), u = await clip(src, from, to), playing !== q))) {
+      if (u)
+        ready = !0, off = from, q.src = null, audio.muted = !1, audio.onended = () => {
+          clearInterval(q.tick), q.box?.classList.remove("say"), setTimeout(go, 450);
+        }, audio.src = u;
+      else {
+        audio.onended = go;
+        let seek = () => {
+          audio.onseeked = () => {
+            audio.onseeked = null, audio.muted = !1, ready = !0;
+          }, audio.currentTime = from / 1e3;
+        };
+        audio.muted = !!from, q.src === src && audio.readyState >= 1 ? from ? seek() : audio.currentTime = 0 : (q.src = src, from && (audio.onloadedmetadata = seek), audio.src = src);
       }
-      let k = a ?? 0;
-      for (; k + 1 < n && c.from[at + k + 1] <= t + 40; ) k++;
-      let box = t + 40 < c.from[at + (a ?? 0)] ? null : g.list[k];
-      box !== q.box && (g.classList.remove("playing"), q.box?.classList.remove("say"), q.box = box, box && (box.classList.add("say"), keepInView(box)));
-    }, 45));
+      audio.play().catch((e) => {
+        e.name !== "AbortError" && fail();
+      }), g && (q.tick = setInterval(() => {
+        let t = audio.currentTime * 1e3 + off, c = T();
+        if (playing !== q || !c || !ready) return;
+        if (!u && to - t < FADE && (audio.volume = Math.max(0, Math.min(1, (to - t) / FADE))), !u && t >= to) {
+          clearInterval(q.tick), audio.pause(), q.box?.classList.remove("say"), setTimeout(go, 450);
+          return;
+        }
+        let k = a ?? 0;
+        for (; k + 1 < n && c.from[at + k + 1] <= t + 40; ) k++;
+        let box = t + 40 < c.from[at + (a ?? 0)] ? null : g.list[k];
+        box !== q.box && (g.classList.remove("playing"), q.box?.classList.remove("say"), q.box = box, box && (box.classList.add("say"), keepInView(box)));
+      }, 45));
+    }
   }, fail = () => {
     playing === q && (stopAudio(), status("Couldn't play the sound. Check your internet."));
   };
-  audio.onended = go, audio.onerror = fail, go();
+  audio.onended = null, audio.onerror = fail, go();
 }
 var REPS = [1, 2, 3, 5, 10];
 function partStart(r) {

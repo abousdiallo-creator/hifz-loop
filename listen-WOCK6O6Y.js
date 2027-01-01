@@ -11832,9 +11832,9 @@ function openMic(deviceId) {
     }
   }, mic;
 }
-function wav(chunks) {
+function wav(chunks, rate = 16e3) {
   let n = chunks.reduce((a, c) => a + c.length, 0), b = new DataView(new ArrayBuffer(44)), s = (o, t) => [...t].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
-  return s(0, "RIFF"), b.setUint32(4, 36 + n * 2, !0), s(8, "WAVEfmt "), b.setUint32(16, 16, !0), b.setUint16(20, 1, !0), b.setUint16(22, 1, !0), b.setUint32(24, 16e3, !0), b.setUint32(28, 32e3, !0), b.setUint16(32, 2, !0), b.setUint16(34, 16, !0), s(36, "data"), b.setUint32(40, n * 2, !0), URL.createObjectURL(new Blob([b.buffer, ...chunks], { type: "audio/wav" }));
+  return s(0, "RIFF"), b.setUint32(4, 36 + n * 2, !0), s(8, "WAVEfmt "), b.setUint32(16, 16, !0), b.setUint16(20, 1, !0), b.setUint16(22, 1, !0), b.setUint32(24, rate, !0), b.setUint32(28, rate * 2, !0), b.setUint16(32, 2, !0), b.setUint16(34, 16, !0), s(36, "data"), b.setUint32(40, n * 2, !0), URL.createObjectURL(new Blob([b.buffer, ...chunks], { type: "audio/wav" }));
 }
 export {
   loadEngine,
