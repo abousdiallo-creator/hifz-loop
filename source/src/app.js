@@ -59,10 +59,12 @@ const turn = (d, from) => { const p = P.page + d; if (p >= 1 && p <= 604) goPage
 /** Resting: the text is showing, nothing is running. */
 function home() {
   const r = pagePart(P.page); open("mic", r || pageRange(P.page), !r); paintBar(); $("status").replaceChildren(NAV.mid);
-  const due = Object.values(db.ranges).filter((e) => e.due <= day()); $("rounds").replaceChildren(...(P.focus ? [] : due).map((e) => el("button", { textContent: "Today: " + rangeName(e.range), onclick: () => setFocus(e.range) })));
+  dues();
   dock(bi(NAV.next, ib("hear", "Listen", listen, { id: "listen" }), ib("mic", "Start", begin, { id: "start", className: "main" }), ib("test", "Test me", testCard, { id: "test" }), NAV.prev));
   document.body.classList.add("rest"); restCover(); if (P.focus && spans.length) requestAnimationFrame(() => resting() && follow(0, { base: 0 }));
 }
+/** Ranges whose day has come, above the page. */
+function dues() { if (S?.round || S?.test || S?.part) return; const due = Object.values(db.ranges).filter((e) => e.due <= day()); $("rounds").replaceChildren(...(P.focus ? [] : due).map((e) => el("button", { textContent: "Today: " + rangeName(e.range), onclick: () => setFocus(e.range) }))); }
 /** The reciter goes on page after page. With a focus he stays inside it. */
 function listen() {
   if (playing) return stopAudio(); const f = P.focus, first = f ? pageOf(f.from.surah, f.from.ayah) : 1, last = f ? pageOf(f.to.surah, f.to.ayah) : 604; if (!spans.length) goPage(first);
@@ -79,14 +81,24 @@ let dropFor = null;
 function shutDrop() { $("drop").hidden = true; dropFor?.setAttribute("aria-expanded", "false"); dropFor = null; }
 function drop(btn, width, ...kids) {
   const d = $("drop"); if (dropFor === btn) return shutDrop(); shutDrop(); dropFor = btn; btn.setAttribute("aria-expanded", "true"); d.replaceChildren(...kids); d.hidden = false;
-  const b = btn.getBoundingClientRect(), w = Math.min(width, innerWidth - 20), mid = b.left + b.width / 2, x = Math.max(10, Math.min(innerWidth - w - 10, mid - w / 2)); d.style.cssText = "width:" + w + "px;left:" + x + "px;top:" + (b.bottom + 9) + "px;--ar:" + (mid - x - 7) + "px";
+  const b = btn.getBoundingClientRect(), up = $("dock").contains(btn), w = Math.min(width, innerWidth - 20), mid = b.left + b.width / 2, x = Math.max(10, Math.min(innerWidth - w - 10, mid - w / 2));
+  d.className = up ? "up" : ""; d.style.cssText = "width:" + w + "px;left:" + x + "px;" + (up ? "bottom:" + (innerHeight - b.top + 11) : "top:" + (b.bottom + 9)) + "px;--ar:" + (mid - x - 7) + "px";
 }
 document.addEventListener("pointerdown", (e) => { if (dropFor && !$("drop").contains(e.target) && !dropFor.contains(e.target)) shutDrop(); });
 /** A row with an on and off switch. */
 function toggle(label, note, on, fn, id) { const b = el("button", { className: "sr", id: id || "", onclick: () => { on = !on; b.setAttribute("aria-checked", on); fn(on); } }, el("span", {}, label, el("small", { textContent: note })), el("i")); b.setAttribute("role", "switch"); b.setAttribute("aria-checked", on); return b; }
 const opt = (text, mark, fn) => el("button", { className: "opt" + (mark === "✓" ? " on" : ""), onclick: fn }, el("span", { textContent: text }), el("span", { textContent: mark }));
 function menu() {
-  drop($("bMenu"), 260, toggle("Dark page", "Easier at night", P.dark === "1", (on) => { P.dark = on ? "1" : "0"; save(); theme(); }, "dark"), opt("Saved ranges", "›", () => { shutDrop(); saved(); }), opt("About the app", "›", () => { shutDrop(); about(); }));
+  const all = list(), box = el("div", { className: "saved", hidden: true }), more = opt("Saved ranges", all.length ? all.length + " ▾" : "▾", () => { box.hidden = !box.hidden; more.setAttribute("aria-expanded", !box.hidden); }); more.id = "savedrow"; more.setAttribute("aria-expanded", "false");
+  box.append(...(all.length ? all.map(savedRow) : [el("p", { textContent: "Nothing yet. Set a focus, turn Hide on and say it to the end. It gets saved here with the day to do it again." })]));
+  drop($("bMenu"), 290, toggle("Dark page", "Easier at night", P.dark === "1", (on) => { P.dark = on ? "1" : "0"; save(); theme(); }, "dark"), more, box, opt("About the app", "›", () => { shutDrop(); about(); }));
+}
+/** Tap the name to work on it. ✕ takes it off, with a way back while the menu is open. */
+function savedRow(e) {
+  const key = Object.keys(db.ranges).find((k) => db.ranges[k] === e), name = rangeName(e.range), row = el("div", { className: "sv" }), on = P.focus && P.focus.name === name;
+  const full = () => row.replaceChildren(el("button", { className: "nm" + (on ? " on" : ""), onclick: () => { shutDrop(); setFocus(e.range); } }, el("span", { textContent: name }), el("small", { textContent: (e.due <= day() ? "Due today" : "Due " + when(e.due).replace("Tomorrow", "tomorrow")) + (e.misses ? " · " + plural(e.misses, "mistake") : "") })), el("button", { className: "del", ariaLabel: "Delete " + name, textContent: "✕", onclick: () => { delete db.ranges[key]; save(); gone(); dues(); } }));
+  const gone = () => row.replaceChildren(el("span", { className: "nm", textContent: "Deleted" }), el("button", { className: "undo", textContent: "Undo", onclick: () => { db.ranges[key] = e; save(); full(); dues(); } }));
+  full(); return row;
 }
 const about = () => ask("About the app", "Version " + VERSION + ". Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
 function reciterMenu() {
@@ -373,20 +385,21 @@ function picker(T, note) {
   function show() {
     tabs.replaceChildren(...[["juz", "Juz"], ["surah", "Surah"], ["ayah", "Ayahs"], ["page", "Pages"]].map(([k, t]) => el("button", { className: T.by === k ? "on" : "", ariaPressed: String(T.by === k), textContent: t, onclick: () => { T.by = k; show(); } })));
     if (T.by === "juz") body.replaceChildren(el("div", { className: "juzes" }, ...Array.from({ length: 30 }, (_, i) => i + 1).map((j) => el("button", { className: T.juz.includes(j) ? "on" : "", ariaLabel: "Juz " + j, ariaPressed: String(T.juz.includes(j)), textContent: j, onclick: () => { T.juz = T.juz.includes(j) ? T.juz.filter((x) => x !== j) : [...T.juz, j].sort((x, y) => x - y); show(); } }))));
-    else if (T.by === "surah") body.replaceChildren(el("label", { className: "go" }, "From", sel("From surah", surahs(), "s1", () => { if (T.s2 < T.s1) T.s2 = T.s1; })), el("label", { className: "go" }, "To", sel("To surah", surahs(), "s2", () => { if (T.s2 < T.s1) T.s1 = T.s2; })));
-    else if (T.by === "ayah") { const n = counts[T.s]; body.replaceChildren(el("label", { className: "go" }, "Surah", sel("Surah", surahs(), "s", () => { T.a1 = 1; T.a2 = counts[T.s]; })), el("div", { className: "pages" }, "Ayah", sel("From ayah", list(n), "a1", () => { if (T.a2 < T.a1) T.a2 = T.a1; }), "to", sel("To ayah", list(n), "a2", () => { if (T.a2 < T.a1) T.a1 = T.a2; }))); }
+    else if (T.by === "surah") body.replaceChildren(el("div", { className: "pages" }, sel("From surah", surahs(), "s1", () => { if (T.s2 < T.s1) T.s2 = T.s1; }), "to", sel("To surah", surahs(), "s2", () => { if (T.s2 < T.s1) T.s1 = T.s2; })));
+    else if (T.by === "ayah") { const n = counts[T.s], a = sel("From ayah", list(n), "a1", () => { if (T.a2 < T.a1) T.a2 = T.a1; }), b = sel("To ayah", list(n), "a2", () => { if (T.a2 < T.a1) T.a1 = T.a2; }); a.className = b.className = "num"; body.replaceChildren(el("div", { className: "pages" }, sel("Surah", surahs(), "s", () => { T.a1 = 1; T.a2 = counts[T.s]; }), a, "to", b)); }
     else body.replaceChildren(el("div", { className: "pages" }, "Page", page("From page", "p1"), "to", page("To page", "p2")));
     note();
   }
   return { tabs, body, chosen, show };
 }
 function testCard() {
+  if (dropFor === $("test")) return shutDrop(); if (playing) stopAudio();
   const T = { ...(P.focus ? {} : P.test), ...Object.fromEntries(Object.entries(pickFrom()).filter(([k]) => P.focus || !P.test || /^(s|a1|a2)$/.test(k))) }; if (!P.focus && !P.test) T.by = "juz"; let n = P.spots || 5;
-  const said = el("p", { className: "said" }), go = el("button", { className: "big", textContent: "Start test" }), many = el("div", { className: "tabs" });
-  const k = picker(T, () => { const none = T.by === "juz" && !T.juz.length; go.disabled = none; said.textContent = none ? "Tap at least one juz." : "Testing you on: " + k.chosen()[1]; });
+  const go = el("button", { className: "big", id: "gotest" }), many = el("div", { className: "tabs" });
+  const k = picker(T, () => { const none = T.by === "juz" && !T.juz.length; go.disabled = none; go.textContent = none ? "Tap at least one juz" : "Test " + k.chosen()[1]; });
   const count = () => many.replaceChildren(...[5, 10, 20].map((x) => el("button", { className: x === n ? "on" : "", ariaPressed: String(x === n), textContent: x, onclick: () => { n = P.spots = x; save(); count(); } }))); count();
-  ask("Test me", "Random spots from what you pick." + (P.focus ? " Your focus is already in." : ""), [["Close"]]); $("card").querySelector("p").after(k.tabs, k.body, el("div", { className: "many" }, "How many spots?", many), said, go); k.show();
-  go.onclick = () => { const [rs, name] = k.chosen(); if (!P.focus) P.test = { by: T.by, juz: T.juz, s1: T.s1, s2: T.s2, p1: T.p1, p2: T.p2 }; save(); shut(); startTest(rs, name); };
+  go.onclick = () => { const [rs, name] = k.chosen(); if (!P.focus) P.test = { by: T.by, juz: T.juz, s1: T.s1, s2: T.s2, p1: T.p1, p2: T.p2 }; save(); shutDrop(); startTest(rs, name); };
+  drop($("test"), 370, k.tabs, k.body, el("div", { className: "many" }, "Random spots", many), go); k.show();
 }
 /** 1,2,3,5 -> "1 to 3, 5" */
 function runs(a) { const o = []; for (const x of a) { const l = o.at(-1); if (l && l[1] === x - 1) l[1] = x; else o.push([x, x]); } return o.map(([x, y]) => x === y ? x : y === x + 1 ? x + ", " + y : x + " to " + y).join(", "); }
@@ -454,7 +467,6 @@ function testDone() {
 /** Off: the page stays readable and the box follows along. */
 function flipHide() { P.hide = P.hide === "1" ? "0" : "1"; paintBar(); if (!resting()) home(); else if (!playing) restCover(); toast(P.hide === "1" ? "Hide is on. Words show up as you say them." : "Hide is off. The box follows you as you recite."); }
 const list = () => Object.values(db.ranges).sort((a, b) => a.due < b.due ? -1 : 1);
-function saved() { if (!list().length) return ask("My saved ranges", "Nothing here yet. When you finish a range, it gets saved here with the day to do it again.", [["Close", null, 1]]); ask("My saved ranges", "Tap one to open it.", [...list().map((e) => [rangeName(e.range) + ", " + (e.due <= day() ? "today" : when(e.due)), () => ask(rangeName(e.range), e.misses ? "Last time: " + plural(e.misses, "word") + " to fix." : "Last time: clean.", [["Open", () => setFocus(e.range), 1], ["Take it off my list", () => { forget(e.range); home(); }], ["Close"]])]), ["Close", null, 1]]); }
 /** iPhones only let a page start sound by itself if a tap already started some. */
 function unlock() { audio.src = "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQIAAAAAAA=="; audio.play().catch(() => {}); }
 const stepUrl = () => { const w = S.step[S.k].words[0]; return [url(w.s, w.a), groups.get(w.s + ":" + w.a)]; };
@@ -533,7 +545,7 @@ const p3 = (n) => String(n).padStart(3, "0"), url = (s, a) => "https://everyayah
 const slipUrls = (r) => { const k = new Set([...r.miss.keys(), ...r.hints].map((i) => r.words[i].s + ":" + r.words[i].a)), all = ayahUrls(); if (!k.size && S.free) r.words.slice(0, r.reached).forEach((w) => k.add(w.s + ":" + w.a)); return k.size ? all.filter((_, i) => k.has([...groups.keys()][i])) : all; };
 const ayahUrls = () => [...groups].map(([k, g]) => { const [s, a] = k.split(":"); return [url(s, a), g]; });
 let playing = null;
-function stopAudio() { if (!playing) return; const q = playing; playing = null; clearInterval(q.tick); audio.onended = audio.onerror = audio.onloadedmetadata = audio.onseeked = null; audio.muted = false; audio.pause(); q.g?.classList.remove("playing"); q.box?.classList.remove("say"); if (q.b) q.b.innerHTML = q.face; restCover(); }
+function stopAudio() { if (!playing) return; const q = playing; playing = null; clearInterval(q.tick); audio.onended = audio.onerror = audio.onloadedmetadata = audio.onseeked = null; audio.muted = false; audio.pause(); q.g?.classList.remove("playing"); q.box?.classList.remove("say"); if (q.b) { q.b.innerHTML = q.face; q.b.classList.remove("lit"); } restCover(); }
 /** When each word is said: [gap, length] per word, in 10 ms steps. One file per reciter, loaded the first time it is needed. */
 const clock = {};
 function times(who = P.reciter) {
@@ -545,7 +557,7 @@ function times(who = P.reciter) {
 function play(list, b, done, each) {
   const same = b && playing && playing.b === b; stopAudio(); if (same) return;
   if (resting()) spans.forEach((s) => s.classList.remove("hid")); // listening: read along
-  const q = playing = { b, face: b?.innerHTML }; let i = 0; if (b?.classList.contains("ib")) face(b, "stop", "Stop"); const who = P.reciter; times(who);
+  const q = playing = { b, face: b?.innerHTML }; let i = 0; if (b?.classList.contains("ib")) { face(b, "stop", "Stop"); b.classList.add("lit"); } const who = P.reciter; times(who);
   const go = () => {
     if (playing !== q) return; clearInterval(q.tick); q.g?.classList.remove("playing"); q.box?.classList.remove("say"); q.box = null; if (i >= list.length) { stopAudio(); return done?.(); }
     const [src, g, a, z] = list[i]; each?.(i); i++; q.g = g; const T = () => clock[who]?.now, at = g?.at, n = g?.list.length;
@@ -651,6 +663,6 @@ async function boot() {
   // On a phone, leaving the page ends the round. On a computer another window may just be on top, so keep listening.
   document.addEventListener("visibilitychange", () => { if (!matchMedia("(pointer: coarse)").matches) return; if (document.hidden && S?.mic && S.round && !S.round.done) finish().then(() => S && pause()); else if (document.hidden && S?.mic) { if (S.engine) pause(); } });
   if (P.v !== 25) { P.v = 25; P.hide = P.first = "0"; if (P.by === "ayah" && P.surah) P.page = pageOf(P.surah, P.from || 1); for (const k of ["vowels", "loop", "mode", "by", "surah", "from", "to"]) delete P[k]; } // from here on the app opens as a free page
-  if (!RECITERS.some(([v]) => v === P.reciter)) P.reciter = { Abdul_Basit_Murattal_192kbps: "Abdul_Basit_Murattal_64kbps" }[P.reciter] || "Husary_64kbps"; theme(); home(); if (TEST) window.__t = { get S() { return S; }, pr: (a, z) => ({ from: pageRange(a).from, to: pageRange(z).to }), draw, cut, clock, home, goPage, setFocus, clearFocus, P, spots, rangeWords, flat, juz, counts };
+  if (!RECITERS.some(([v]) => v === P.reciter)) P.reciter = { Abdul_Basit_Murattal_192kbps: "Abdul_Basit_Murattal_64kbps" }[P.reciter] || "Husary_64kbps"; theme(); home(); if (TEST) window.__t = { get S() { return S; }, pr: (a, z) => ({ from: pageRange(a).from, to: pageRange(z).to }), draw, cut, clock, home, goPage, setFocus, clearFocus, P, db, spots, rangeWords, flat, juz, counts };
 }
 boot();
