@@ -47,8 +47,12 @@ function goCard(by = "Surah") {
 }
 function shutList() { $("golist").hidden = true; $("golist").replaceChildren(); }
 /* The two bars float over the page. bare: they are away and only the page shows, with a small Start (or Stop) in the corner. */
-const isBare = () => document.body.classList.contains("bare");
-function clean(on) { if (on === isBare()) return; if (on) { shutDrop(); aim(false); } document.body.classList.toggle("bare", on); }
+let tightT; const isBare = () => document.body.classList.contains("bare");
+function clean(on) { if (on === isBare()) return; if (on) { shutDrop(); aim(false); } const c = document.body.classList; c.toggle("bare", on); clearTimeout(tightT); if (!on) return c.remove("tight");
+  // The room under the page that the bars needed goes away after they are gone. If they had scrolled into it, the page eases back first.
+  const spare = parseFloat(getComputedStyle($("mushaf")).paddingBottom) - (scrolly() ? 60 : 6), top = Math.max(0, document.documentElement.scrollHeight - innerHeight - spare); if (scrollY > top && !scrolly()) scrollTo({ top, behavior: calm.matches ? "instant" : "smooth" });
+  tightT = setTimeout(() => { if (isBare()) c.add("tight"); }, 420);
+}
 function corner() { if (RV?.fix && RV.heard && !playing && resting()) { RV.heard = false; clean(false); fixPop(); } face($("quick"), playing ? "stop" : "mic", playing ? "Stop" : "Start"); }
 /** The part of the screen that nothing covers: [top, bottom]. */
 function open2() { const c = document.body.classList; if (c.contains("rest") && c.contains("bare")) return [4, innerHeight - 20]; return [c.contains("live") ? 4 : $("bar").getBoundingClientRect().bottom, $("dock").getBoundingClientRect().top]; }
