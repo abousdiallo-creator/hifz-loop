@@ -12,7 +12,7 @@ import {
   rangeName,
   rangeWords,
   wordAt
-} from "./chunk-MW5NXNJE.js";
+} from "./chunk-OZEWFRQW.js";
 
 // src/store.js
 var KEY = "hifzloop.v1", GAPS = [1, 1, 3, 7, 14, 30], db = { prefs: { page: 1, hide: "0", first: "0", reciter: "Husary_64kbps" }, ranges: {} };
@@ -695,7 +695,7 @@ function swipeDel(row, fn) {
     e.target.matches(".del:focus-visible") && put(-92, !0);
   });
 }
-var about = () => ask("About the app", "Version 47. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
+var about = () => ask("About the app", "Version 48. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
 function reciterMenu(at) {
   let names5 = () => RECITERS.map(([v, t]) => opt(t, v === P.reciter ? "\u2713" : "", () => {
     playing && stopAudio(), P.reciter = v, save(), times(), list2.replaceChildren(...names5());
@@ -874,7 +874,7 @@ async function begin() {
     newRound();
   }
 }
-var L = null, lib = import("./listen-DAXUV2GC.js").then((m) => L = m, () => {
+var L = null, lib = import("./listen-S34MAPTA.js").then((m) => L = m, () => {
 }), await0 = () => {
   if (!L) throw new Error("loading");
   return L;
@@ -1413,7 +1413,7 @@ function report(r, g) {
     let i = r.idx(e.location);
     return (i === void 0 ? "outside" : e.location.ayah + ":" + e.location.word + " " + r.words[i].text) + " " + e.errorClass.replace("_", " ") + " (" + e.state + (e.confidence ? " " + Math.round(e.confidence * 100) + "%" : "") + ")";
   });
-  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 47.";
+  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 48.";
 }
 var heard = (r) => ib("list", "Mistakes", () => mistakes(r), { id: "mistakes" });
 function mistakes(r) {
@@ -1468,7 +1468,7 @@ function stopAudio(keep) {
 }
 var clock = {};
 function times(who = P.reciter) {
-  return clock[who] ??= fetch("data/times/" + who + ".json").then((r) => {
+  return clock[who] ??= fetch("data/times/" + who + ".json?v=48").then((r) => {
     if (!r.ok) throw new Error(r.status);
     return r.json();
   }).then(([gap, len]) => {

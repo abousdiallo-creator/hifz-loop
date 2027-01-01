@@ -6,7 +6,8 @@ const first = new Map();
 const ayahs = new Map(); // "s:a" -> [word text]
 export const counts = [];
 export async function loadData() {
-  const get = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(u + " " + r.status); return r.json(); };
+  const get = async (u) => { const r = await fetch(u + "?v=" + VERSION); // the version in the address, so a new layout never mixes with an old saved one
+    if (!r.ok) throw new Error(u + " " + r.status); return r.json(); };
   let disp; [ref, pages, names, lines, disp] = await Promise.all([get("data/ref.json"), get("data/pages.json"), get("data/surahs.json"), get("data/lines.json"), get("data/disp.json")]);
   const shown = disp.w.split(" ");
   for (const [s, a, ids] of ref.packedAyahs) { ayahs.set(s + ":" + a, ids.map((i) => ref.dict[i][0])); counts[s] = a; first.set(s + ":" + a, flat.length); ids.forEach((d, i) => flat.push({ s, a, text: shown[flat.length], end: i === ids.length - 1 })); }

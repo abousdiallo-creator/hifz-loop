@@ -703,7 +703,7 @@ function stopAudio(keep) { if (!playing) return; const q = playing; playing = nu
 /** When each word is said: [gap, length] per word, in 10 ms steps. One file per reciter, loaded the first time it is needed. */
 const clock = {};
 function times(who = P.reciter) {
-  return (clock[who] ??= fetch("data/times/" + who + ".json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(([gap, len]) => {
+  return (clock[who] ??= fetch("data/times/" + who + ".json" + "?v=" + VERSION).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(([gap, len]) => {
     const from = new Float32Array(gap.length), to = new Float32Array(gap.length); let t = 0; for (let i = 0; i < gap.length; i++) { if (!i || flat[i - 1].end) t = 0; from[i] = t += gap[i] * 10; to[i] = t += len[i] * 10; } return (clock[who].now = { from, to });
   }).catch(() => { delete clock[who]; return null; }));
 }
