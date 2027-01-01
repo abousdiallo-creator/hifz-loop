@@ -91,7 +91,7 @@ const opt = (text, mark, fn) => el("button", { className: "opt" + (mark === "✓
 function menu() {
   const all = list(), box = el("div", { className: "saved", hidden: true }), more = opt("Saved ranges", all.length ? all.length + " ▾" : "▾", () => { box.hidden = !box.hidden; more.setAttribute("aria-expanded", !box.hidden); }); more.id = "savedrow"; more.setAttribute("aria-expanded", "false");
   box.append(...(all.length ? all.map(savedRow) : [el("p", { textContent: "Nothing yet. Set a focus, turn Hide on and say it to the end. It gets saved here with the day to do it again." })]));
-  drop($("bMenu"), 290, toggle("Dark page", "Easier at night", P.dark === "1", (on) => { P.dark = on ? "1" : "0"; save(); theme(); }, "dark"), more, box, opt("About the app", "›", () => { shutDrop(); about(); }));
+  drop($("bMenu"), 290, toggle("Dark page", "Easier at night", P.dark === "1", (on) => { P.dark = on ? "1" : "0"; save(); theme(); }, "dark"), more, box, opt("Show me around", "›", () => tour(0)), opt("About the app", "›", () => { shutDrop(); about(); }));
 }
 /** Tap the name to work on it. ✕ takes it off, with a way back while the menu is open. */
 function savedRow(e) {
@@ -125,6 +125,29 @@ function focusMistakes(r) {
   if (groupsOf.length === 1) return setFocus(groupsOf[0]); ask("Focus on which one?", "Your mistakes are in different places.", [...groupsOf.slice(0, 12).map((g) => [rangeName(g), () => setFocus(g)]), ["Close"]]);
 }
 const when = (d) => d === day(1) ? "Tomorrow" : new Date(d + "T12:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
+
+/* ---------- a short look around, once ---------- */
+const TOUR = [["", "As-salamu alaykum", "Recite the Quran out loud, and the app follows you and shows your mistakes. Want a quick look around? It takes 30 seconds."],
+  ["start", "Start", "Press this and recite from anywhere. It finds your page, follows each word, and marks mistakes in red."],
+  ["tHide", "Hide", "Covers the words. They show up as you say them, so you can test your memory."],
+  ["listen", "Listen", "The reciter recites the page, and a box follows his voice."],
+  ["tFirst", "Reciter", "Let him say each ayah first, then you. You also pick his voice here."],
+  ["tFocus", "Focus", "Pick the ayahs you want to work on, and repeat them as much as you need."],
+  ["test", "Test me", "Gives you random spots. You carry on from there."],
+  ["", "Your turn", "Your phone will ask to use the mic. Say yes, so the app can hear you. Your voice stays on your phone."]];
+let tourAt = -1;
+function tour(i) {
+  const t = $("tour"); tourAt = i; if (i < 0) { t.hidden = true; t.replaceChildren(); return; }
+  if (!i) { shutDrop(); if (!resting()) home(); P.toured = 1; save(); }
+  const [id, title, text] = TOUR[i], last = i === TOUR.length - 1, hole = el("div", { className: "hole" }), b = el("div", { className: "bub" }, el("h3", { textContent: title }), el("p", { textContent: matchMedia("(pointer:coarse)").matches ? text : text.replaceAll("our phone", "our computer") })), btn = (c, label, fn) => el("button", { className: c, textContent: label, onclick: fn });
+  if (!i) b.append(btn("wide", "Show me around", () => tour(1)), btn("lk", "Skip", () => tour(-1)));
+  else if (last) b.append(btn("wide", "Try it with Al-Fatiha", () => { tour(-1); P.first = "0"; setFocus({ from: { surah: 1, ayah: 1 }, to: { surah: 1, ayah: 7 } }, "Al-Faatiha"); begin(); }), btn("lk", "Not now", () => tour(-1)));
+  else b.append(el("div", { className: "ft" }, btn("", "Skip", () => tour(-1)), el("div", { className: "dots" }, ...TOUR.slice(1, -1).map((_, k) => el("i", { className: k + 1 === i ? "on" : "" }))), btn("nx", "Next", () => tour(i + 1))));
+  b.setAttribute("role", "dialog"); b.setAttribute("aria-label", title);
+  if (id) { const r = $(id).getBoundingClientRect(), up = r.top < innerHeight / 2, W = Math.min(innerWidth - 32, 420), x = Math.max(16, Math.min(innerWidth - W - 16, r.left + r.width / 2 - W / 2)); hole.style.cssText = "left:" + (r.left - 5) + "px;top:" + (r.top - 4) + "px;width:" + (r.width + 10) + "px;height:" + (r.height + 8) + "px"; b.classList.add(up ? "up" : "dn"); b.style.cssText = "left:" + x + "px;width:" + W + "px;--ar:" + (r.left + r.width / 2 - x - 8) + "px;" + (up ? "top:" + (r.bottom + 18) : "bottom:" + (innerHeight - r.top + 18)) + "px"; }
+  t.className = id ? "" : "full"; t.replaceChildren(...(id ? [hole] : []), b); t.hidden = false; b.tabIndex = -1; b.focus({ preventScroll: true });
+}
+addEventListener("resize", () => { if (tourAt > 0) tour(tourAt); });
 
 /* ---------- pop-up card ---------- */
 function ask(title, text, buttons, extra) {
@@ -663,6 +686,6 @@ async function boot() {
   // On a phone, leaving the page ends the round. On a computer another window may just be on top, so keep listening.
   document.addEventListener("visibilitychange", () => { if (!matchMedia("(pointer: coarse)").matches) return; if (document.hidden && S?.mic && S.round && !S.round.done) finish().then(() => S && pause()); else if (document.hidden && S?.mic) { if (S.engine) pause(); } });
   if (P.v !== 25) { P.v = 25; P.hide = P.first = "0"; if (P.by === "ayah" && P.surah) P.page = pageOf(P.surah, P.from || 1); for (const k of ["vowels", "loop", "mode", "by", "surah", "from", "to"]) delete P[k]; } // from here on the app opens as a free page
-  if (!RECITERS.some(([v]) => v === P.reciter)) P.reciter = { Abdul_Basit_Murattal_192kbps: "Abdul_Basit_Murattal_64kbps" }[P.reciter] || "Husary_64kbps"; theme(); home(); if (TEST) window.__t = { get S() { return S; }, pr: (a, z) => ({ from: pageRange(a).from, to: pageRange(z).to }), draw, cut, clock, home, goPage, setFocus, clearFocus, P, db, spots, rangeWords, flat, juz, counts };
+  if (!RECITERS.some(([v]) => v === P.reciter)) P.reciter = { Abdul_Basit_Murattal_192kbps: "Abdul_Basit_Murattal_64kbps" }[P.reciter] || "Husary_64kbps"; theme(); home(); if (!P.toured && !PREVIEW) document.fonts.ready.then(() => tour(0)); if (TEST) window.__t = { get S() { return S; }, pr: (a, z) => ({ from: pageRange(a).from, to: pageRange(z).to }), draw, cut, clock, home, goPage, setFocus, clearFocus, P, db, spots, rangeWords, flat, juz, counts };
 }
 boot();

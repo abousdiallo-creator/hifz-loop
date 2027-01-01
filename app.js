@@ -376,7 +376,7 @@ function menu() {
   });
   more.id = "savedrow", more.setAttribute("aria-expanded", "false"), box.append(...all.length ? all.map(savedRow) : [el("p", { textContent: "Nothing yet. Set a focus, turn Hide on and say it to the end. It gets saved here with the day to do it again." })]), drop($("bMenu"), 290, toggle("Dark page", "Easier at night", P.dark === "1", (on) => {
     P.dark = on ? "1" : "0", save(), theme();
-  }, "dark"), more, box, opt("About the app", "\u203A", () => {
+  }, "dark"), more, box, opt("Show me around", "\u203A", () => tour(0)), opt("About the app", "\u203A", () => {
     shutDrop(), about();
   }));
 }
@@ -390,7 +390,7 @@ function savedRow(e) {
   } }));
   return full(), row;
 }
-var about = () => ask("About the app", "Version 26. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
+var about = () => ask("About the app", "Version 27. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
 function reciterMenu() {
   let names5 = () => RECITERS.map(([v, t]) => opt(t, v === P.reciter ? "\u2713" : "", () => {
     playing && stopAudio(), P.reciter = v, save(), times(), list2.replaceChildren(...names5());
@@ -433,7 +433,35 @@ function focusMistakes(r) {
   if (groupsOf.length === 1) return setFocus(groupsOf[0]);
   ask("Focus on which one?", "Your mistakes are in different places.", [...groupsOf.slice(0, 12).map((g) => [rangeName(g), () => setFocus(g)]), ["Close"]]);
 }
-var when = (d) => d === day(1) ? "Tomorrow" : (/* @__PURE__ */ new Date(d + "T12:00")).toLocaleDateString(void 0, { month: "short", day: "numeric" });
+var when = (d) => d === day(1) ? "Tomorrow" : (/* @__PURE__ */ new Date(d + "T12:00")).toLocaleDateString(void 0, { month: "short", day: "numeric" }), TOUR = [
+  ["", "As-salamu alaykum", "Recite the Quran out loud, and the app follows you and shows your mistakes. Want a quick look around? It takes 30 seconds."],
+  ["start", "Start", "Press this and recite from anywhere. It finds your page, follows each word, and marks mistakes in red."],
+  ["tHide", "Hide", "Covers the words. They show up as you say them, so you can test your memory."],
+  ["listen", "Listen", "The reciter recites the page, and a box follows his voice."],
+  ["tFirst", "Reciter", "Let him say each ayah first, then you. You also pick his voice here."],
+  ["tFocus", "Focus", "Pick the ayahs you want to work on, and repeat them as much as you need."],
+  ["test", "Test me", "Gives you random spots. You carry on from there."],
+  ["", "Your turn", "Your phone will ask to use the mic. Say yes, so the app can hear you. Your voice stays on your phone."]
+], tourAt = -1;
+function tour(i) {
+  let t = $("tour");
+  if (tourAt = i, i < 0) {
+    t.hidden = !0, t.replaceChildren();
+    return;
+  }
+  i || (shutDrop(), resting() || home(), P.toured = 1, save());
+  let [id2, title, text] = TOUR[i], last = i === TOUR.length - 1, hole = el("div", { className: "hole" }), b = el("div", { className: "bub" }, el("h3", { textContent: title }), el("p", { textContent: matchMedia("(pointer:coarse)").matches ? text : text.replaceAll("our phone", "our computer") })), btn = (c, label, fn) => el("button", { className: c, textContent: label, onclick: fn });
+  if (i ? last ? b.append(btn("wide", "Try it with Al-Fatiha", () => {
+    tour(-1), P.first = "0", setFocus({ from: { surah: 1, ayah: 1 }, to: { surah: 1, ayah: 7 } }, "Al-Faatiha"), begin();
+  }), btn("lk", "Not now", () => tour(-1))) : b.append(el("div", { className: "ft" }, btn("", "Skip", () => tour(-1)), el("div", { className: "dots" }, ...TOUR.slice(1, -1).map((_, k) => el("i", { className: k + 1 === i ? "on" : "" }))), btn("nx", "Next", () => tour(i + 1)))) : b.append(btn("wide", "Show me around", () => tour(1)), btn("lk", "Skip", () => tour(-1))), b.setAttribute("role", "dialog"), b.setAttribute("aria-label", title), id2) {
+    let r = $(id2).getBoundingClientRect(), up = r.top < innerHeight / 2, W = Math.min(innerWidth - 32, 420), x = Math.max(16, Math.min(innerWidth - W - 16, r.left + r.width / 2 - W / 2));
+    hole.style.cssText = "left:" + (r.left - 5) + "px;top:" + (r.top - 4) + "px;width:" + (r.width + 10) + "px;height:" + (r.height + 8) + "px", b.classList.add(up ? "up" : "dn"), b.style.cssText = "left:" + x + "px;width:" + W + "px;--ar:" + (r.left + r.width / 2 - x - 8) + "px;" + (up ? "top:" + (r.bottom + 18) : "bottom:" + (innerHeight - r.top + 18)) + "px";
+  }
+  t.className = id2 ? "" : "full", t.replaceChildren(...id2 ? [hole] : [], b), t.hidden = !1, b.tabIndex = -1, b.focus({ preventScroll: !0 });
+}
+addEventListener("resize", () => {
+  tourAt > 0 && tour(tourAt);
+});
 function ask(title, text, buttons, extra) {
   let c = $("card");
   c.replaceChildren(...extra ? [extra] : [], el("h2", { textContent: title }), el("p", { textContent: text }));
@@ -1044,7 +1072,7 @@ function report(r, g) {
     let i = r.idx(e.location);
     return (i === void 0 ? "outside" : e.location.ayah + ":" + e.location.word + " " + r.words[i].text) + " " + e.errorClass.replace("_", " ") + " (" + e.state + (e.confidence ? " " + Math.round(e.confidence * 100) + "%" : "") + ")";
   });
-  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 26.";
+  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 27.";
 }
 var heard = (r) => ib("list", "Mistakes", () => mistakes(r), { id: "mistakes" });
 function mistakes(r) {
@@ -1341,6 +1369,6 @@ async function boot() {
     P.v = 25, P.hide = P.first = "0", P.by === "ayah" && P.surah && (P.page = pageOf(P.surah, P.from || 1));
     for (let k of ["vowels", "loop", "mode", "by", "surah", "from", "to"]) delete P[k];
   }
-  RECITERS.some(([v]) => v === P.reciter) || (P.reciter = { Abdul_Basit_Murattal_192kbps: "Abdul_Basit_Murattal_64kbps" }[P.reciter] || "Husary_64kbps"), theme(), home();
+  RECITERS.some(([v]) => v === P.reciter) || (P.reciter = { Abdul_Basit_Murattal_192kbps: "Abdul_Basit_Murattal_64kbps" }[P.reciter] || "Husary_64kbps"), theme(), home(), P.toured || document.fonts.ready.then(() => tour(0));
 }
 boot();
