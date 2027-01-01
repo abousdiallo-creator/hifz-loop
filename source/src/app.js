@@ -45,7 +45,7 @@ function paintBar() {
   $("fbar").hidden = !f; if (f) $("fbar").replaceChildren(el("span", {}, el("b", { textContent: f.name }), f.repeat ? " · repeating" : ""), ...(pagePart(pg) ? [] : [el("button", { id: "backto", textContent: "Back to it", onclick: () => goPage(pageOf(f.from.surah, f.from.ayah)) })]), el("button", { id: "unfocus", className: "x", ariaLabel: "Turn focus off", textContent: "✕", onclick: clearFocus }));
 }
 /** Show another mushaf page. Looking around never changes the focus. dir: 1 = the next page, sliding in from the left. from: how far a finger already dragged it. */
-function goPage(n, dir = 0, from = 0) {
+function goPage(n, dir = 0, from = 0) { shutPick();
   if (busy()) return toast("Finish or stop this round first");
   const m = $("mushaf"), old = m.querySelector(".pg"), up = scrollY, one = m.querySelectorAll(".pg").length === 1; m.getAnimations().forEach((a) => a.cancel());
   P.page = Math.min(604, Math.max(1, Math.round(n) || 1)); home(); scrollTo(0, 0);
@@ -57,7 +57,7 @@ function glide(m, x, then) { const a = m.animate([{ transform: "translateX(" + x
 const busy = () => S?.mic || (S?.round && !S.round.done) || (S?.test && !S.test.over) || S?.part;
 const turn = (d, from) => { const p = P.page + d; if (p >= 1 && p <= 604) goPage(p, d, from); };
 /** Resting: the text is showing, nothing is running. */
-function home() {
+function home() { shutPick();
   const r = pagePart(P.page); open("mic", r || pageRange(P.page), !r); paintBar(); $("status").replaceChildren(NAV.mid);
   dues();
   dock(bi(NAV.next, ib("hear", "Listen", listen, { id: "listen" }), ib("mic", "Start", begin, { id: "start", className: "main" }), ib("test", "Test me", testCard, { id: "test" }), NAV.prev));
@@ -132,7 +132,7 @@ const TOUR = [["", "As-salamu alaykum", "Recite the Quran out loud, and the app 
   ["tHide", "Hide", "Covers the words. They show up as you say them, so you can test your memory."],
   ["listen", "Listen", "The reciter recites the page, and a box follows his voice."],
   ["tFirst", "Reciter", "Let him say each ayah first, then you. You also pick his voice here."],
-  ["tFocus", "Focus", "Pick the ayahs you want to work on, and repeat them as much as you need."],
+  ["tFocus", "Focus", "Tap any ayah on the page to work on it. For a whole surah, juz or pages, pick it here."],
   ["test", "Test me", "Gives you random spots. You carry on from there."],
   ["", "Your turn", "Your phone will ask to use the mic. Say yes, so the app can hear you. Your voice stays on your phone."]];
 let tourAt = -1;
@@ -262,7 +262,7 @@ function newRound() {
     }, 200);
     me.heard = el("div", { className: "heard" }, say, el("div", { className: "meter" }, meter), pickMic);
   }
-  if (S.test) live(run(S.heard, ib("test", "Don't know", finish, { id: "dunno" }), bigStop(endTest))); else if (S.part) live(partChips(), run(S.heard, bigStop(halt))); else live(run(S.heard, bigStop(halt)));
+  if (S.test) live(run(S.heard, ib("test", "Don't know", finish, { id: "dunno" }), bigStop(endTest))); else if (S.part) live(run(S.heard, bigStop(halt))); else live(run(S.heard, bigStop(halt)));
 }
 /* ---------- find my place: recite from anywhere, it jumps to the page and carries on ---------- */
 function finding() {
@@ -622,12 +622,16 @@ const REPS = [1, 2, 3, 5, 10];
 /** r: one ayah, from the Focus menu. It is cut at the stop signs; tapping two words makes a part of your own. */
 function partStart(r) {
   const p = pageRange(pageOf(r.from.surah, r.from.ayah)); open("mic", p); times(); const at = S.words.findIndex((w) => w.s === r.from.surah && w.a === r.from.ayah), [lo, hi] = ayahSpan(at, at);
-  S.part = { list: cut(lo, hi), x: 0, y: 0, tip: null }; partDock(); follow(lo, { base: 0 }); toast("Want your own part? Tap its first word, then its last.");
+  S.part = { list: cut(lo, hi), x: 0, y: 0, tip: null }; partDock(); follow(lo, { base: 0 });
 }
 function partTap(i) {
-  const p = S.part; if (p.tip === null || S.words[i].s !== S.words[p.tip].s) { partPaint(); p.tip = i; spans[i].classList.remove("dim"); spans[i].classList.add("sel", "tip"); return toast("Now tap the last word"); }
-  const [a, b] = [p.tip, i].sort((x, y) => x - y); p.tip = null; stopAudio(); partUse(a, b);
+  const p = S.part; S.round = S.view = null;
+  if (!p.own) { const k = p.list.findIndex(([a, b]) => i >= a && i <= b); if (k >= 0) partGo(k, k); return; }
+  const [lo, hi] = ayahSpan(p.list[0][0], p.list[0][0]); if (i < lo || i > hi) return; stopAudio();
+  if (p.tip === null) { p.list = [[lo, hi]]; p.picked = false; partDock(); spans.forEach((s, k) => { if (k >= lo && k <= hi) s.className = "w mid"; }); p.tip = i; spans[i].className = "w tip"; $("psay").textContent = "Now tap the last word."; ["hear", "reps", "myturn"].forEach((k) => { $(k).disabled = true; }); return; }
+  p.list = [[p.tip, i].sort((x, y) => x - y)]; p.tip = null; p.picked = true; partDock();
 }
+function partMode(own) { const p = S.part, [lo, hi] = ayahSpan(p.list[0][0], p.list[0][0]); stopAudio(); S.round = S.view = null; Object.assign(p, { own, picked: false, tip: null, x: 0, y: 0, list: own ? [[lo, hi]] : cut(lo, hi) }); partDock(); follow(lo, { base: 0 }); }
 /** The whole ayahs around words a to b. */
 const ayahSpan = (a, b) => { while (a > 0 && S.words[a].w !== 1) a--; while (b + 1 < S.words.length && S.words[b + 1].w !== 1) b++; return [a, b]; };
 /** Cut words lo to hi at the stop signs. Long stretches are halved, and tiny ones join the one before. */
@@ -636,17 +640,15 @@ function cut(lo, hi) {
   for (let i = lo; i <= hi; i++) if (i === hi || flat[base + i].stop || flat[base + i].end) { const n = i - a + 1, k = Math.ceil(n / 16); if (n < 3 && out.length && S.words[a].w !== 1) out.at(-1)[1] = i; else for (let j = 0; j < k; j++) out.push([a + Math.round(n * j / k), a + Math.round(n * (j + 1) / k) - 1]); a = i + 1; }
   return out;
 }
-/** What was picked becomes one part; the rest of the ayah is cut around it, so Next and Add keep working. */
-function partUse(a, b) { const p = S.part, [lo, hi] = ayahSpan(a, b), before = cut(lo, a - 1); p.list = [...before, [a, b], ...cut(b + 1, hi)]; p.x = p.y = before.length; partDock(); }
-const partName = () => { const p = S.part, w = S.words[p.list[p.x][0]], n = p.list.length; return where(w) + ", " + (n === 1 || (p.x === 0 && p.y === n - 1) ? "all of it" : p.x === p.y ? "part " + (p.x + 1) + " of " + n : "parts " + (p.x + 1) + " to " + (p.y + 1)); };
-const partChips = (tap) => { const p = S.part, box = el("div", { className: "chips" }, ...p.list.map((_, k) => el("button", { className: k >= p.x && k <= p.y ? "on" : "", disabled: !tap, ariaLabel: "Part " + (k + 1), textContent: k + 1, onclick: () => tap(k, k) }))); requestAnimationFrame(() => { const c = box.children[p.y]; if (c) box.scrollLeft = c.offsetLeft - box.offsetLeft - box.clientWidth / 2 + 20; }); return box; };
-function partPaint() { const p = S.part, a = p.list[p.x][0], b = p.list[p.y][1]; spans.forEach((s, i) => { s.className = "w" + (i < a || i > b ? " dim" : ""); }); return [a, b]; }
+const partName = () => { const p = S.part, n = p.list.length; return where(S.words[p.list[p.x][0]]) + (p.own ? p.picked ? ", your piece" : "" : n > 1 ? ", piece " + (p.x + 1) + " of " + n : ""); };
+function partPaint() { const p = S.part, a = p.list[p.x][0], b = p.list[p.y][1], [lo, hi] = ayahSpan(a, a); spans.forEach((s, i) => { s.className = "w" + (i >= a && i <= b ? "" : i >= lo && i <= hi ? " mid" : " dim"); }); return [a, b]; }
 function partGo(x, y) { const p = S.part; stopAudio(); p.tip = null; p.x = x; p.y = y; S.round = S.view = null; partDock(); follow(p.list[x][0], { base: 0 }); }
 function partDock(r) {
   const p = S.part, n = p.list.length; stopAudio(); closeMic(); if (!r) partPaint(); else keepRec(r); P.reps ??= 3; status(partName());
   const b = ib("hear", "Listen", () => partHear(b), { id: "hear" }), rep = el("button", { className: "ib rep", id: "reps", ariaLabel: "How many times the reciter repeats", onclick: () => { P.reps = REPS[(REPS.indexOf(P.reps) + 1) % REPS.length]; save(); rep.firstChild.textContent = P.reps + "×"; } }, el("b", { textContent: P.reps + "×" }), el("small", { textContent: "Repeat" }));
-  live(...(r ? [verdict(r, r.maybe.size ? "Tap an orange word if you said it right." : r.clean && !r.stopped ? p.y < n - 1 ? "Add the next part when you're ready." : "" : r.stopped && r.clean ? "Say this part to the end." : "Tap a red word to hear yourself.")] : []), partChips(partGo),
-    bi(ib("x", "Close", home), b, rep, ib("mic", "My turn", partTurn, { className: "main", id: "myturn" }), ib("plus", "Add part", () => partGo(p.x, p.y + 1), { id: "addpart", disabled: p.y >= n - 1 }), ib("left", "Next part", () => partGo(p.y + 1, p.y + 1), { id: "nextpart", disabled: p.y >= n - 1 })));
+  live(...(r ? [verdict(r, r.maybe.size ? "Tap an orange word if you said it right." : r.clean && !r.stopped ? p.y < n - 1 ? "Press Next when you're ready." : "" : r.stopped && r.clean ? "Say this piece to the end." : "Tap a red word to hear yourself.")] : []), el("div", { className: "tabs seg" }, ...[["At the stop signs", false], ["My own piece", true]].map(([t, own]) => el("button", { className: !!p.own === own ? "on" : "", textContent: t, onclick: () => partMode(own) }))),
+    ...(r ? [] : [el("p", { id: "psay", textContent: p.own ? p.picked ? "That's your piece. Tap a new first word to change it." : "Tap the first word of your piece." : n > 1 ? "Tap another piece to move to it." : "This ayah is one piece." })]),
+    bi(ib("x", "Close", home), b, rep, ib("mic", "My turn", partTurn, { className: "main", id: "myturn" }), ...(p.own || n < 2 ? [] : [ib("left", "Next", () => partGo(p.y + 1, p.y + 1), { id: "nextpart", disabled: p.y >= n - 1 })])));
 }
 async function partHear(b) {
   const me = S, p = S.part; if (playing) return stopAudio(); if (!clock[P.reciter]?.now) { unlock(); status("Getting the reciter ready…"); const ok = await times(); if (S !== me || !p.list || S.mic) return; status(partName()); if (!ok) return status("Couldn't load the reciter's timing. Check your internet."); }
@@ -662,10 +664,27 @@ async function partTurn() {
 }
 function partReview(r) { S.from = null; if (r.cur < 0) { S.rounds.pop(); S.round = null; partDock(); return status("I didn't hear this part. Try again."); } r.graded = true; S.view = r; partDock(r); if (r.miss.size) follow(Math.min(...r.miss.keys())); }
 
+/* ---------- tap an ayah: a small card says what you can do with it ---------- */
+let picked = null; const akey = (w) => w.s * 1000 + w.a;
+function shutPick() { if (!picked) return; picked = null; stopAudio(); $("sheet").hidden = true; document.querySelectorAll("#mushaf .away").forEach((s) => s.classList.remove("away")); }
+function pick(t) {
+  const all = [...document.querySelectorAll("#mushaf .w,#mushaf .o")], sp = t.closest(".w,.o"); if (!sp) return shutPick();
+  const at = pageWord[P.page - 1], w = flat[at + all.indexOf(sp)]; if (!w) return; stopAudio(); shutDrop();
+  if (!picked || picked.b !== picked.a || picked.a.s !== w.s || picked.a === flat[wordAt(w.s, w.a)]) picked = { a: flat[wordAt(w.s, w.a)] }, picked.b = picked.a; else { const q = flat[wordAt(w.s, w.a)]; picked = akey(q) < akey(picked.a) ? { a: q, b: picked.a } : { a: picked.a, b: q }; }
+  const { a, b } = picked, one = a === b, r = { from: ayahOf(a), to: ayahOf(b) };
+  all.forEach((s, k) => { const x = akey(flat[at + k]); s.classList.toggle("away", x < akey(a) || x > akey(b)); });
+  const hear = el("button", { textContent: "Listen", onclick: () => { const l = []; for (let y = a.a; y <= b.a; y++) l.push([url(a.s, y), groups.get(a.s + ":" + y)]); const on = playing?.b === hear; play(l, hear); if (!on) hear.textContent = "Stop"; } }), sh = $("sheet");
+  sh.replaceChildren(el("div", { className: "dh" }, rangeName(r), el("button", { ariaLabel: "Close", textContent: "✕", onclick: shutPick })), el("p", { textContent: one ? "Want more? Tap another ayah." : "Parts work on one ayah at a time." }),
+    el("div", { className: "acts" }, hear, el("button", { id: "inparts", textContent: "In parts", disabled: !one, onclick: () => { shutPick(); partStart(r); } }), el("button", { className: "main", id: "pickfocus", textContent: "Focus", onclick: () => { shutPick(); setFocus(r); } })));
+  sh.hidden = false; const d = $("dock").getBoundingClientRect().top, y = sp.getBoundingClientRect(); sh.style.cssText = y.bottom > d - sh.offsetHeight - 16 && y.top > innerHeight / 2 ? "top:" + ($("bar").getBoundingClientRect().bottom + 10) + "px" : "bottom:" + (innerHeight - d + 10) + "px";
+}
+document.addEventListener("pointerdown", (e) => { if (picked && !e.target.closest("#sheet,#mushaf")) shutPick(); });
+
 /* ---------- taps on the page ---------- */
 let lastTap = 0;
 $("mushaf").addEventListener("click", (e) => {
-  if (S?.part && !S.round) { const t = e.target.closest(".w"); if (t && !S.mic) partTap(+t.dataset.i); return; }
+  if (S?.part && !S.mic) { const t = e.target.closest(".w"), i = t ? +t.dataset.i : -1, p = S.part; if (!S.round || (S.round.done && t && (i < p.list[p.x][0] || i > p.list[p.y][1]))) { if (t) partTap(i); return; } }
+  if (!S?.round && resting() && !busy()) return pick(e.target);
   if (!S?.round) return;
   if (!S.round.done) { const now = Date.now(); if (now - lastTap < 380) { lastTap = 0; giveHint(); } else lastTap = now; return; }
   const sp = e.target.closest(".w"); if (!sp) return; const r = S.view || S.round, i = +sp.dataset.i - r.base, w = r.words[i]; if (!w) return; const bad = r.miss.has(i);
