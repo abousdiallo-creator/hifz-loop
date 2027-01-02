@@ -1,5 +1,6 @@
 // One pass through the range: which words are showing, which were missed.
 const NEAR = 3; // how many words ahead a normal update may move
+const LEAP = 6; // how many words may be left out at once. Further ahead is another place: the round never goes there
 const RUN = 5; // how many words in a row must be heard before a far jump is believed
 export const VOWEL = new Set(["short_vowel", "long_vowel", "vowel_length", "consonant_other"]); // right word, wrong vowel
 /** A w or y sound added or dropped, like "safw" for "safa". Other letter swaps are too shaky to show. */
@@ -13,7 +14,7 @@ export class Round {
     this.ends = ends; this.goal = ends[0];
     this.words = words; this.at = new Map(words.map((w, i) => [w.s + ":" + w.a + ":" + w.w, i])); this.bare = words.map((w) => bare(w.text));
     this.st = words.map(() => "hid"); this.miss = new Map(); this.maybe = new Map(); this.fixed = new Set(); this.backs = []; this.n = 0; this.hints = new Set(); this.given = 0; this.events = new Map();
-    this.run = 0; this.from = null; this.again = new Map(); this.passes = new Map(); this.offRun = new Map(); // going back: see retake()
+    this.strays = new Map(); this.run = 0; this.from = null; this.again = new Map(); this.passes = new Map(); this.offRun = new Map(); // going back: see retake()
     this.cur = -1; this.pos = -1; this.back = null; this.far = null; this.t = new Map(); this.offs = new Map(); this.sup = new Map(); this.away = null; this.onChange = onChange; this.done = false; this.settled = false; this.atEnd = 0; this.last = words.length - 1;
   }
   idx(r) { return r ? this.at.get(r.surah + ":" + r.ayah + ":" + r.word) : undefined; }
@@ -48,6 +49,8 @@ export class Round {
     const e = this.echo(this.far.start, i);
     if (e >= 0) { if (e > this.cur) { const f = this.far; this.show(e); this.far = f; } return false; }
     if (!sure || i - this.far.start + 1 < RUN) return false;
+    // Further on, like the same words ten ayahs later: stay where they were, and say where they are reading.
+    if (this.far.start - this.cur - 1 > LEAP) { const w = this.words[this.far.start]; this.off({ surah: w.s, ayah: w.a, word: w.w }); return false; }
     // They really went on from here. What was left out shows in red now. Only a jump far down the page stays hidden until the end.
     const from = this.cur + 1, till = this.far.start - 1; this.reveal(this.far.start, to); this.cur = to; this.stand(to); this.far = null;
     const A = this.words[this.cur < 0 ? 0 : Math.max(0, from - 1)], Z = this.words[Math.max(0, till + 1)];
@@ -55,9 +58,9 @@ export class Round {
     return true;
   }
   /** The reader is saying something else: show the word that should have come next, in red. */
-  off(where) {
+  off(where, from = where) { // from: where the other words began
     const i = this.cur + 1; if (i > this.last || this.cur < this.given) return; // nothing of their own said yet
-    if (where) this.where = where;
+    if (where) { this.where = where; if (!this.strays.has(i)) this.strays.set(i, from); }
     if (!this.offs.has(i)) { this.offs.set(i, "off"); this.offRun.set(i, this.run); this.reveal(i, i); this.where = where || null; }
     this.away = i; this.stand(i);
   }
@@ -85,7 +88,7 @@ export class Round {
       else {
         // Locked on another ayah for 3+ words, or lost while speech goes on for 3 seconds.
         this.strayAt ??= t; const run = e.state === "locked" && o ? (o.span.start.ayah === o.word.ayah ? o.word.word - o.span.start.word + 1 : 3) : 0;
-        if (this.cur < this.last - 1 && (run >= 3 || t - this.strayAt > 3000)) { this.off(run >= 3 ? o.word : null); this.recheck(); }
+        if (this.cur < this.last - 1 && (run >= 3 || t - this.strayAt > 3000)) { this.off(run >= 3 ? o.word : null, run >= 3 && run < 6 && o.span.start.ayah === o.word.ayah ? o.span.start : o?.word); this.recheck(); }
       }
     }
     if (e.type === "position" && e.state === "locked" && e.observed[0]) {

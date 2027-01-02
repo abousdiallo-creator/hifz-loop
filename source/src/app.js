@@ -367,6 +367,7 @@ async function begin() {
   let mic; try { mic = (await0()).openMic(P.mic); } catch (e) { return micFail(e); } shutDrop();
   const f = P.focus, step = P.first === "1"; if (f) P.page = pageOf(f.from.surah, f.from.ayah);
   open("mic", f ? { from: f.from, to: f.to } : pageRange(P.page)); S.mic = mic; if (step) unlock();
+  const early = S.early = []; let ms0 = 0; if (!step && !(TEST && window.__mute)) mic.onAudio = (d, rate) => { const m = d.length / rate * 1000; early.push([d, rate, m]); ms0 += m; while (ms0 > 20000) ms0 -= early.shift()[2]; }; // what they say while the listener wakes up is kept
   if (!(await getReady(S))) return;
   if (step) { S.step = steps(); S.k = 0; S.slips = 0; return stepListen(); }
   if (!f) return finding(); newRound();
@@ -384,7 +385,7 @@ async function getReady(me) {
   } catch (e) { clearTimeout(box); if (S === me) { home(); micFail(e); } return false; }
   clearTimeout(box); if (shown) $("veil").hidden = true;
   if (S !== me) return false;
-  me.mic.onCut = cutOff; awake();
+  me.mic.onCut = cutOff; awake(); if (P.heard !== 1) { P.heard = 1; save(); }
   return true;
 }
 function micFail(e) {
@@ -406,15 +407,17 @@ function newRound() {
       me.ring.push([d, rate, ms]); me.ringMs += ms; while (me.ringMs > 5000) me.ringMs -= me.ring.shift()[2]; // the last 5 seconds, in case we need to listen again
       me.dbg.sec += ms / 1000; feed(me, r, d, rate, ms);
     };
+    const early = me.early || []; me.early = null; if (S.mic.onAudio) for (const [d, rate] of early) S.mic.onAudio(d, rate);
     me.lastWord = me.loudAt = me.t0 = Date.now(); const say = el("p", { textContent: "Go ahead, I'm listening." }), pickMic = el("button", { textContent: "Pick another mic", hidden: true, onclick: micCard });
     S.mic.onLevel = TEST && window.__mute ? null : (v) => { const db = Math.max(0, Math.min(1, (20 * Math.log10(v + 1e-6) + 65) / 50)); level(db); me.dbg.peak = Math.max(me.dbg.peak, v); 
       me.floor = Math.min(v, (me.floor ?? v) * 1.003 + 1e-6); if (v > Math.max(0.003, me.floor * 3)) { me.loudAt = Date.now(); me.talk = (me.talk || 0) + 1; } }; // louder than the room means a voice
     me.talk = 0; me.floor = undefined;
     S.timer = setInterval(() => {
       if (me.hold) return; const now = Date.now(); const still = now - me.loudAt > 500; if (r.atEnd && now - r.atEnd > (r.goal === r.last ? 1400 : 2200) + me.wait && (still || now - r.atEnd > 6000)) return finish();
+      if (me.free && r.cur < 12 && r.away !== null && r.where && (me.again0 || 0) < 2) { me.lostAt ??= now; if (now - me.lostAt > 1500) { me.lostAt = null; me.again0 = (me.again0 || 0) + 1; r.finish(); S.rounds.pop(); const w = r.strays.get(r.away) || r.where; return goTo(me, { ...w, word: w.word }, me.ring.slice()); } } else me.lostAt = null; // the wrong copy of a similar ayah: in the first words it may still look again
       if (!r.atEnd && me.talk > 100 && now - me.lastWord > 4000) unstick(me, r, part); // over 2 seconds of voice and no word
       me.dbg.lag = Math.max(me.dbg.lag, me.wait);
-      const quiet = now - me.loudAt > 4000, t = me.dbg.peak < 0.003 && quiet ? "I can't hear you." : me.wait > 2500 ? "I'm " + Math.round(me.wait / 1000) + " seconds behind. Slow down a little." : r.away !== null ? (r.where ? "That sounds like " + names[r.where.surah - 1][0] + " " + r.where.ayah + ". " : "That doesn't match. ") + "Go back to the red word." : quiet ? covers() && !me.test ? "Waiting for you. Stuck? Tap Hint." : "Waiting for you." : r.cur < 0 && now - me.t0 > 6000 ? "I hear you. Start from the first word." : now - me.lastWord > 8000 ? "I hear you, but I lost your place. Go back a few words." : "";
+      const quiet = now - me.loudAt > 4000, t = me.dbg.peak < 0.003 && quiet ? "I can't hear you." : me.wait > 2500 ? "I'm " + Math.round(me.wait / 1000) + " seconds behind. Slow down a little." : r.away !== null ? (r.where ? "You're reading " + names[r.where.surah - 1][0] + " " + r.where.ayah + ". " : "That doesn't match. ") + "Go back to the red word." : quiet ? covers() && !me.test ? "Waiting for you. Stuck? Tap Hint." : "Waiting for you." : r.cur < 0 && now - me.t0 > 6000 ? "I hear you. Start from the first word." : now - me.lastWord > 8000 ? "I hear you, but I lost your place. Go back a few words." : "";
       const first = now - me.t0 < 2600 && !t ? (looping() && S.rounds.length > 1 ? "Round " + S.rounds.length + ". Go ahead." : "Go ahead, I'm listening.") : ""; if (t || first) { if (say.textContent !== (t || first)) say.textContent = t || first; } say.classList.toggle("calm", !t && !first); pickMic.hidden = !(me.dbg.peak < 0.003 && quiet);
     }, 200);
     me.heard = el("div", { className: "heard" }, say, pickMic);
@@ -426,18 +429,25 @@ function finding() {
   const me = S, say = el("p", { textContent: "Go ahead, I'm listening." }), t0 = Date.now(); let ring = [], ms = 0, found = false;
   $("rounds").replaceChildren(); status("Recite from anywhere");
   me.free = true; me.wait = 0; me.dbg = { sec: 0, peak: 0, lag: 0, ev: {}, think: [], late: [] };
-  const ses = me.session = me.engine.startFreeRecitation();
+  const ses = me.session = me.engine.startFreeRecitation(), open1 = P.page, num = (r) => wordAt(r.surah, r.ayah) + r.word - 1, long = (o) => num(o.span.end) - num(o.span.start) + 1;
   ses.subscribe((e) => {
-    if (S !== me || found || e.type !== "position" || e.state !== "locked" || e.spanHold) return; const o = e.observed[0]; if (!o) return;
-    const a = o.span.start, b = o.span.end, n = a.surah === b.surah && a.ayah === b.ayah ? b.word - a.word + 1 : 9;
-    if (n < 4 || o.per > 0.3) return; found = true; const heard = ring; setTimeout(() => S === me && goTo(me, a, heard), 0);
+    if (S !== me || found || e.type !== "position" || !e.observed?.length) return;
+    // Sure of the place and three words in. Or the words fit several places, but only one is on the page that is open.
+    let o = e.state === "locked" && !e.spanHold && long(e.observed[0]) >= 3 ? e.observed[0] : null;
+    if (!o) { const here = e.observed.filter((x) => long(x) >= 3 && x.per <= .35 && pageOf(x.span.start.surah, x.span.start.ayah) === open1); if (here.length === 1) o = here[0]; }
+    if (!o) return; found = true; const heard = ring; setTimeout(() => S === me && goTo(me, o.span.start, heard, long(o)), 0);
   });
-  me.mic.onAudio = TEST && window.__mute ? null : (d, rate) => { if (S !== me || found || me.hold) return; const m = d.length / rate * 1000; ring.push([d, rate, m]); ms += m; while (ms > 20000) ms -= ring.shift()[2]; ses.pushAudio(d, rate).catch(() => {}); };
+  const take = (d, rate) => { if (S !== me || found || me.hold) return; const m = d.length / rate * 1000; ring.push([d, rate, m]); ms += m; while (ms > 20000) ms -= ring.shift()[2]; ses.pushAudio(d, rate).catch(() => {}); };
+  me.mic.onAudio = TEST && window.__mute ? null : take; const early = me.early || []; me.early = null; for (const [d, rate] of early) take(d, rate);
   me.mic.onLevel = (v) => { level(Math.max(0, Math.min(1, (20 * Math.log10(v + 1e-6) + 65) / 50))); };
   me.timer = setInterval(() => { if (Date.now() - t0 > 12000) { say.textContent = "Keep reciting, I'm finding the page."; say.classList.remove("calm"); } }, 1000);
   slim(el("div", { className: "heard" }, say), bigStop(home)); setTimeout(() => say.classList.add("calm"), 2600);
 }
-function goTo(me, at, heard) {
+/** The sound from just before they began to speak. */
+function fromVoice(l) {
+  const top = l.map(([d]) => { let m = 0; for (let i = 0; i < d.length; i += 8) m = Math.max(m, Math.abs(d[i])); return m; }), lo = Math.max(...top) * .12, k = top.findIndex((x) => x > lo); return k > 12 ? l.slice(k - 12) : l;
+}
+function goTo(me, at, heard, n = 0) {
   const pg = pageOf(at.surah, at.ayah), a = pageRange(pg), z = pageRange(Math.min(604, pg + 9)); // ten pages ahead, so there is plenty of room to keep going
   const old = me.session; me.session = null; me.mic.onAudio = null; old?.dispose(); clearInterval(me.timer);
   me.range = { from: a.from, to: z.to }; me.words = rangeWords(me.range); draw();
@@ -445,7 +455,8 @@ function goTo(me, at, heard) {
   me.from = { words, off, range: { from: { surah: at.surah, ayah: at.ayah }, to: z.to }, ends: [words.length - 1] };
   P.page = pg; paintBar();
   newRound(); status("Page " + pg + ", " + names[at.surah - 1][0] + " " + at.ayah); follow(0, S.round);
-  for (const [d, rate, m] of heard) { me.dbg.sec += m / 1000; feed(me, S.round, d, rate, m); } // hear the opening again, now against the right page
+  for (let k = 0; k < n && k < words.length; k++) spans[k + off]?.classList.remove("hid"); // the words that gave the place away show at once
+  for (const [d, rate, m] of fromVoice(heard)) { me.dbg.sec += m / 1000; feed(me, S.round, d, rate, m); } // hear the opening again, now against the right page
 }
 
 /** Start the engine on this round. from: the word to pick up at; replay: ms of sound it is about to hear a second time. */
@@ -960,22 +971,22 @@ const slipsOf = (r) => [...new Set([...r.miss.keys(), ...r.maybe.keys()])].filte
 function shutSlip() { if (!SP) return; SP = null; $("slip").hidden = true; document.body.classList.remove("slipping"); document.querySelectorAll("#mushaf .asked").forEach((x) => x.classList.remove("asked")); }
 function slip(r, i) {
   const w = r.words[i], why = r.miss.get(i) ?? r.maybe.get(i), sure = r.miss.has(i), all = slipsOf(r), k = all.indexOf(i), red = (t, c = "r") => el("span", { className: c, textContent: t }), side = (j) => (r.words[j]?.s === w.s && r.words[j]?.a === w.a ? r.words[j].text : "");
-  const e = [...r.events.values()].filter((x) => r.idx(x.location) === i && x.errorClass === why).at(-1); let said = null, title = "Did you miss this word?";
-  if (fixed(r, i)) title = "You slipped, then fixed it";
+  const e = [...r.events.values()].filter((x) => r.idx(x.location) === i && x.errorClass === why).at(-1); let said = null, alone = false, title = "Did you miss this word?";
+  if (fixed(r, i)) title = r.strays.has(i) ? "You read " + names[r.strays.get(i).surah - 1][0] + " " + r.strays.get(i).ayah + ", then fixed it" : "You slipped, then fixed it";
   else if (why === "self") title = "You marked this one";
   else if (why === "omitted_word" || why === "skipped_passage") { title = "Missed word"; said = [red("left out", "gone")]; }
-  else if (why === "off") { title = "Different words"; said = [red("something else", "gone")]; }
+  else if (why === "off") { const q = r.strays.get(i); title = q ? "You read " + names[q.surah - 1][0] + " " + q.ayah : "Different words"; if (q) { const k = wordAt(q.surah, q.ayah) + q.word - 1; alone = true; said = [red(flat.slice(k, k + 4).map((x) => x.text).join(" "))]; } else said = [red("something else", "gone")]; }
   else if (why === "added_word") { title = "Extra word"; said = [e?.observed ? red(spell(e.observed)) : red("extra word", "gone"), " " + w.text]; }
   else if (why === "missing_shadda") { title = "Light shadda"; said = [red(w.text.replace("\u0651", ""))]; }
   else if (why === "unclear") { title = "Not clear"; said = [red("not clear", "gone")]; }
   else if (why) { const t = nearSpell(w.text, e?.expected, e?.observed) || spell(e?.observed); title = VOWEL.has(why) ? "Wrong vowel" : "Wrong word"; said = [t ? red(t) : red("not clear", "gone")]; }
-  if (why && !sure) title += "?"; const line = (mid) => el("div", { className: "ar", lang: "ar", dir: "rtl" }, side(i - 1) + " ", ...mid, " " + side(i + 1));
+  if (why && !sure) title += "?"; const line = (mid, only) => el("div", { className: "ar", lang: "ar", dir: "rtl" }, ...(only ? mid : [side(i - 1) + " ", ...mid, " " + side(i + 1)]));
   const mine = r === S.round && S.chunks?.length && r.t.size ? ib("go", "You", () => { const [a, b] = r.clip(i), out = []; let n = 0; for (const c of S.chunks) { const ms = n / 16; if (ms + c.length / 16 > a && ms < b) out.push(c); n += c.length; } if (out.length) { S.clip && URL.revokeObjectURL(S.clip); play([[S.clip = L.wav(out)]], mine); } }, { id: "spme" }) : null;
   const his = ib("go", "Reciter", () => { const g = groups.get(w.s + ":" + w.a), u = url(w.s, w.a); play([clock[P.reciter]?.now && g ? [u, g, Math.max(0, w.w - 2), Math.min(g.list.length - 1, w.w)] : [u, g]], his); }, { id: "sphis" });
   const go = (d) => { const n = all[k + d]; stopAudio(); if (n !== undefined) slip(r, n); };
   const answer = (ok) => { stopAudio(); const next = k < 0 ? undefined : all[k + 1] ?? all.find((x) => x !== i); (r.ok ??= new Set()).add(i); if (ok) r.clear(i); else if (!sure) { if (r.st[i] === "hid") r.st[i] = "show"; r.maybe.delete(i); r.mark(i, "self"); } fix(r, i); next === undefined ? shutSlip() : slip(r, next); };
   $("slip").replaceChildren(el("div", { className: "hd" }, el("span", {}, el("b", { textContent: title }), el("small", { textContent: names[w.s - 1][0] + " " + w.a + (k >= 0 && all.length > 1 ? " · " + (k + 1) + " of " + all.length : "") })), ib("x", "Close", () => { stopAudio(); shutSlip(); }, { className: "cl", id: "spx" })),
-    ...(said || mine ? [el("div", { className: "rw2" }, el("div", {}, el("small", { textContent: "You said" }), line(said || [w.text])), mine || "")] : []),
+    ...(said || mine ? [el("div", { className: "rw2" }, el("div", {}, el("small", { textContent: "You said" }), line(said || [w.text], alone)), mine || "")] : []),
     el("div", { className: "rw2" }, el("div", {}, el("small", { textContent: "Correct" }), line([red(w.text, "gw")])), his),
     el("div", { className: "two" }, ib("left", "Next", () => go(1), { className: "ar2", id: "spnext", disabled: k < 0 || k >= all.length - 1 }), el("button", { id: "spok", textContent: "I said it right", onclick: () => answer(true) }), el("button", { className: "m", id: "spno", textContent: "My mistake", onclick: () => answer(false) }), ib("right", "Back", () => go(-1), { className: "ar2", id: "spback", disabled: k <= 0 })));
   SP = { r, i }; times(); fetchAhead(url(w.s, w.a)); $("slip").hidden = false; document.body.classList.add("slipping"); document.querySelectorAll("#mushaf .asked").forEach((x) => x.classList.remove("asked")); const sp = spans[i + r.base]; sp?.classList.add("asked"); showPage(sp?.closest(".pg"));
@@ -1159,7 +1170,7 @@ async function boot() {
   document.addEventListener("keydown", (e) => { if (/^(INPUT|SELECT)$/.test(e.target.tagName) || e.altKey || e.metaKey || e.ctrlKey || !$("veil").hidden || !$("golist").hidden || dropFor || busy()) return; if (e.key === "ArrowLeft") turn(1); if (e.key === "ArrowRight") turn(-1); });
   for (const [id, icon, label, fn] of [["tHide", "hide", "Hide", flipHide], ["bMenu", "menu", "Menu", () => goCard()]]) { face($(id), icon, label); $(id).onclick = fn; }
   // On a phone, leaving the page ends the round. On a computer another window may just be on top, so keep listening.
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) newest(); }); addEventListener("pageshow", (e) => { if (e.persisted) newest(); }); setTimeout(newest, 1500);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) newest(); }); addEventListener("pageshow", (e) => { if (e.persisted) newest(); }); setTimeout(newest, 1500); if (P.heard === 1 && !TEST) setTimeout(() => lib?.then(() => L?.loadEngine().catch(() => {})), 2500); // they have used Start before: have the listener ready for it
   document.addEventListener("visibilitychange", () => { if (document.hidden && matchMedia("(pointer: coarse)").matches) cutOff(); });
   // The phone paused the sound itself (a call, headphones pulled out): the button must not go on saying Stop.
   audio.addEventListener("playing", () => { if (playing) playing.on = true; }); audio.addEventListener("pause", () => { const q = playing; if (q?.on && !q.cut && !q.held && audio.paused && !audio.ended) stopAudio(); });

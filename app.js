@@ -12,7 +12,7 @@ import {
   rangeName,
   rangeWords,
   wordAt
-} from "./chunk-AWMIFKL2.js";
+} from "./chunk-FP4UKQIB.js";
 
 // src/store.js
 var KEY = "hifzloop.v1", GAPS = [1, 1, 3, 7, 14, 30], db = { prefs: { page: 1, hide: "0", first: "0", reciter: "Husary_64kbps" }, ranges: {} };
@@ -95,7 +95,7 @@ var VOWEL = /* @__PURE__ */ new Set(["short_vowel", "long_vowel", "vowel_length"
 }, Round = class {
   /** ends: where the reader may stop. The first is this round's goal; reciting on past it moves the goal to the next. */
   constructor(words, onChange, ends = [words.length - 1]) {
-    this.ends = ends, this.goal = ends[0], this.words = words, this.at = new Map(words.map((w, i) => [w.s + ":" + w.a + ":" + w.w, i])), this.bare = words.map((w) => bare(w.text)), this.st = words.map(() => "hid"), this.miss = /* @__PURE__ */ new Map(), this.maybe = /* @__PURE__ */ new Map(), this.fixed = /* @__PURE__ */ new Set(), this.backs = [], this.n = 0, this.hints = /* @__PURE__ */ new Set(), this.given = 0, this.events = /* @__PURE__ */ new Map(), this.run = 0, this.from = null, this.again = /* @__PURE__ */ new Map(), this.passes = /* @__PURE__ */ new Map(), this.offRun = /* @__PURE__ */ new Map(), this.cur = -1, this.pos = -1, this.back = null, this.far = null, this.t = /* @__PURE__ */ new Map(), this.offs = /* @__PURE__ */ new Map(), this.sup = /* @__PURE__ */ new Map(), this.away = null, this.onChange = onChange, this.done = !1, this.settled = !1, this.atEnd = 0, this.last = words.length - 1;
+    this.ends = ends, this.goal = ends[0], this.words = words, this.at = new Map(words.map((w, i) => [w.s + ":" + w.a + ":" + w.w, i])), this.bare = words.map((w) => bare(w.text)), this.st = words.map(() => "hid"), this.miss = /* @__PURE__ */ new Map(), this.maybe = /* @__PURE__ */ new Map(), this.fixed = /* @__PURE__ */ new Set(), this.backs = [], this.n = 0, this.hints = /* @__PURE__ */ new Set(), this.given = 0, this.events = /* @__PURE__ */ new Map(), this.strays = /* @__PURE__ */ new Map(), this.run = 0, this.from = null, this.again = /* @__PURE__ */ new Map(), this.passes = /* @__PURE__ */ new Map(), this.offRun = /* @__PURE__ */ new Map(), this.cur = -1, this.pos = -1, this.back = null, this.far = null, this.t = /* @__PURE__ */ new Map(), this.offs = /* @__PURE__ */ new Map(), this.sup = /* @__PURE__ */ new Map(), this.away = null, this.onChange = onChange, this.done = !1, this.settled = !1, this.atEnd = 0, this.last = words.length - 1;
   }
   idx(r) {
     return r ? this.at.get(r.surah + ":" + r.ayah + ":" + r.word) : void 0;
@@ -150,6 +150,10 @@ var VOWEL = /* @__PURE__ */ new Set(["short_vowel", "long_vowel", "vowel_length"
       return !1;
     }
     if (!sure || i - this.far.start + 1 < 5) return !1;
+    if (this.far.start - this.cur - 1 > 6) {
+      let w = this.words[this.far.start];
+      return this.off({ surah: w.s, ayah: w.a, word: w.w }), !1;
+    }
     let from = this.cur + 1, till = this.far.start - 1;
     this.reveal(this.far.start, to), this.cur = to, this.stand(to), this.far = null;
     let A = this.words[this.cur < 0 ? 0 : Math.max(0, from - 1)], Z = this.words[Math.max(0, till + 1)];
@@ -160,9 +164,9 @@ var VOWEL = /* @__PURE__ */ new Set(["short_vowel", "long_vowel", "vowel_length"
     return !0;
   }
   /** The reader is saying something else: show the word that should have come next, in red. */
-  off(where2) {
+  off(where2, from = where2) {
     let i = this.cur + 1;
-    i > this.last || this.cur < this.given || (where2 && (this.where = where2), this.offs.has(i) || (this.offs.set(i, "off"), this.offRun.set(i, this.run), this.reveal(i, i), this.where = where2 || null), this.away = i, this.stand(i));
+    i > this.last || this.cur < this.given || (where2 && (this.where = where2, this.strays.has(i) || this.strays.set(i, from)), this.offs.has(i) || (this.offs.set(i, "off"), this.offRun.set(i, this.run), this.reveal(i, i), this.where = where2 || null), this.away = i, this.stand(i));
   }
   /** A run is one unbroken stretch of recitation; a new one starts when the reader goes back, or picks up after a slip.
    *  A word said in a later run than the one it went wrong in was said again. s: where the run began, i: the word it has reached. */
@@ -188,7 +192,7 @@ var VOWEL = /* @__PURE__ */ new Set(["short_vowel", "long_vowel", "vowel_length"
       else {
         this.strayAt ??= t;
         let run2 = e.state === "locked" && o ? o.span.start.ayah === o.word.ayah ? o.word.word - o.span.start.word + 1 : 3 : 0;
-        this.cur < this.last - 1 && (run2 >= 3 || t - this.strayAt > 3e3) && (this.off(run2 >= 3 ? o.word : null), this.recheck());
+        this.cur < this.last - 1 && (run2 >= 3 || t - this.strayAt > 3e3) && (this.off(run2 >= 3 ? o.word : null, run2 >= 3 && run2 < 6 && o.span.start.ayah === o.word.ayah ? o.span.start : o?.word), this.recheck());
       }
     }
     if (e.type === "position" && e.state === "locked" && e.observed[0]) {
@@ -821,7 +825,7 @@ function swipeDel(row, fn) {
     e.target.matches(".del:focus-visible") && put(-92, !0);
   });
 }
-var about = () => ask("About the app", "Version 51. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
+var about = () => ask("About the app", "Version 52. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
 function reciterMenu(at) {
   let names5 = () => RECITERS.map(([v, t]) => opt(t, v === P.reciter ? "\u2713" : "", () => {
     if (playing?.full) {
@@ -1000,14 +1004,19 @@ async function begin() {
   }
   shutDrop();
   let f = P.focus, step = P.first === "1";
-  if (f && (P.page = pageOf(f.from.surah, f.from.ayah)), open("mic", f ? { from: f.from, to: f.to } : pageRange(P.page)), S.mic = mic, step && unlock(), !!await getReady(S)) {
+  f && (P.page = pageOf(f.from.surah, f.from.ayah)), open("mic", f ? { from: f.from, to: f.to } : pageRange(P.page)), S.mic = mic, step && unlock();
+  let early = S.early = [], ms0 = 0;
+  if (step || (mic.onAudio = (d, rate) => {
+    let m = d.length / rate * 1e3;
+    for (early.push([d, rate, m]), ms0 += m; ms0 > 2e4; ) ms0 -= early.shift()[2];
+  }), !!await getReady(S)) {
     if (step)
       return S.step = steps(), S.k = 0, S.slips = 0, stepListen();
     if (!f) return finding();
     newRound();
   }
 }
-var L = null, lib = import("./listen-Q4UPCACE.js").then((m) => L = m, () => {
+var L = null, lib = import("./listen-S55VCSUX.js").then((m) => L = m, () => {
 }), await0 = () => {
   if (!L) throw new Error("loading");
   return L;
@@ -1024,7 +1033,7 @@ async function getReady(me) {
   } catch (e) {
     return clearTimeout(box), S === me && (home(), micFail(e)), !1;
   }
-  return clearTimeout(box), shown && ($("veil").hidden = !0), S !== me ? !1 : (me.mic.onCut = cutOff, awake(), !0);
+  return clearTimeout(box), shown && ($("veil").hidden = !0), S !== me ? !1 : (me.mic.onCut = cutOff, awake(), P.heard !== 1 && (P.heard = 1, save()), !0);
 }
 function micFail(e) {
   console.error(e);
@@ -1046,7 +1055,10 @@ function newRound() {
       let ms = d.length / rate * 1e3;
       for (me.ring.push([d, rate, ms]), me.ringMs += ms; me.ringMs > 5e3; ) me.ringMs -= me.ring.shift()[2];
       me.dbg.sec += ms / 1e3, feed(me, r, d, rate, ms);
-    }, me.lastWord = me.loudAt = me.t0 = Date.now();
+    };
+    let early = me.early || [];
+    if (me.early = null, S.mic.onAudio) for (let [d, rate] of early) S.mic.onAudio(d, rate);
+    me.lastWord = me.loudAt = me.t0 = Date.now();
     let say = el("p", { textContent: "Go ahead, I'm listening." }), pickMic = el("button", { textContent: "Pick another mic", hidden: !0, onclick: micCard });
     S.mic.onLevel = (v) => {
       let db2 = Math.max(0, Math.min(1, (20 * Math.log10(v + 1e-6) + 65) / 50));
@@ -1055,8 +1067,15 @@ function newRound() {
       if (me.hold) return;
       let now = Date.now(), still2 = now - me.loudAt > 500;
       if (r.atEnd && now - r.atEnd > (r.goal === r.last ? 1400 : 2200) + me.wait && (still2 || now - r.atEnd > 6e3)) return finish();
+      if (me.free && r.cur < 12 && r.away !== null && r.where && (me.again0 || 0) < 2) {
+        if (me.lostAt ??= now, now - me.lostAt > 1500) {
+          me.lostAt = null, me.again0 = (me.again0 || 0) + 1, r.finish(), S.rounds.pop();
+          let w = r.strays.get(r.away) || r.where;
+          return goTo(me, { ...w, word: w.word }, me.ring.slice());
+        }
+      } else me.lostAt = null;
       !r.atEnd && me.talk > 100 && now - me.lastWord > 4e3 && unstick(me, r, part), me.dbg.lag = Math.max(me.dbg.lag, me.wait);
-      let quiet2 = now - me.loudAt > 4e3, t = me.dbg.peak < 3e-3 && quiet2 ? "I can't hear you." : me.wait > 2500 ? "I'm " + Math.round(me.wait / 1e3) + " seconds behind. Slow down a little." : r.away !== null ? (r.where ? "That sounds like " + names[r.where.surah - 1][0] + " " + r.where.ayah + ". " : "That doesn't match. ") + "Go back to the red word." : quiet2 ? covers() && !me.test ? "Waiting for you. Stuck? Tap Hint." : "Waiting for you." : r.cur < 0 && now - me.t0 > 6e3 ? "I hear you. Start from the first word." : now - me.lastWord > 8e3 ? "I hear you, but I lost your place. Go back a few words." : "", first = now - me.t0 < 2600 && !t ? looping() && S.rounds.length > 1 ? "Round " + S.rounds.length + ". Go ahead." : "Go ahead, I'm listening." : "";
+      let quiet2 = now - me.loudAt > 4e3, t = me.dbg.peak < 3e-3 && quiet2 ? "I can't hear you." : me.wait > 2500 ? "I'm " + Math.round(me.wait / 1e3) + " seconds behind. Slow down a little." : r.away !== null ? (r.where ? "You're reading " + names[r.where.surah - 1][0] + " " + r.where.ayah + ". " : "That doesn't match. ") + "Go back to the red word." : quiet2 ? covers() && !me.test ? "Waiting for you. Stuck? Tap Hint." : "Waiting for you." : r.cur < 0 && now - me.t0 > 6e3 ? "I hear you. Start from the first word." : now - me.lastWord > 8e3 ? "I hear you, but I lost your place. Go back a few words." : "", first = now - me.t0 < 2600 && !t ? looping() && S.rounds.length > 1 ? "Round " + S.rounds.length + ". Go ahead." : "Go ahead, I'm listening." : "";
       (t || first) && say.textContent !== (t || first) && (say.textContent = t || first), say.classList.toggle("calm", !t && !first), pickMic.hidden = !(me.dbg.peak < 3e-3 && quiet2);
     }, 200), me.heard = el("div", { className: "heard" }, say, pickMic);
   }
@@ -1065,34 +1084,51 @@ function newRound() {
 function finding() {
   let me = S, say = el("p", { textContent: "Go ahead, I'm listening." }), t0 = Date.now(), ring = [], ms = 0, found = !1;
   $("rounds").replaceChildren(), status("Recite from anywhere"), me.free = !0, me.wait = 0, me.dbg = { sec: 0, peak: 0, lag: 0, ev: {}, think: [], late: [] };
-  let ses = me.session = me.engine.startFreeRecitation();
+  let ses = me.session = me.engine.startFreeRecitation(), open1 = P.page, num = (r) => wordAt(r.surah, r.ayah) + r.word - 1, long = (o) => num(o.span.end) - num(o.span.start) + 1;
   ses.subscribe((e) => {
-    if (S !== me || found || e.type !== "position" || e.state !== "locked" || e.spanHold) return;
-    let o = e.observed[0];
+    if (S !== me || found || e.type !== "position" || !e.observed?.length) return;
+    let o = e.state === "locked" && !e.spanHold && long(e.observed[0]) >= 3 ? e.observed[0] : null;
+    if (!o) {
+      let here = e.observed.filter((x) => long(x) >= 3 && x.per <= 0.35 && pageOf(x.span.start.surah, x.span.start.ayah) === open1);
+      here.length === 1 && (o = here[0]);
+    }
     if (!o) return;
-    let a = o.span.start, b = o.span.end;
-    if ((a.surah === b.surah && a.ayah === b.ayah ? b.word - a.word + 1 : 9) < 4 || o.per > 0.3) return;
     found = !0;
     let heard2 = ring;
-    setTimeout(() => S === me && goTo(me, a, heard2), 0);
-  }), me.mic.onAudio = (d, rate) => {
+    setTimeout(() => S === me && goTo(me, o.span.start, heard2, long(o)), 0);
+  });
+  let take = (d, rate) => {
     if (S !== me || found || me.hold) return;
     let m = d.length / rate * 1e3;
     for (ring.push([d, rate, m]), ms += m; ms > 2e4; ) ms -= ring.shift()[2];
     ses.pushAudio(d, rate).catch(() => {
     });
-  }, me.mic.onLevel = (v) => {
+  };
+  me.mic.onAudio = take;
+  let early = me.early || [];
+  me.early = null;
+  for (let [d, rate] of early) take(d, rate);
+  me.mic.onLevel = (v) => {
     level(Math.max(0, Math.min(1, (20 * Math.log10(v + 1e-6) + 65) / 50)));
   }, me.timer = setInterval(() => {
     Date.now() - t0 > 12e3 && (say.textContent = "Keep reciting, I'm finding the page.", say.classList.remove("calm"));
   }, 1e3), slim(el("div", { className: "heard" }, say), bigStop(home)), setTimeout(() => say.classList.add("calm"), 2600);
 }
-function goTo(me, at, heard2) {
+function fromVoice(l) {
+  let top = l.map(([d]) => {
+    let m = 0;
+    for (let i = 0; i < d.length; i += 8) m = Math.max(m, Math.abs(d[i]));
+    return m;
+  }), lo = Math.max(...top) * 0.12, k = top.findIndex((x) => x > lo);
+  return k > 12 ? l.slice(k - 12) : l;
+}
+function goTo(me, at, heard2, n = 0) {
   let pg = pageOf(at.surah, at.ayah), a = pageRange(pg), z = pageRange(Math.min(604, pg + 9)), old = me.session;
   me.session = null, me.mic.onAudio = null, old?.dispose(), clearInterval(me.timer), me.range = { from: a.from, to: z.to }, me.words = rangeWords(me.range), draw();
   let off = me.words.findIndex((w) => w.s === at.surah && w.a === at.ayah && w.w === at.word), words = me.words.slice(off);
   me.from = { words, off, range: { from: { surah: at.surah, ayah: at.ayah }, to: z.to }, ends: [words.length - 1] }, P.page = pg, paintBar(), newRound(), status("Page " + pg + ", " + names[at.surah - 1][0] + " " + at.ayah), follow(0, S.round);
-  for (let [d, rate, m] of heard2)
+  for (let k = 0; k < n && k < words.length; k++) spans[k + off]?.classList.remove("hid");
+  for (let [d, rate, m] of fromVoice(heard2))
     me.dbg.sec += m / 1e3, feed(me, S.round, d, rate, m);
 }
 function hear(me, r, part, from = null, replay = 0) {
@@ -1546,7 +1582,7 @@ function report(r, g) {
     let i = r.idx(e.location);
     return (i === void 0 ? "outside" : e.location.ayah + ":" + e.location.word + " " + r.words[i].text) + " " + e.errorClass.replace("_", " ") + " (" + e.state + (e.confidence ? " " + Math.round(e.confidence * 100) + "%" : "") + ")";
   });
-  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 51.";
+  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 52.";
 }
 var heard = (r) => ib("list", "Mistakes", () => mistakes(r), { id: "mistakes" });
 function mistakes(r) {
@@ -1601,7 +1637,7 @@ function stopAudio(keep) {
 }
 var clock = {};
 function times(who = P.reciter) {
-  return clock[who] ??= fetch("data/times/" + who + ".json?v=51").then((r) => {
+  return clock[who] ??= fetch("data/times/" + who + ".json?v=52").then((r) => {
     if (!r.ok) throw new Error(r.status);
     return r.json();
   }).then(([gap, len]) => {
@@ -2092,14 +2128,18 @@ function shutSlip() {
   SP && (SP = null, $("slip").hidden = !0, document.body.classList.remove("slipping"), document.querySelectorAll("#mushaf .asked").forEach((x) => x.classList.remove("asked")));
 }
 function slip(r, i) {
-  let w = r.words[i], why = r.miss.get(i) ?? r.maybe.get(i), sure = r.miss.has(i), all = slipsOf(r), k = all.indexOf(i), red = (t, c = "r") => el("span", { className: c, textContent: t }), side = (j) => r.words[j]?.s === w.s && r.words[j]?.a === w.a ? r.words[j].text : "", e = [...r.events.values()].filter((x) => r.idx(x.location) === i && x.errorClass === why).at(-1), said = null, title = "Did you miss this word?";
-  if (fixed(r, i)) title = "You slipped, then fixed it";
+  let w = r.words[i], why = r.miss.get(i) ?? r.maybe.get(i), sure = r.miss.has(i), all = slipsOf(r), k = all.indexOf(i), red = (t, c = "r") => el("span", { className: c, textContent: t }), side = (j) => r.words[j]?.s === w.s && r.words[j]?.a === w.a ? r.words[j].text : "", e = [...r.events.values()].filter((x) => r.idx(x.location) === i && x.errorClass === why).at(-1), said = null, alone = !1, title = "Did you miss this word?";
+  if (fixed(r, i)) title = r.strays.has(i) ? "You read " + names[r.strays.get(i).surah - 1][0] + " " + r.strays.get(i).ayah + ", then fixed it" : "You slipped, then fixed it";
   else if (why === "self") title = "You marked this one";
   else if (why === "omitted_word" || why === "skipped_passage")
     title = "Missed word", said = [red("left out", "gone")];
-  else if (why === "off")
-    title = "Different words", said = [red("something else", "gone")];
-  else if (why === "added_word")
+  else if (why === "off") {
+    let q = r.strays.get(i);
+    if (title = q ? "You read " + names[q.surah - 1][0] + " " + q.ayah : "Different words", q) {
+      let k2 = wordAt(q.surah, q.ayah) + q.word - 1;
+      alone = !0, said = [red(flat.slice(k2, k2 + 4).map((x) => x.text).join(" "))];
+    } else said = [red("something else", "gone")];
+  } else if (why === "added_word")
     title = "Extra word", said = [e?.observed ? red(spell(e.observed)) : red("extra word", "gone"), " " + w.text];
   else if (why === "missing_shadda")
     title = "Light shadda", said = [red(w.text.replace("\u0651", ""))];
@@ -2110,7 +2150,7 @@ function slip(r, i) {
     title = VOWEL.has(why) ? "Wrong vowel" : "Wrong word", said = [t ? red(t) : red("not clear", "gone")];
   }
   why && !sure && (title += "?");
-  let line = (mid) => el("div", { className: "ar", lang: "ar", dir: "rtl" }, side(i - 1) + " ", ...mid, " " + side(i + 1)), mine2 = r === S.round && S.chunks?.length && r.t.size ? ib("go", "You", () => {
+  let line = (mid, only) => el("div", { className: "ar", lang: "ar", dir: "rtl" }, ...only ? mid : [side(i - 1) + " ", ...mid, " " + side(i + 1)]), mine2 = r === S.round && S.chunks?.length && r.t.size ? ib("go", "You", () => {
     let [a, b] = r.clip(i), out = [], n = 0;
     for (let c of S.chunks) {
       let ms = n / 16;
@@ -2132,7 +2172,7 @@ function slip(r, i) {
     el("div", { className: "hd" }, el("span", {}, el("b", { textContent: title }), el("small", { textContent: names[w.s - 1][0] + " " + w.a + (k >= 0 && all.length > 1 ? " \xB7 " + (k + 1) + " of " + all.length : "") })), ib("x", "Close", () => {
       stopAudio(), shutSlip();
     }, { className: "cl", id: "spx" })),
-    ...said || mine2 ? [el("div", { className: "rw2" }, el("div", {}, el("small", { textContent: "You said" }), line(said || [w.text])), mine2 || "")] : [],
+    ...said || mine2 ? [el("div", { className: "rw2" }, el("div", {}, el("small", { textContent: "You said" }), line(said || [w.text], alone)), mine2 || "")] : [],
     el("div", { className: "rw2" }, el("div", {}, el("small", { textContent: "Correct" }), line([red(w.text, "gw")])), his),
     el("div", { className: "two" }, ib("left", "Next", () => go(1), { className: "ar2", id: "spnext", disabled: k < 0 || k >= all.length - 1 }), el("button", { id: "spok", textContent: "I said it right", onclick: () => answer(!0) }), el("button", { className: "m", id: "spno", textContent: "My mistake", onclick: () => answer(!1) }), ib("right", "Back", () => go(-1), { className: "ar2", id: "spback", disabled: k <= 0 }))
   ), SP = { r, i }, times(), fetchAhead(url(w.s, w.a)), $("slip").hidden = !1, document.body.classList.add("slipping"), document.querySelectorAll("#mushaf .asked").forEach((x) => x.classList.remove("asked"));
@@ -2469,7 +2509,7 @@ async function newest() {
     asked = Date.now();
     try {
       let { v } = await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json();
-      if (!v || +v <= 51) return;
+      if (!v || +v <= 52) return;
       let free = () => resting() && !playing && !picked && $("golist").hidden && $("veil").hidden && $("tour").hidden && !dropFor;
       if (!free() || sessionStorage.getItem("went") === v) return;
       sessionStorage.setItem("went", v), await fetch(location.pathname, { cache: "reload" }), free() && location.reload();
@@ -2532,7 +2572,8 @@ async function boot() {
     document.hidden || newest();
   }), addEventListener("pageshow", (e) => {
     e.persisted && newest();
-  }), setTimeout(newest, 1500), document.addEventListener("visibilitychange", () => {
+  }), setTimeout(newest, 1500), P.heard === 1 && setTimeout(() => lib?.then(() => L?.loadEngine().catch(() => {
+  })), 2500), document.addEventListener("visibilitychange", () => {
     document.hidden && matchMedia("(pointer: coarse)").matches && cutOff();
   }), audio.addEventListener("playing", () => {
     playing && (playing.on = !0);
