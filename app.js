@@ -12,13 +12,13 @@ import {
   rangeName,
   rangeWords,
   wordAt
-} from "./chunk-EKJB5RNI.js";
+} from "./chunk-T3LQU34C.js";
 
 // src/store.js
 var KEY = "hifzloop.v1", GAPS = [1, 1, 3, 7, 14, 30], db = { prefs: { page: 1, hide: "0", first: "0", reciter: "Husary_64kbps" }, ranges: {} };
 try {
   let d = JSON.parse(localStorage.getItem(KEY));
-  d && (Object.assign(db.prefs, d.prefs), db.ranges = d.ranges || {}, d.rev && (db.rev = d.rev), d.plans && (db.plans = d.plans), d.tests && (db.tests = d.tests));
+  d && (Object.assign(db.prefs, d.prefs), db.ranges = d.ranges || {}, d.rev && (db.rev = d.rev), d.plans && (db.plans = d.plans), d.tests && (db.tests = d.tests), d.khatma && (db.khatma = d.khatma), d.marks && (db.marks = d.marks));
 } catch {
 }
 var save = () => {
@@ -81,6 +81,9 @@ function ib(icon, label, onclick, props = {}) {
 function face(b, icon, label) {
   b.dataset.k = icon, b.dataset.k = icon, b.innerHTML = svg(icon) + "<small></small>", b.lastChild.textContent = label;
 }
+
+// src/quarters.js
+var QUARTERS = [1, 33, 51, 67, 82, 99, 113, 131, 149, 165, 184, 196, 210, 226, 240, 250, 260, 270, 279, 290, 308, 326, 345, 368, 386, 406, 426, 446, 464, 479, 494, 505, 517, 529, 551, 567, 581, 593, 607, 628, 641, 656, 670, 681, 696, 710, 720, 736, 751, 766, 778, 802, 825, 848, 863, 884, 900, 916, 930, 940, 955, 985, 1001, 1019, 1042, 1071, 1096, 1110, 1125, 1143, 1161, 1182, 1201, 1221, 1236, 1254, 1269, 1281, 1295, 1310, 1328, 1346, 1357, 1375, 1390, 1417, 1435, 1454, 1479, 1497, 1514, 1534, 1557, 1581, 1603, 1626, 1649, 1673, 1697, 1712, 1726, 1742, 1760, 1778, 1803, 1852, 1902, 1931, 1952, 1976, 1991, 2012, 2030, 2052, 2079, 2099, 2128, 2157, 2172, 2191, 2215, 2239, 2272, 2309, 2349, 2403, 2431, 2459, 2484, 2512, 2534, 2566, 2596, 2614, 2633, 2655, 2674, 2709, 2748, 2792, 2812, 2826, 2844, 2856, 2876, 2908, 2933, 2984, 3043, 3113, 3160, 3186, 3215, 3241, 3264, 3281, 3303, 3328, 3341, 3366, 3386, 3410, 3440, 3463, 3491, 3514, 3534, 3551, 3564, 3584, 3593, 3616, 3630, 3652, 3675, 3701, 3733, 3765, 3810, 3871, 3933, 3991, 4022, 4066, 4090, 4111, 4134, 4154, 4174, 4199, 4227, 4243, 4265, 4285, 4299, 4323, 4349, 4382, 4431, 4485, 4511, 4531, 4555, 4578, 4601, 4613, 4626, 4657, 4706, 4759, 4810, 4855, 4902, 4980, 5054, 5091, 5105, 5118, 5137, 5157, 5178, 5192, 5218, 5230, 5242, 5272, 5324, 5394, 5448, 5495, 5552, 5610, 5673, 5759, 5830, 5885, 5949, 6024, 6091, 6155];
 
 // src/round.js
 var VOWEL = /* @__PURE__ */ new Set(["short_vowel", "long_vowel", "vowel_length", "consonant_other"]), glide = (e) => {
@@ -407,27 +410,32 @@ var NAV = { pg: 1, juz: 1, next: ib("left", "Next", () => turn(1), { id: "next",
   if (!P.focus) return goCard();
   if (!e.target.closest("i")) return focusCard();
   shutDrop(), clearFocus(), toast("Focus is off");
-} }) };
+} }) }, qs, quarters = () => qs ??= (() => {
+  let at = [0];
+  return flat.forEach((w, i) => {
+    w.end && at.push(i + 1);
+  }), QUARTERS.map((n) => at[n - 1]);
+})(), quarterName = (k) => "Juz " + (Math.floor(k / 8) + 1) + ", quarter " + (k % 8 + 1);
 function goCard(by = "Surah") {
   playing && stopAudio();
-  let pageAt = (w) => pageWord.findLastIndex((x) => x <= w) + 1, end = (pageWord[P.page] ?? flat.length) - 1, surah = flat.slice(pageWord[P.page - 1], end + 1).find((w) => w.a === 1)?.s ?? flat[pageWord[P.page - 1]].s, all = by === "Surah" ? names.map((n, k) => [k + 1, n[0], counts[k + 1] + " ayahs", pageOf(k + 1, 1)]) : by === "Juz" ? juz.map((w, k) => [k + 1, "Juz " + (k + 1), "Starts at " + names[flat[w].s - 1][0] + " " + flat[w].a, pageAt(w)]) : pageWord.slice(0, 604).map((w, k) => [k + 1, "Page " + (k + 1), names[flat[w].s - 1][0] + " " + flat[w].a, ""]), now = (by === "Surah" ? surah : by === "Juz" ? NAV.juz : P.page) - 1, go = (n) => {
+  let pageAt = (w) => pageWord.findLastIndex((x) => x <= w) + 1, end = (pageWord[P.page] ?? flat.length) - 1, surah = flat.slice(pageWord[P.page - 1], end + 1).find((w) => w.a === 1)?.s ?? flat[pageWord[P.page - 1]].s, all = by === "Surah" ? names.map((n, k) => [k + 1, n[0], counts[k + 1] + " ayahs", pageOf(k + 1, 1)]) : by === "Juz" ? juz.map((w, k) => [k + 1, "Juz " + (k + 1), "Starts at " + names[flat[w].s - 1][0] + " " + flat[w].a, pageAt(w)]) : by === "Quarter" ? quarters().map((w, k) => [k % 8 + 1, quarterName(k), "Starts at " + names[flat[w].s - 1][0] + " " + flat[w].a, pageAt(w)]) : pageWord.slice(0, 604).map((w, k) => [k + 1, "Page " + (k + 1), names[flat[w].s - 1][0] + " " + flat[w].a, ""]), now = (by === "Surah" ? surah : by === "Juz" ? NAV.juz : by === "Quarter" ? quarters().filter((w) => w <= end).length : P.page) - 1, go = (n) => {
     shutList(), picked || clean(!0), P.focus && (P.focus = null, toast("Focus is off")), goPage(n);
   }, only = (n) => {
-    let a = by === "Juz" ? flat[juz[n - 1]] : null, z = a && flat[(juz[n] ?? flat.length) - 1];
-    return by === "Surah" ? [{ from: { surah: n, ayah: 1 }, to: { surah: n, ayah: counts[n] } }, names[n - 1][0], "surah"] : a ? [{ from: ayahOf(a), to: ayahOf(z) }, "Juz " + n, "juz"] : [(({ from, to: to2 }) => ({ from, to: to2 }))(pageRange(n)), "Page " + n, "page"];
+    let cuts = by === "Juz" ? juz : by === "Quarter" ? quarters() : null, a = cuts && flat[cuts[n - 1]], z = a && flat[(cuts[n] ?? flat.length) - 1];
+    return by === "Surah" ? [{ from: { surah: n, ayah: 1 }, to: { surah: n, ayah: counts[n] } }, names[n - 1][0], "surah"] : a ? [{ from: ayahOf(a), to: ayahOf(z) }, by === "Juz" ? "Juz " + n : quarterName(n - 1), by === "Juz" ? "juz" : "page"] : [(({ from, to: to2 }) => ({ from, to: to2 }))(pageRange(n)), "Page " + n, "page"];
   }, mark = (n, name) => {
     let b = el("button", { className: "fo", ariaLabel: "Focus on " + name, title: "Focus on " + name, onclick: () => {
       let [x, nm, kind] = only(n);
       shutList(), setFocus(x, nm, !1, kind), toast("Focus is on " + nm);
     } });
     return b.innerHTML = svg("focus"), b;
-  }, rows = all.map(([n, name, small, pg], k) => el("div", { className: "gr" + (k === now ? " on" : "") }, el("button", { className: "gm", onclick: () => go(pg || n) }, el("i", { textContent: n }), el("span", {}, name, el("small", { textContent: small })), el("u", { textContent: pg })), mark(n, name))), list2 = el("div", { className: "gl" }, ...by === "Page" ? [el("form", { className: "gt", onsubmit: (e) => {
+  }, rows = all.map(([n, name, small, pg], k) => el("div", { className: "gr" + (k === now ? " on" : "") }, el("button", { className: "gm", onclick: () => go(pg || n) }, el("i", { textContent: n }), el("span", {}, name, el("small", { textContent: small })), el("u", { textContent: pg })), mark(by === "Quarter" ? k + 1 : n, name))), list2 = el("div", { className: "gl" }, ...by === "Page" ? [el("form", { className: "gt", onsubmit: (e) => {
     e.preventDefault();
     let v = +e.target.firstChild.value;
     v && go(Math.min(604, Math.max(1, v)));
   } }, el("input", { id: "page", type: "number", inputMode: "numeric", min: 1, max: 604, placeholder: "Type a page, 1 to 604", ariaLabel: "Type a page" }), el("button", { textContent: "Go" }))] : [], ...rows), step = Math.ceil(all.length / 24), marks = [];
   for (let k = 0; k < all.length - step / 2; k += step) marks.push(k && Math.round(k / (step > 1 ? 5 : 1)) * (step > 1 ? 5 : 1) || 1);
-  marks.push(all.length);
+  marks.push(all.length), by === "Quarter" && marks.splice(0, marks.length, ...juz.map((_, k) => k + 1).filter((n) => n % 2));
   let side = el("div", { className: "gs", ariaHidden: "true" }, ...[...new Set(marks)].map((x) => el("span", { textContent: x }))), to = (k) => rows[k].scrollIntoView({ block: "center", behavior: "instant" }), slide = (e) => {
     let b = side.getBoundingClientRect();
     to(Math.round(Math.max(0, Math.min(1, (e.clientY - b.top) / b.height)) * (all.length - 1)));
@@ -436,11 +444,11 @@ function goCard(by = "Surah") {
     side.setPointerCapture(e.pointerId), side.onpointermove = slide, slide(e);
   }, side.onpointerup = side.onpointercancel = () => {
     side.onpointermove = null;
-  }, sheetPage("List", el("div", { className: "gh" }, el("div", { className: "tabs" }, ...["Surah", "Juz", "Page"].map((t) => el("button", { className: t === by ? "on" : "", textContent: t, onclick: () => goCard(t) }))), el("button", { className: "x", ariaLabel: "Close", textContent: "\u2715", onclick: shutList })), el("button", { className: "ad rng", id: "focusrange", textContent: "Focus on a longer range", onclick: rangePage }), list2, side), to(now);
+  }, sheetPage("List", el("div", { className: "gh" }, el("div", { className: "tabs" }, ...["Surah", "Juz", "Quarter", "Page"].map((t) => el("button", { className: t === by ? "on" : "", textContent: t, onclick: () => goCard(t) }))), el("button", { className: "x", ariaLabel: "Close", textContent: "\u2715", onclick: shutList })), el("button", { className: "ad rng", id: "focusrange", textContent: "Focus on a longer range", onclick: rangePage }), list2, side), to(now);
 }
 function sheetPage(tab, ...k) {
   shutDrop();
-  let box = $("golist"), tabs = [["List", "list", () => goCard()], ["Revision", "cal", revision], ["Test me", "test", testCard], ["Saved", "saved", savedPage], ["Settings", "gear", settings]];
+  let box = $("golist"), tabs = [["List", "list", () => goCard()], ["Revision", "cal", revision], ["Khatma", "book", khatmaPage], ["Test me", "test", testCard], ["Saved", "saved", savedPage], ["Settings", "gear", settings]];
   box.replaceChildren(...k, ...tab ? [el("div", { className: "tb" }, ...tabs.map(([t, icon, fn]) => {
     let b = ib(icon, t, () => {
       RV && t !== "Revision" && leaveRev(), fn();
@@ -450,9 +458,115 @@ function sheetPage(tab, ...k) {
 }
 var menuPage = (tab, title, ...k) => sheetPage(tab, el("div", { className: "pgx" }, el("div", { className: "pt" }, el("h3", { textContent: title }), el("button", { className: "x", ariaLabel: "Close", textContent: "\u2715", onclick: shutList })), ...k)), grp = (...k) => el("div", { className: "grp" }, ...k), lab2 = (t) => el("p", { className: "lab2", textContent: t });
 function savedPage() {
-  let all = list();
-  menuPage("Saved", "Saved ranges", all.length ? el("div", {}, grp(...all.map(savedRow)), el("p", { className: "tip", textContent: "Swipe left to delete." })) : el("p", { className: "tip", textContent: "Nothing yet. Put Focus on something, turn Hide on and say it to the end. It gets saved here with the day to do it again." }));
+  let all = list(), bms = [...db.marks || []].reverse();
+  menuPage("Saved", "Saved", lab2("Bookmarks"), bms.length ? grp(...bms.map(markRow)) : el("p", { className: "tip", textContent: "Nothing yet. Hold an ayah and tap Bookmark." }), lab2("Ranges you recited"), all.length ? grp(...all.map(savedRow)) : el("p", { className: "tip", textContent: "Nothing yet. Put Focus on something, turn Hide on and say it to the end. It gets saved here with the day to do it again." }), ...all.length || bms.length ? [el("p", { className: "tip", textContent: "Swipe left to delete." })] : []);
 }
+var markAt = (w) => (db.marks || []).findIndex((m) => m.s === w.s && m.a === w.a);
+function flipMark(w) {
+  let i = markAt(w);
+  return db.marks ??= [], i < 0 ? db.marks.push({ s: w.s, a: w.a }) : db.marks.splice(i, 1), save(), remark2(), i < 0;
+}
+function goRead(n) {
+  shutList(), RV && leaveRev(), shutPick(), P.focus && (P.focus = null, toast("Focus is off")), clean(!0), goPage(n);
+}
+function markRow(m) {
+  let name = where(m), pg = pageOf(m.s, m.a), row = el("div", { className: "sv" }), gone = () => {
+    flipMark(m), row.onpointerdown = null, row.replaceChildren(el("span", { className: "nm", textContent: "Deleted" }), el("button", { className: "undo", textContent: "Undo", onclick: () => {
+      flipMark(m), row.replaceWith(markRow(m));
+    } }));
+  };
+  return row.append(el("button", { className: "nm", onclick: () => goRead(pg) }, el("span", { textContent: name }), el("small", { textContent: "Page " + pg })), el("button", { className: "del", ariaLabel: "Delete " + name })), swipeDel(row, gone), row;
+}
+var wi = (x) => wordAt(x.s, x.a), nextAyah = (x) => {
+  let w = flat[wi(x) + groupLen(x)];
+  return w ? { s: w.s, a: w.a } : null;
+}, kOn = () => db.khatma && !db.khatma.over;
+function kEnd(at, left) {
+  let i = wi(at), p = pageOf(at.s, at.a), a = pageWord[p - 1], pos = p - 1 + (i - a) / ((pageWord[p] ?? flat.length) - a), z = left <= 1 ? 604 : Math.min(604, Math.max(p, Math.round(pos + (604 - pos) / left))), w = flat[(pageWord[z] ?? flat.length) - 1];
+  return { s: w.s, a: w.a };
+}
+function kRead(x) {
+  let k = db.khatma, n = nextAyah(x), full = wi(x) >= wi(k.to);
+  (k.hist ??= []).push({ day: k.day, at: k.at, to: k.to, days: k.days }), k.hist = k.hist.slice(-5), n ? (k.at = n, full && (k.day++, k.day > k.days && (k.days = k.day), k.to = kEnd(n, k.days - k.day + 1))) : (k.over = !0, k.day = k.days), save(), remark2(), toast(n ? full ? "Day " + (k.day - 1) + " done. Next: " + kPages(k).toLowerCase() : "Saved. Start again from " + where(n) : "You finished the whole Quran. Alhamdulillah!");
+}
+var kPages = (k) => {
+  let a = pageOf(k.at.s, k.at.a), z = pageOf(k.to.s, k.to.a);
+  return a === z ? "Page " + a : "Pages " + a + " to " + z;
+};
+function khatmaPage(edit) {
+  let k = db.khatma, small = (c, s) => el("small", { className: c, textContent: s });
+  if (!k || edit === !0) {
+    let was = k && !k.over, from = was ? k.at : { s: 1, a: 1 }, min = was ? k.day : 1, clampN = (n) => Math.max(min, Math.min(604, Math.round(n) || 0)), here = !1, open3 = flat[pageWord[P.page - 1]], note = el("p", { className: "tip", id: "kper" }), box = el("input", { type: "number", inputMode: "numeric", min, max: 604, value: was ? k.days : 30, id: "kdays", ariaLabel: "How many days" }), st = () => was ? from : here ? { s: open3.s, a: open3.a } : from, go = el("button", { className: "big", id: "kgo", textContent: was ? "Save" : "Start my khatma", onclick: () => {
+      let days = clampN(box.value), at = st();
+      was ? (k.days = days, k.to = kEnd(k.at, days - k.day + 1)) : db.khatma = { days, day: 1, at, to: kEnd(at, days), hist: [] }, save(), remark2(), khatmaPage();
+    } }), tell = () => {
+      let n = +box.value, ok = n >= min && n <= 604 && Number.isInteger(n);
+      go.disabled = !ok;
+      let left = n - (was ? k.day - 1 : 0), per = (604 - (pageOf(st().s, st().a) - 1)) / left;
+      note.textContent = ok ? per < 1.5 ? "About a page a day" : "About " + Math.round(per) + " pages a day" : "Type a number from " + min + " to 604";
+    };
+    box.oninput = tell, box.onfocus = () => box.select();
+    let tabs = el("div", { className: "tabs" }), paint2 = () => tabs.replaceChildren(...[["The beginning", !1], ["Page " + P.page, !0]].map(([t, v]) => el("button", { className: v === here ? "on" : "", textContent: t, onclick: () => {
+      here = v, paint2(), tell();
+    } })));
+    return paint2(), tell(), menuPage("Khatma", "Khatma", el("p", { className: "sub", textContent: was ? "You are on day " + k.day + "." : "Read the whole Quran, a little every day." }), el("div", { className: "rw" }, el("span", { textContent: "How many days?" }), box), ...was || P.page === 1 ? [] : [lab2("Start from"), tabs], note, go, ...was ? [el("button", { className: "plain", textContent: "Back", onclick: () => khatmaPage() })] : []);
+  }
+  let pct = k.over ? 100 : Math.round(wi(k.at) / flat.length * 100), bar = el("i");
+  bar.style.width = pct + "%";
+  let act = (e, fn) => {
+    e.stopPropagation(), fn();
+  }, read = () => goRead(pageOf(k.at.s, k.at.a)), start = el("button", { className: "pgo", id: "kread", onclick: (e) => act(e, k.over ? () => {
+    delete db.khatma, save(), khatmaPage();
+  } : read) }, k.over ? "New one" : "Read"), pen = el("button", { className: "pch", id: "kedit", ariaLabel: "Change the days", onclick: (e) => act(e, () => khatmaPage(!0)) });
+  start.insertAdjacentHTML("beforeend", svg("right")), pen.innerHTML = svg("pen") + "Change";
+  let nm = el("div", { className: "nm", onclick: k.over ? null : read }, el("div", { className: "pln" }, el("span", {}, el("strong", { textContent: k.over ? "You finished!" : "Day " + k.day + " of " + k.days }), small("", k.over ? "The whole Quran. Alhamdulillah." : pct + "% of the Quran read")), start), el("div", { className: "pgb" }, bar), ...k.over ? [] : [el("div", { className: "pln low" }, el("span", {}, small("pp3", "Today: " + kPages(k).toLowerCase()), small("tm", where(k.at) + " to " + where(k.to))), pen), el("button", { className: "mk", id: "kdone", textContent: "Mark today done", onclick: (e) => act(e, () => {
+    kRead(k.to), khatmaPage();
+  }) })]), row = el("div", { className: "sv" }, nm, el("button", { className: "del", ariaLabel: "Delete this khatma" }));
+  swipeDel(row, () => {
+    let old = db.khatma;
+    delete db.khatma, save(), remark2(), khatmaPage(), $("golist").querySelector(".pgx").append(grp(el("div", { className: "sv" }, el("span", { className: "nm", textContent: "Khatma deleted" }), el("button", { className: "undo", textContent: "Undo", onclick: () => {
+      db.khatma = old, save(), remark2(), khatmaPage();
+    } }))));
+  });
+  let g = grp(row);
+  g.classList.add("plan", "kh"), menuPage("Khatma", "Khatma", g, ...k.hist?.length ? [el("button", { className: "ad", id: "kundo", textContent: "Undo the last one", onclick: () => {
+    let h = k.hist.pop();
+    delete k.over, Object.assign(k, h), save(), remark2(), khatmaPage();
+  } })] : [], el("p", { className: "tip", textContent: k.over ? "Swipe left to delete." : "Today starts and ends at the green ayahs. Stopped somewhere else? Hold that ayah. Swipe left to delete." }));
+}
+var marksNo = 1;
+function paintMarks(pg) {
+  if (pg.dataset.km === String(marksNo)) return;
+  pg.dataset.km = marksNo, pg.querySelectorAll(".bm,.kn").forEach((x) => x.classList.remove("bm", "kn")), pg.querySelectorAll(".kb").forEach((x) => x.classList.remove("kb"));
+  let a = pageWord[pg.dataset.pg - 1], z = pageWord[pg.dataset.pg] ?? flat.length, on = (x) => {
+    let i2 = wi(x);
+    return i2 < z && i2 + groupLen(x) > a;
+  }, ks = kOn() ? [db.khatma.at, db.khatma.to].filter(on) : [], ms = (db.marks || []).filter(on);
+  if (!ks.length && !ms.length) return;
+  let same = (l, w) => l.some((x) => x.s === w.s && x.a === w.a), i = a;
+  for (let ln of pg.querySelectorAll(".ln")) {
+    let hit = [];
+    for (let x of ln.children)
+      if (x.matches(".w,.o:not(.n)"))
+        same(ks, flat[i]) && hit.push(x), i++;
+      else if (x.classList.contains("n")) {
+        let w = flat[i - 1];
+        same(ms, w) && x.classList.add("bm"), same(ks, w) && (x.classList.add("kn"), hit.push(x));
+      }
+    if (!hit.length) continue;
+    let L2 = ln.getBoundingClientRect();
+    if (!L2.width) continue;
+    let r = hit.map((x) => x.getBoundingClientRect());
+    ln.classList.add("kb"), ln.style.setProperty("--ka", ((Math.min(...r.map((x) => x.left)) - L2.left) / L2.width * 100).toFixed(2) + "%"), ln.style.setProperty("--kz", ((L2.right - Math.max(...r.map((x) => x.right))) / L2.width * 100).toFixed(2) + "%");
+  }
+}
+var allMarks = () => document.querySelectorAll("#mushaf .pg").forEach(paintMarks), remark2 = () => {
+  marksNo++, allMarks(), resting() && dues();
+};
+new MutationObserver(allMarks).observe($("mushaf"), { childList: !0, subtree: !0 });
+document.fonts?.ready.then(() => {
+  flat.length && (marksNo++, allMarks());
+});
 function settings() {
   let how = (on) => on ? "On: pages move up and down" : "Off: swipe pages sideways", roll = toggle("Scroll up and down", how(P.scroll === "1"), P.scroll === "1", (on) => {
     roll.querySelector("small").textContent = how(on), setScroll(on);
@@ -749,7 +863,7 @@ function dues() {
   if (RV) return $("rounds").replaceChildren();
   if (S?.round || S?.test || S?.part) return;
   let due = Object.values(db.ranges).filter((e) => e.due <= day());
-  $("rounds").replaceChildren(...(P.focus ? [] : due).map((e) => el("button", { textContent: "Today: " + rangeName(e.range), onclick: () => setFocus(e.range) })));
+  $("rounds").replaceChildren(...(P.focus ? [] : due).map((e) => el("button", { textContent: "Today: " + rangeName(e.range), onclick: () => setFocus(e.range) }))), kOn() && pageOf(db.khatma.to.s, db.khatma.to.a) === P.page && $("rounds").prepend(el("button", { className: "kp", id: "kpill", textContent: "\u2713 Khatma day " + db.khatma.day + " done", onclick: () => kRead(db.khatma.to) }));
 }
 function listen(at) {
   if (playing) return stopAudio();
@@ -892,7 +1006,7 @@ function swipeDel(row, fn) {
     e.target.matches(".del:focus-visible") && put(-92, !0);
   });
 }
-var about = () => ask("About the app", "Version 60. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
+var about = () => ask("About the app", "Version 61. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
 function reciterMenu(at) {
   let names5 = () => RECITERS.map(([v, t]) => opt(t, v === P.reciter ? "\u2713" : "", () => {
     if (playing?.full) {
@@ -1023,15 +1137,19 @@ function pageEl(p, start, end, keep) {
     }
     frame.append(ln);
   }
-  return el("section", { className: "pg" + (p < 3 ? " open" : "") }, el("div", { className: "ph", dir: "ltr", lang: "en" }, el("span", { textContent: "Juz " + juz.filter((x) => x <= pageWord[p - 1]).length }), ...RV ? [el("span", { className: "rvm", textContent: whereRev()[1] })] : [], el("span", { textContent: names[top.s - 1][0] })), el("div", { className: "sprig" }), frame, el("div", { className: "pn" }, el("b", { textContent: digits(p) })));
+  let sec = el("section", { className: "pg" + (p < 3 ? " open" : "") }, el("div", { className: "ph", dir: "ltr", lang: "en" }, el("span", { textContent: "Juz " + juz.filter((x) => x <= pageWord[p - 1]).length }), ...RV ? [el("span", { className: "rvm", textContent: whereRev()[1] })] : [], el("span", { textContent: names[top.s - 1][0] })), el("div", { className: "sprig" }), frame, el("div", { className: "pn" }, el("b", { textContent: digits(p) })));
+  return sec.dataset.pg = p, sec;
 }
 var group = (at) => {
   let list2 = [];
   return { list: list2, at, classList: { add: (c) => list2.forEach((x) => x.classList.add(c)), remove: (c) => list2.forEach((x) => x.classList.remove(c)) }, scrollIntoView: () => list2[0].scrollIntoView({ block: "center", behavior: "smooth" }) };
 }, fixed = (r, i) => r.fixed.has(i) && !r.miss.has(i) && !r.maybe.has(i), nFixed = (r) => [...r.fixed].filter((i) => fixed(r, i)).length, paint = (r, i) => {
   let c = spans[i + r.base].classList;
-  c.toggle("hid", r.st[i] === "hid" && covers()), c.toggle("hint", r.st[i] === "hint" && !r.miss.has(i)), c.toggle("here", !r.done && r.pos === i), c.toggle("miss", r.miss.has(i)), c.toggle("maybe", r.maybe.has(i) && !r.miss.has(i)), c.toggle("fixed", fixed(r, i)), c.toggle("given", i < r.given);
-}, covers = () => P.hide === "1" || !!S?.test, paintAll = (r) => r.words.forEach((_, i) => paint(r, i)), status = (t) => {
+  if (c.toggle("hid", r.st[i] === "hid" && covers()), c.toggle("hint", r.st[i] === "hint" && !r.miss.has(i)), c.toggle("here", !r.done && r.pos === i), c.toggle("miss", r.miss.has(i)), c.toggle("maybe", r.maybe.has(i) && !r.miss.has(i)), c.toggle("fixed", fixed(r, i)), c.toggle("given", i < r.given), r.box) {
+    let k = !r.done && r.st[i] === "hid" && r.box.get(i);
+    c.toggle("boxr", k === "boxr"), c.toggle("boxo", k === "boxo");
+  }
+}, covers = () => P.hide === "1" || !!S?.test || !!S?.part?.mem, paintAll = (r) => r.words.forEach((_, i) => paint(r, i)), status = (t) => {
   $("status").textContent = t;
 };
 function showPage(pg) {
@@ -1083,7 +1201,7 @@ async function begin() {
     newRound();
   }
 }
-var L = null, lib = import("./listen-T472RHHY.js").then((m) => L = m, () => {
+var L = null, lib = import("./listen-ZZ2RH7TZ.js").then((m) => L = m, () => {
 }), await0 = () => {
   if (!L) throw new Error("loading");
   return L;
@@ -1117,6 +1235,10 @@ function newRound() {
   let me = S, part = S.step ? S.step[S.k] : S.from || { words: S.words, off: 0, range: S.range }, r = new Round(part.words, (i) => {
     S === me && S.round === r && paint(r, i);
   }, part.ends);
+  if (!S.test) {
+    let old = S.rounds.filter((x) => x.graded).at(-1), was = old ? slipMap(old) : RV?.slips && RV.slips.p === pg1() ? RV.slips.m : null;
+    r.box = was && new Map(r.words.map((w, i) => [i, was.get(absOf(w))]).filter(([, k]) => k));
+  }
   if (r.base = part.off, r.name = S.step ? "Ayah " + part.words[0].a : "", part.given && r.give(part.given), S.round = r, S.view = null, S.chunks = [], S.rounds.push(r), chips(), paintAll(r), follow(0, r), status(S.part ? partName() : S.test ? testName() : S.step ? "Your turn. " + r.name : (looping() ? "Round " + S.rounds.length + ". " : "") + "Listening, go ahead"), S.input === "mic") {
     me.wait = 0, me.dbg = { sec: 0, peak: 0, lag: 0, ev: {}, think: [], late: [] }, me.ring = [], me.ringMs = 0, me.pcm = 0, hear(me, r, part), S.mic.onAudio = (d, rate) => {
       if (S !== me || S.round !== r || r.done || me.hold) return;
@@ -1152,7 +1274,7 @@ function newRound() {
   }
   slim(S.heard, ...S.test ? [ib("test", "Don't know", finish, { id: "dunno" })] : covers() ? [ib("bulb", "Hint", giveHint, { id: "hintb" })] : [], bigStop(S.test ? endTest : halt)), document.body.classList.toggle("told", !!S.test);
 }
-var QUIET = 3e4;
+var absOf = (w) => wordAt(w.s, w.a) + w.w - 1, slipMap = (r) => new Map([...[...r.maybe.keys()].map((i) => [absOf(r.words[i]), "boxo"]), ...[...r.miss.keys()].map((i) => [absOf(r.words[i]), "boxr"])]), QUIET = 3e4;
 function finding() {
   let me = S, t0 = Date.now(), ring = [], ms = 0, found = !1;
   $("rounds").replaceChildren(), status("Recite from anywhere"), me.free = !0, me.wait = 0, me.dbg = { sec: 0, peak: 0, lag: 0, ev: {}, think: [], late: [] };
@@ -1553,17 +1675,17 @@ function spots(words, n, used) {
 }
 async function startTest(rs, label, used = /* @__PURE__ */ new Set(), rec) {
   P.lead !== "0" && (unlock(), times());
-  let on = rec && rec.i < rec.order.length, per = rec?.per || P.per || 5, old = on && rec.qs.map((q) => ({ ...q, words: rangeWords(q.range) })), qs = on ? rec.order.map((k) => old[k]) : mix(rs.flatMap((r) => spots(rangeWords(r), per, used)));
-  if (!qs.length) return ask("That's too short to test", "Pick a few more ayahs, or test the whole surah.", [["Close", null, 1]]);
+  let on = rec && rec.i < rec.order.length, per = rec?.per || P.per || 5, old = on && rec.qs.map((q) => ({ ...q, words: rangeWords(q.range) })), qs2 = on ? rec.order.map((k) => old[k]) : mix(rs.flatMap((r) => spots(rangeWords(r), per, used)));
+  if (!qs2.length) return ask("That's too short to test", "Pick a few more ayahs, or test the whole surah.", [["Close", null, 1]]);
   let mic;
   try {
     mic = await0().openMic(P.mic);
   } catch (e) {
     return micFail(e);
   }
-  qs.forEach((q) => used.add(q.key));
+  qs2.forEach((q) => used.add(q.key));
   let i = on ? rec.i : 0;
-  open("mic", qs[i].range), S.mic = mic, S.test = { rs, label, used, qs, i, over: !1, rec: rec || (db.tests || []).find((t) => t.name === label && t.i >= t.order.length) || { name: label, rs, per } }, S.test.rec.per = per, keepTest(), await getReady(S) && askSpot();
+  open("mic", qs2[i].range), S.mic = mic, S.test = { rs, label, used, qs: qs2, i, over: !1, rec: rec || (db.tests || []).find((t) => t.name === label && t.i >= t.order.length) || { name: label, rs, per } }, S.test.rec.per = per, keepTest(), await getReady(S) && askSpot();
 }
 var testName = () => {
   let t = S.test, q = t.qs[t.i];
@@ -1723,7 +1845,7 @@ function report(r, g) {
     let i = r.idx(e.location);
     return (i === void 0 ? "outside" : e.location.ayah + ":" + e.location.word + " " + r.words[i].text) + " " + e.errorClass.replace("_", " ") + " (" + e.state + (e.confidence ? " " + Math.round(e.confidence * 100) + "%" : "") + ")";
   });
-  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 60.";
+  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 61.";
 }
 var heard = (r) => ib("list", "Mistakes", () => mistakes(r), { id: "mistakes" });
 function mistakes(r) {
@@ -1814,7 +1936,7 @@ function stopAudio(keep) {
 }
 var clock = {};
 function times(who = P.reciter) {
-  return clock[who] ??= fetch("data/times/" + who + ".json?v=60").then((r) => {
+  return clock[who] ??= fetch("data/times/" + who + ".json?v=61").then((r) => {
     if (!r.ok) throw new Error(r.status);
     return r.json();
   }).then(([gap, len]) => {
@@ -2066,9 +2188,9 @@ function cut(lo, hi) {
   }
   return out;
 }
-var partName = () => {
+var joined = (p) => !p.own && p.list.length > 1 && p.x === 0 && p.y === p.list.length - 1, partName = () => {
   let p = S.part, n = p.list.length;
-  return where(S.words[p.list[p.x][0]]) + (p.own ? p.picked ? ", your piece" : "" : n > 1 ? ", piece " + (p.x + 1) + " of " + n : "");
+  return joined(p) ? rangeName({ from: ayahOf(S.words[p.list[0][0]]), to: ayahOf(S.words[p.list[n - 1][1]]) }) + ", all of it" : where(S.words[p.list[p.x][0]]) + (p.own ? p.picked ? ", your piece" : "" : n > 1 ? ", piece " + (p.x + 1) + " of " + n : "");
 };
 function partPaint() {
   let p = S.part, a = p.list[p.x][0], b = p.list[p.y][1], [lo, hi] = ayahSpan(a, a);
@@ -2078,7 +2200,7 @@ function partPaint() {
 }
 function partGo(x, y) {
   let p = S.part;
-  stopAudio(), p.tip = null, p.x = x, p.y = y, S.round = S.view = null, partDock(), follow(p.list[x][0], { base: 0 });
+  stopAudio(), p.mem = !1, p.tip = null, p.x = x, p.y = y, S.round = S.view = null, partDock(), follow(p.list[x][0], { base: 0 });
 }
 function partDock(r) {
   let p = S.part, n = p.list.length;
@@ -2087,10 +2209,10 @@ function partDock(r) {
     P.reps = REPS[(REPS.indexOf(P.reps) + 1) % REPS.length], save(), rep.firstChild.textContent = P.reps + "\xD7";
   } }, el("b", { textContent: P.reps + "\xD7" }), el("small", { textContent: "Repeat" }));
   live(
-    ...r ? [verdict(r, r.maybe.size ? "Tap an orange word if you said it right." : r.clean && !r.stopped ? p.y < n - 1 ? "Press Next when you're ready." : "" : r.stopped && r.clean ? "Say this piece to the end." : "Tap a red word to hear yourself.")] : [],
+    ...r ? [verdict(r, r.maybe.size ? "Tap an orange word if you said it right." : r.clean && !r.stopped ? joined(p) ? "You said all of it from memory." : p.y < n - 1 ? "Press Next when you're ready." : n > 1 && !p.own ? "Now put it all together." : "" : r.stopped && r.clean ? "Say this piece to the end." : "Tap a red word to hear yourself.")] : [],
     el("div", { className: "tabs seg" }, ...[["At the stop signs", !1], ["My own piece", !0]].map(([t, own]) => el("button", { className: !!p.own === own ? "on" : "", textContent: t, onclick: () => partMode(own) }))),
-    ...r ? [] : [el("p", { id: "psay", textContent: p.own ? p.picked ? "That's your piece. Tap a new first word to change it." : "Tap the first word of your piece." : n > 1 ? "Tap another piece to move to it." : "This ayah is one piece." })],
-    bi(ib("x", "Close", home), b, rep, ib("mic", "My turn", partTurn, { className: "main", id: "myturn" }), ...p.own || n < 2 && !p.rest ? [] : [ib("right", p.y >= n - 1 && p.rest ? "Next page" : "Next", () => p.y >= n - 1 ? partStart(p.rest) : partGo(p.y + 1, p.y + 1), { id: "nextpart", disabled: p.y >= n - 1 && !p.rest })])
+    ...r ? [] : [el("p", { id: "psay", textContent: p.own ? p.picked ? "That's your piece. Tap a new first word to change it." : "Tap the first word of your piece." : joined(p) ? "Now say all of it from memory." : n > 1 ? "Tap another piece to move to it." : "This ayah is one piece." })],
+    bi(ib("x", "Close", home), b, rep, ib("mic", "My turn", partTurn, { className: "main", id: "myturn" }), ...p.own || n < 2 && !p.rest ? [] : [n > 1 && p.y >= n - 1 && !joined(p) ? ib("right", "All of it", () => partGo(0, n - 1), { id: "nextpart" }) : ib("right", p.y >= n - 1 && p.rest ? "Next page" : "Next", () => p.y >= n - 1 ? partStart(p.rest) : partGo(p.y + 1, p.y + 1), { id: "nextpart", disabled: p.y >= n - 1 && !p.rest })])
   );
 }
 async function partHear(b) {
@@ -2129,11 +2251,12 @@ async function partTurn() {
     }
     if (S !== me) return;
   } else if (!await getReady(S)) return;
+  S.part.mem = joined(S.part);
   let [a, z] = partPaint(), words = S.words.slice(a, z + 1);
   S.from = { words, off: a, range: { from: ayahOf(words[0]), to: ayahOf(words.at(-1)) }, ends: [words.length - 1] }, newRound();
 }
 function partReview(r) {
-  if (S.from = null, r.cur < 0)
+  if (S.from = null, S.part.mem = !1, r.cur >= 0 && paintAll(r), r.cur < 0)
     return S.rounds.pop(), S.round = null, partDock(), status("I didn't hear this part. Try again.");
   r.graded = !0, S.view = r, partDock(r), r.miss.size && follow(Math.min(...r.miss.keys()));
 }
@@ -2196,11 +2319,18 @@ function drawPick() {
       "div",
       { className: "acts" },
       tile("hear", "Listen", one ? "from here on" : "only these", () => listen(), "pickhear"),
-      tile("parts", "Parts", "learn in pieces", () => {
+      tile("parts", "Parts", "in pieces", () => {
         shutPick(), partStart(r);
       }, "pickparts"),
-      tile("focus", "Focus", one ? "stay on this" : "stay on these", () => setFocus(r), "pickfocus")
-    )
+      tile("focus", "Focus", one ? "stay on this" : "stay on it", () => setFocus(r), "pickfocus"),
+      tile("saved", "Bookmark", markAt(a) < 0 ? "come back" : "take it off", () => {
+        let on2 = flipMark(a);
+        shutPick(), toast(on2 ? "Bookmarked. It's in Menu, Saved" : "Bookmark removed");
+      }, "pickmark")
+    ),
+    ...kOn() && wordAt(b.s, b.a) >= wi(db.khatma.at) ? [el("button", { className: "kh1", id: "pickread", textContent: "Khatma: I read to ayah " + b.a, onclick: () => {
+      shutPick(), kRead({ s: b.s, a: b.a });
+    } })] : []
   ), sh.hidden = !1, document.body.classList.add("picking");
 }
 document.addEventListener("pointerdown", (e) => {
@@ -2418,12 +2548,49 @@ function planCard(p) {
     e.stopPropagation(), usePlan(p), setup("all");
   } });
   start.insertAdjacentHTML("beforeend", svg("right")), pen.innerHTML = svg("pen") + "Change";
-  let part = (x, k) => (k ? TITLE[PILES[k]] : "New") + " " + (!k && p.paused ? "paused" : x[0] ? (k ? x[2] === "done" : x[1] === x[0]) ? "\u2713" : x[0] : "\u2013"), say = over ? "All done for today" : p.ready && p.ready !== day() ? "Did your teacher pass it?" : did ? did + " of " + plural(all, "page") + " done" : all ? plural(all, "page") + " today" : "Nothing to revise yet", row = el("div", { className: "sv" }, el("div", { className: "nm", onclick: go }, el("div", { className: "pln" }, el("span", {}, el("strong", { textContent: planName(p) }), small("", say)), start), el("div", { className: "pgb" }, bar), el("div", { className: "pln low" }, el("span", {}, small("pp3", t.map(part).join(" \xB7 ")), ...next.length ? [small("tm", "Tomorrow: " + (next.length > 1 ? "pages " : "page ") + runs(next))] : []), pen)), el("button", { className: "del", ariaLabel: "Delete " + planName(p) }));
+  let part = (x, k) => (k ? TITLE[PILES[k]] : "New") + " " + (!k && p.paused ? "paused" : x[0] ? (k ? x[2] === "done" : x[1] === x[0]) ? "\u2713" : x[0] : "\u2013"), say = over ? "All done for today" : p.ready && p.ready !== day() ? "Did your teacher pass it?" : did ? did + " of " + plural(all, "page") + " done" : all ? plural(all, "page") + " today" : "Nothing to revise yet", row = el("div", { className: "sv" }, el("div", { className: "nm", onclick: go }, el("div", { className: "pln" }, el("span", {}, el("strong", { textContent: planName(p) }), small("", say)), start), el("div", { className: "pgb" }, bar), el("div", { className: "pln low" }, el("span", {}, small("pp3", t.map(part).join(" \xB7 ")), ...p.day.old.state === "go" && p.day.old.list.length ? [small("tm now", "Old today: " + (p.day.old.list.length > 1 ? "pages " : "page ") + runs(p.day.old.list))] : [], ...next.length ? [small("tm", "Tomorrow: " + (next.length > 1 ? "pages " : "page ") + runs(next))] : []), pen), ...all ? [el("button", { className: "mk", id: now ? "daydone" : "", textContent: over ? "Start next day" : "Mark today done", onclick: (e) => {
+    e.stopPropagation(), usePlan(p), over ? nextDay() : dayCard();
+  } })] : []), el("button", { className: "del", ariaLabel: "Delete " + planName(p) }));
   now && (start.id = "plan", pen.id = "planedit"), swipeDel(row, () => {
     now ? (RV && leaveRev(), putBack(), delete db.rev, db.plans?.length && (db.rev = db.plans.shift())) : db.plans = db.plans.filter((x) => x !== p), oldPlan = p, save(), revision();
   });
   let g = grp(row);
   return g.classList.add("plan"), g;
+}
+function dayCard() {
+  let r = rev(), d = r.day, ks = ["recent", "old"].filter((k) => d[k].state === "go" && d[k].list.length), bad = {}, c = $("card"), nw = r.page && !r.paused, passed = !1, chips2 = (k) => (bad[k] = new Set(d[k].list.filter((p) => d[k].marks[p])), el("div", { className: "dg" }, ...d[k].list.map((p) => {
+    let b = el("button", { textContent: p, onclick: () => {
+      bad[k].has(p) ? bad[k].delete(p) : bad[k].add(p), paint3();
+    } }), paint3 = () => {
+      b.className = bad[k].has(p) ? "on" : "", b.setAttribute("aria-pressed", bad[k].has(p));
+    };
+    return paint3(), b;
+  }))), no = btn2("Not yet", () => {
+    passed = !1, paint2();
+  }), yes = btn2("Passed", () => {
+    passed = !0, paint2();
+  }, 0, "daypass"), paint2 = () => {
+    no.className = passed ? "" : "fill", yes.className = passed ? "fill" : "";
+  };
+  paint2();
+  let done = () => {
+    shut();
+    for (let k of ks)
+      d[k].marks = Object.fromEntries([...bad[k]].map((p) => [p, 1])), d[k].fixed = {}, check(r, k);
+    passed && pass(r);
+    let stuck = r.stuck >= 3 && r.page && !r.paused, l = d.old.list;
+    nextDay(), stuck && ask("Pause new pages for now?", "Pages " + sayList(l) + " needed work 3 days in a row.", [["Pause", () => {
+      r.stuck = 0, r.paused = !0, save(), revision();
+    }, 1], ["Keep going", () => {
+      r.stuck = 0, save();
+    }]]);
+  };
+  c.replaceChildren(el("div", { className: "dayc" }, el("h2", { textContent: "How did today go?" }), ...ks.length ? [el("p", { textContent: "Tap any page that needs work" })] : [], ...ks.flatMap((k) => [lab2(TITLE[k]), chips2(k)]), ...nw ? [lab2("New: " + newName().replace(/^P/, "p").replace(/^T/, "t")), two(no, yes)] : [], el("hr"), two(btn2("Cancel", shut), btn2("Done", done, 1, "dayok")))), $("veil").hidden = !1, c.scrollTop = 0;
+}
+function nextDay() {
+  RV && leaveRev();
+  let r = rev();
+  r.day = null, startDay(r, day()), save(), revision(), toast("Here is your next batch");
 }
 var undoPlan = () => grp(el("div", { className: "sv" }, el("span", { className: "nm", textContent: "Plan deleted" }), el("button", { className: "undo", textContent: "Undo", onclick: () => {
   db.rev?.set ? db.plans = [...db.plans || [], oldPlan] : db.rev = oldPlan, oldPlan = null, save(), revision();
@@ -2554,7 +2721,7 @@ function revStep(dir) {
   }
 }
 function revReview(r) {
-  seeIt(), RV.pile === "new" && !r.stopped && ((rev().day.said ??= {})[pg1()] = 1, save()), dock(verdict(r, r.stopped ? "You stopped early." : r.clean && !r.maybe.size ? "" : r.miss.size ? "Tap a red word to see what was heard." : "Tap an orange word if you said it right."), revBar()), RV.fix && !r.stopped && goodPop();
+  seeIt(), RV.slips = { p: pg1(), m: slipMap(r) }, RV.pile === "new" && !r.stopped && ((rev().day.said ??= {})[pg1()] = 1, save()), dock(verdict(r, r.stopped ? "You stopped early." : r.clean && !r.maybe.size ? "" : r.miss.size ? "Tap a red word to see what was heard." : "Tap an orange word if you said it right."), revBar()), RV.fix && !r.stopped && goodPop();
 }
 function pop(title, small, ...kids) {
   let b = $("pop");
@@ -2872,7 +3039,7 @@ async function newest() {
     asked = Date.now();
     try {
       let { v } = await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json();
-      if (!v || +v <= 60) return;
+      if (!v || +v <= 61) return;
       let free = () => resting() && !playing && !picked && $("golist").hidden && $("veil").hidden && $("tour").hidden && !dropFor;
       if (!free() || sessionStorage.getItem("went") === v) return;
       sessionStorage.setItem("went", v), await fetch(location.pathname, { cache: "reload" }), free() && location.reload();
