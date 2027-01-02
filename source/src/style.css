@@ -290,3 +290,6 @@ html,body{overscroll-behavior:none}
 
 /* plan card: Start and Change can't be mixed up */
 .grp.plan .nm{padding:14px!important;cursor:pointer}.pln{display:flex;justify-content:space-between;align-items:center;gap:12px}.pln>span{min-width:0}.pln strong{padding:0!important}.grp.plan .pln span{font-size:inherit;font-weight:400}.pgo{flex:none;display:flex;align-items:center;gap:7px;height:46px;padding:0 15px 0 17px;border-radius:12px;background:var(--hl);color:var(--hlt);font-weight:600;font-size:16px}.pgo svg{width:18px;height:18px}.low{margin-top:10px}.low .pp3{margin:0!important}.grp.plan .low .tm{margin-top:2px}.pch{flex:none;display:flex;align-items:center;gap:6px;height:40px;padding:0 14px;border:1px solid var(--edge);border-radius:20px;color:var(--act);font-size:14.5px;font-weight:500}.pch svg{width:17px;height:17px}
+
+.more #dock,.more #bMenu,.more #tHide{visibility:hidden!important}.more #sheet{bottom:max(env(safe-area-inset-bottom),10px)}#sheet .duo{grid-template-columns:1fr 1fr!important}#sheet .duo button{min-height:50px!important;font-weight:600;font-size:16px}#mnext{color:var(--act)!important;font-weight:500!important}
+#sheet .duo .fill{background:var(--hl)!important;color:var(--hlt)!important;border-color:var(--hl)!important}

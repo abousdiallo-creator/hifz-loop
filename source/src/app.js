@@ -2,7 +2,7 @@ import { loadData, rangeWords, pageRange, pageOf, flat, pageWord, juz, lines, wo
 import { db, save, day, logRound, logFirst, forget } from "./store.js";
 import { ib, face, svg } from "./icons.js";
 import { Round, bare, VOWEL } from "./round.js";
-import { sizeOf, lesson, knownPages, recentPages, oldPages, daysAround, startDay, refreshDay, check, remark, canAdd, addMore, pass, tomorrow } from "./plan.js";
+import { sizeOf, passTo, lesson, knownPages, recentPages, oldPages, daysAround, startDay, refreshDay, check, remark, canAdd, addMore, pass, tomorrow } from "./plan.js";
 
 const $ = (i) => document.getElementById(i), P = db.prefs, audio = $("audio");
 const RECITERS = [["Husary_64kbps", "Al-Husary (slow, clear)"], ["Husary_Muallim_128kbps", "Al-Husary, teaching style"], ["Minshawy_Murattal_128kbps", "Al-Minshawi"], ["Alafasy_128kbps", "Mishary Alafasy"], ["Abdul_Basit_Murattal_64kbps", "Abdul Basit"]];
@@ -966,7 +966,7 @@ function pick(t, fresh) {
   const wordsIn = (x) => [...x.querySelectorAll(".w,.o")]; let sp = t.closest(".w,.o"); if (!sp) return;
   const side = sp.closest(".nb"); if (side) { const k = wordsIn(side).indexOf(sp); if (playing) stopAudio(); rollTo(+side.dataset.p, 0); sp = wordsIn(inUse())[k]; } // on the page above or below
   const w = flat[pageWord[P.page - 1] + wordsIn(inUse()).indexOf(sp)]; if (!w) return; stopAudio(); shutDrop(); if (aiming) { aim(false); return partStart({ from: ayahOf(w), to: ayahOf(w) }); }
-  const k = flat[wordAt(w.s, w.a)]; picked = !picked || fresh ? { a: k, b: k } : akey(k) < akey(picked.a) ? { a: k, b: picked.b } : { a: picked.a, b: k }; fetchAhead(url(picked.a.s, picked.a.a)); drawPick();
+  const k = flat[wordAt(w.s, w.a)]; if (MORE) { if (akey(k) < akey(MORE.a)) return toast("Your lesson starts at ayah " + MORE.a.a); picked = { a: MORE.a, b: k }; return drawPick(); } picked = !picked || fresh ? { a: k, b: k } : akey(k) < akey(picked.a) ? { a: k, b: picked.b } : { a: picked.a, b: k }; fetchAhead(url(picked.a.s, picked.a.a)); drawPick();
   const d = $("sheet").getBoundingClientRect().top - 12, y = sp.getBoundingClientRect(); if (y.bottom > d && sp.isConnected) scrollBy({ top: y.bottom - d, behavior: calm.matches ? "instant" : "smooth" }); // the card never covers what they just touched
 }
 /** The picked ayahs are marked on every page, and the card says what you can do with them. */
@@ -977,6 +977,7 @@ function drawPick() {
     const L = ln.getBoundingClientRect(), r = [...ln.children].filter((x) => on.has(x) || (x.classList.contains("n") && on.has(x.previousElementSibling))).map((x) => x.getBoundingClientRect()); ln.classList.toggle("sel", r.length > 0); if (!r.length) continue;
     ln.style.setProperty("--a", ((Math.min(...r.map((x) => x.left)) - L.left) / L.width * 100).toFixed(2) + "%"); ln.style.setProperty("--b", ((L.right - Math.max(...r.map((x) => x.right))) / L.width * 100).toFixed(2) + "%");
   }
+  if (MORE) { const n = flat[wordAt(b.s, b.a) + groupLen(b)]; sh.replaceChildren(el("div", { className: "dh" }, el("span", {}, "You finished " + rangeName(r), el("small", { textContent: "Tap the last ayah you finished" }), el("small", { id: "mnext", textContent: n ? "Next lesson starts at " + (n.s !== b.s ? names[n.s - 1][0] + " " : "ayah ") + n.a : "That is the end of the mushaf" }))), el("div", { className: "acts duo" }, btn2("Back", () => moreEnd(false)), btn2("Save", () => moreEnd(true), 1))); sh.hidden = false; document.body.classList.add("picking"); return; }
   sh.replaceChildren(el("div", { className: "dh" }, el("span", {}, rangeName(r), el("small", { textContent: "Tap another ayah to " + (one ? "select a range" : "change it") })), el("button", { className: "x", ariaLabel: "Close", textContent: "✕", onclick: shutPick })),
     el("div", { className: "acts" }, tile("hear", "Listen", one ? "from here on" : "only these", () => listen(), "pickhear"),
       tile("parts", "Parts", "learn in pieces", () => { shutPick(); partStart(r); }, "pickparts"), tile("focus", "Focus", one ? "stay on this" : "stay on these", () => setFocus(r), "pickfocus")));
@@ -1070,11 +1071,11 @@ function today(p) {
   return [[n, p.day.newDone ? n : 0], ...["recent", "old"].map((k) => { const d = p.day[k], l = d.list.length; return [l, d.state === "go" ? d.list.filter((x) => d.seen[x]).length : l - d.list.filter((x) => d.marks[x] && !d.fixed[x]).length, d.state]; })];
 }
 const listOf = (k) => k === "new" ? (rev().page && !rev().paused ? lesson(rev()).map((x) => x.p) : []) : rev().day[k].list, doneWith = (k) => k === "new" ? rev().day.newDone || !listOf("new").length : rev().day[k].state === "done" || !listOf(k).length;
-const pg1 = () => listOf(RV.pile)[RV.i], halfOf = (h) => h ? (h === 2 ? ", bottom half" : ", top half") : "";
+const pg1 = () => listOf(RV.pile)[RV.i], halfOf = (x) => x?.c ? ", from ayah " + x.c.a : x?.h ? (x.h === 2 ? ", bottom half" : ", top half") : "";
 /** "Page 106, top half", "Pages 106 and 107", "Page 106 and the top half of 107" */
 function lessonName(l) {
-  if (l.length < 2) return "Page " + l[0].p + halfOf(l[0].h); if (!l.some((x) => x.h)) return "Pages " + runs(l.map((x) => x.p)).replace(", ", " and ");
-  const one = (x, i) => x.h ? (i ? "the " : "The ") + (x.h === 2 ? "bottom" : "top") + " half of " + x.p : (i ? "page " : "Page ") + x.p; return l.map(one).join(" and ");
+  if (l.length < 2) return "Page " + l[0].p + halfOf(l[0]); if (!l.some((x) => x.h || x.c)) return "Pages " + runs(l.map((x) => x.p)).replace(", ", " and ");
+  const one = (x, i) => x.c ? (i ? "page " : "Page ") + x.p + " from ayah " + x.c.a : x.h ? (i ? "the " : "The ") + (x.h === 2 ? "bottom" : "top") + " half of " + x.p : (i ? "page " : "Page ") + x.p; return l.map(one).join(" and ");
 }
 const newName = () => lessonName(lesson(rev()));
 /** Revision opens on what there is to do today. The first time it says what it is. */
@@ -1119,13 +1120,19 @@ function knownPart(p, r) {
 }
 /** The ayahs of a page, or of the half being learned: cut at the ayah closest to the middle. */
 function revRange(p) {
-  const r = pageRange(p); const h = lesson(rev()).find((x) => x.p === p)?.h; if (RV.pile !== "new" && h === undefined) return knownPart(p, r); if (!h) return r; const a = pageWord[p - 1], z = pageWord[p] ?? flat.length, mid = (a + z) / 2; let cut1 = null;
-  for (let i = a; i < z - 1; i++) if (flat[i].end && (cut1 === null || Math.abs(i + 1 - mid) < Math.abs(cut1 + 1 - mid))) cut1 = i; if (cut1 === null) return r;
-  return h === 2 ? { from: ayahOf(flat[cut1 + 1]), to: r.to } : { from: r.from, to: ayahOf(flat[cut1]) };
+  const r = pageRange(p), x = lesson(rev()).find((y) => y.p === p); if (RV.pile !== "new" && !x) return knownPart(p, r); if (!x) return r; const c = halfCut(p), half = !x.h || c === null ? r : x.h === 2 ? { from: ayahOf(flat[c + 1]), to: r.to } : { from: r.from, to: ayahOf(flat[c]) };
+  return x.c && wordAt(x.c.s, x.c.a) > wordAt(half.from.surah, half.from.ayah) && wordAt(x.c.s, x.c.a) <= wordAt(half.to.surah, half.to.ayah) ? { from: { surah: x.c.s, ayah: x.c.a }, to: half.to } : half;
+}
+/** The last word of the top half: the ayah that ends nearest to the middle. null when the page is one ayah. */
+function halfCut(p) { const a = pageWord[p - 1], z = pageWord[p] ?? flat.length, mid = (a + z) / 2; let c = null; for (let i = a; i < z - 1; i++) if (flat[i].end && (c === null || Math.abs(i + 1 - mid) < Math.abs(c + 1 - mid))) c = i; return c; }
+/** Where a lesson that starts at this ayah sits: the page, the half, and the ayah itself when it is not the first one there. A last bit of the top half that is too small goes with the bottom half. */
+function placeAt(s, a) {
+  const page = pageOf(s, a), i = wordAt(s, a), from = pageWord[page - 1], z = pageWord[page] ?? flat.length, c = halfCut(page); if (i <= from) return { page, part: 1, cut: null };
+  const part = c !== null && (i > c || c + 1 - i < (z - from) * .2) ? 2 : 1; return { page, part, cut: c !== null && i === c + 1 ? null : { s, a } };
 }
 function showRev(i, look = false) { RV.i = i; RV.look = look; RV.cover = null; shutPop(); shutDrop(); const p = pg1(), r = revRange(p); P.page = p; P.focus = { from: r.from, to: r.to, name: "Page " + p, repeat: false, by: "page" }; clean(false); home(); }
 /** Where they are, for the name on top and the small line on the page. */
-function whereRev() { if (RV.over) return ["All done", "Revision"]; const l = listOf(RV.pile); return RV.pile === "new" ? ["Page " + pg1() + halfOf(lesson(rev())[RV.i]?.h), "Revision · New" + (l.length > 1 ? ", " + (RV.i + 1) + " of " + l.length : "")] : ["Page " + pg1(), "Revision · " + TITLE[RV.pile] + ", " + (RV.i + 1) + " of " + l.length]; }
+function whereRev() { if (RV.over) return ["All done", "Revision"]; const l = listOf(RV.pile); return RV.pile === "new" ? ["Page " + pg1() + halfOf(lesson(rev())[RV.i]), "Revision · New" + (l.length > 1 ? ", " + (RV.i + 1) + " of " + l.length : "")] : ["Page " + pg1(), "Revision · " + TITLE[RV.pile] + ", " + (RV.i + 1) + " of " + l.length]; }
 const ROW = el("div", { id: "rbar" });
 function pilesDrop() { paintRow(); drop(NAV.mid, 600, ROW); ROW.querySelector(".now")?.scrollIntoView({ inline: "center", block: "nearest" }); }
 /** The piles, under the name: the one they are on is open, finished ones are a check mark. */
@@ -1133,7 +1140,7 @@ function paintRow() {
   const d = rev().day, chip = (p, cls, text = p, fn) => el("button", { className: cls, textContent: text, onclick: fn }), tick = () => { const s = el("span", { className: "d" }); s.innerHTML = svg("ok"); return s; };
   const box = (k) => {
     const on = RV.pile === k && !RV.over, list = listOf(k), q = el("div", { className: "q" });
-    if (k === "new") { if (rev().paused) q.append(el("span", { textContent: "Paused" })); else if (on) q.append(...lesson(rev()).map((x, i, l) => chip(0, i === RV.i ? "now" : "", l.length > 1 ? x.p : "Page " + x.p + halfOf(x.h), () => showRev(i)))); else q.append(d.newDone ? tick() : el("span", { textContent: lesson(rev()).length > 1 ? lesson(rev()).length : rev().page })); }
+    if (k === "new") { if (rev().paused) q.append(el("span", { textContent: "Paused" })); else if (on) q.append(...lesson(rev()).map((x, i, l) => chip(0, i === RV.i ? "now" : "", l.length > 1 ? x.p : "Page " + x.p + halfOf(x), () => showRev(i)))); else q.append(d.newDone ? tick() : el("span", { textContent: lesson(rev()).length > 1 ? lesson(rev()).length : rev().page })); }
     else if (on) q.append(...list.map((p, i) => chip(p, (i === RV.i ? "now" : d[k].marks[p] && !d[k].fixed[p] ? "r" : d[k].seen[p] || d[k].state !== "go" ? "d" : "") + (d[k].marks[p] ? " bad" : ""), p, () => { RV.fix = null; showRev(i); if (d[k].state !== "go" && !d[k].fresh.includes(p)) markPop(k, p); })));
     else q.append(doneWith(k) ? tick() : el("span", { textContent: list.length }));
     const b = el("div", { className: "pile" + (on ? " wide1" : ""), role: on ? "group" : "button", ariaLabel: TITLE[k] }, TITLE[k], q); if (!on) b.onclick = () => { shutDrop(); k === "new" && rev().paused ? unpausePop() : openPile(k); }; return b;
@@ -1166,7 +1173,18 @@ function pop(title, small, ...kids) { const b = $("pop"); b.replaceChildren(el("
 function shutPop() { $("pop").hidden = true; }
 const btn2 = (label, fn, fill, id) => el("button", { className: fill ? "fill" : "", textContent: label, onclick: fn, id: id || "" }), two = (...b) => el("div", { className: "b2" }, ...b);
 function readyPop() { const end = (yes) => { rev().ready = yes ? day() : null; joinRecent(); rev().day.newDone = true; save(); nextPile(); }; pop("Ready for class?", newName(), two(btn2("Yes", () => end(true), 1), btn2("Not yet", () => end(false)))); }
-function passPop() { pop("Did your teacher pass it?", newName(), two(btn2("Passed", () => { pass(rev()); save(); if (!rev().page) return nextPile(); openPile("new"); toast("Next lesson: " + newName()); }, 1), btn2("Not yet", () => { rev().ready = null; save(); shutPop(); }))); }
+function passPop() { pop("Did your teacher pass it?", newName(), two(btn2("Not yet", () => { rev().ready = null; save(); shutPop(); }), btn2("Passed", () => { pass(rev()); save(); if (!rev().page) return nextPile(); openPile("new"); toast("Next lesson: " + newName()); }, 1)), btn2("I did more", moreStart)); }
+/** They did more than the lesson: on the open mushaf they tap the last ayah they finished. */
+let MORE = null;
+function moreStart() {
+  const l = lesson(rev()), a = revRange(l[0].p).from, z = revRange(l.at(-1).p).to, first = flat[wordAt(a.surah, a.ayah)], last = flat[wordAt(z.surah, z.ayah)]; shutPop(); leaveRev();
+  MORE = { a: first, was: { page: P.page, focus: P.focus || null, hide: P.hide } }; P.focus = null; P.hide = "0"; document.body.classList.add("more"); P.page = pageOf(last.s, last.a); picked = { a: first, b: last }; home();
+}
+function moreEnd(yes) {
+  const b = picked.b, n = flat[wordAt(b.s, b.a) + groupLen(b)]; Object.assign(P, MORE.was); MORE = null; document.body.classList.remove("more"); shutPick(); if (yes) { passTo(rev(), n ? placeAt(n.s, n.a) : null); save(); } home(); enterRev(); if (yes) toast(rev().page ? "Next lesson: " + newName() : "You finished the last page");
+}
+/** How many words this ayah has. */
+const groupLen = (w) => { let i = wordAt(w.s, w.a), n = 1; while (!flat[i++].end) n++; return n; };
 function checkPop() {
   const k = RV.pile, d = rev().day[k]; pop("How did these go?", "Tap any page that needs work", el("div", { className: "g" }, ...d.list.map((p) => { const b = el("button", { className: d.marks[p] ? "k" : "", textContent: p, ariaPressed: String(!!d.marks[p]), onclick: () => { if (d.marks[p]) delete d.marks[p]; else { d.marks[p] = 1; delete d.fixed[p]; } b.className = d.marks[p] ? "k" : ""; b.setAttribute("aria-pressed", !!d.marks[p]); save(); } }); return b; })),
     btn2("Done", () => { check(rev(), k); save(); if (k === "old" && rev().stuck >= 3 && rev().page && !rev().paused) return pausePop(); fixNext(); }, 1, "checked"));
@@ -1207,7 +1225,7 @@ function surahList(row, only) {
 const blank = () => ({ page: P.page, size: 1, sur: {}, juz: [], pgs: [], learned: [], recent: 5, old: 3, at: 0, last: 0, name: plans().length ? "Plan " + (plans().length + 1) : "My hifz" });
 function setup(step, D) {
   shutDrop(); shutPick(); stopAudio(); const r = rev(), box = $("golist"), home1 = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-  const all1 = step === "all", fromPlan = () => ({ edit: true, name: planName(r), page: r.page, size: sizeOf(r), ...unticked(r.known), learned: [...(r.learned || [])], recent: r.recent, old: r.old, at: r.at, last: r.last, was: r.page, part: r.part }); D ??= r?.set ? fromPlan() : blank();
+  const all1 = step === "all", fromPlan = () => ({ edit: true, name: planName(r), page: r.page, size: sizeOf(r), ...unticked(r.known), learned: [...(r.learned || [])], recent: r.recent, old: r.old, at: r.at, last: r.last, was: r.page, ...(r.cut ? { s: r.cut.s, a: r.cut.a } : r.page && r.part === 2 && halfCut(r.page) !== null ? (({ surah, ayah }) => ({ s: surah, a: ayah }))(ayahOf(flat[halfCut(r.page) + 1])) : {}) }); D ??= r?.set ? fromPlan() : blank();
   const tabs = (opts, now, fn) => el("div", { className: "tabs" }, ...opts.map(([k, t]) => el("button", { className: k === now ? "on" : "", textContent: t, onclick: () => fn(k) }))), ask1 = (t, small) => el("div", { className: "aq", textContent: t }, ...(small ? [el("small", { textContent: small })] : []));
   const chips = (label, opts, now, fn, cols = opts.length) => { const c = el("div", { className: "chs", role: "group", ariaLabel: label }, ...opts.map(([v, t, small]) => el("button", { className: v === now ? "on" : "", ariaPressed: String(v === now), ariaLabel: small || t, textContent: t, onclick: () => fn(v) }, ...(small ? [el("small", { textContent: small })] : [])))); c.style.gridTemplateColumns = `repeat(${cols},1fr)`; return c; };
   const go = (t, fn, off) => el("button", { className: "big", id: "sgo", textContent: t, onclick: fn, disabled: !!off }), sum = el("div", { className: "sum" });
@@ -1266,13 +1284,13 @@ function setup(step, D) {
   // Typing only redraws what is under the numbers, so the keyboard stays and Save is never pulled away from under a finger.
   const first = el("div"), plan = el("div", { className: "pl" }); redo = () => {
     const all = knownPages(tmp()); if (!D.page && !all.includes(D.last)) D.last = all.at(-1); const olds = oldPages(tmp()), rec = recentPages(tmp()); if (!olds.includes(D.at)) D.at = olds.find((p) => p >= D.at) ?? olds[0] ?? 0;
-    const pick = () => pickOne("Start from which surah?", (s) => { D.at = inS(olds, s)[0]; setup(step, D); }, surahsOf(olds)), les = D.page ? lesson({ ...tmp(), part: r?.set && D.edit && D.page === r.page && D.size === sizeOf(r) ? r.part : 1 }) : [], daily = les.length + rec.length + Math.min(D.old, olds.length);
+    const pick = () => pickOne("Start from which surah?", (s) => { D.at = inS(olds, s)[0]; setup(step, D); }, surahsOf(olds)), les = D.page ? lesson({ ...tmp(), ...placeAt(D.s, D.a) }) : [], daily = les.length + rec.length + Math.min(D.old, olds.length);
     first.replaceChildren(...(D.page ? [] : all.length ? [row("Last one you learned", "plast", nameAt(D.last), () => pickOne("Last surah you learned?", (s) => { D.last = inS(all, s).at(-1); setup(step, D); }, surahsOf(all)))] : []), ...(!olds.length ? [] : all1 ? [ask1("Old pages start from"), row("Page " + D.at, "pold", names[onPage(D.at)[0] - 1][0], pick)] : [ask1("Start the old pages from"), chips("Start the old pages from", [[1, "First page"], [2, D.at === olds[0] ? "Pick a surah" : nameAt(D.at)]], D.at === olds[0] ? 1 : 2, (v) => { if (v === 1) { D.at = olds[0]; return redo(); } pick(); })]));
     plan.replaceChildren(...[D.page ? "New: " + lessonName(les).replace(/^P/, "p") : "", rec.length ? "Recent: " + (rec.length > 1 ? "pages " : "page ") + runs(rec) : D.recent ? "Recent: none yet" : "", olds.length ? plural(daily, "page") + " a day, all old pages in " + plural(Math.ceil(olds.length / D.old), "day") : plural(daily, "page") + " a day, no old pages yet"].filter(Boolean).map((t) => el("div", { textContent: t }))); const b = $("sgo"); if (b && (all1 || step === 3)) b.disabled = !D.page && !all.length;
   };
   const done = () => {
     let n = D.edit ? db.rev : null; if (!n) { const no = Math.max(0, ...plans().map((p) => p.no || 0)) + 1; n = { need: [], stuck: 0, same: "", ready: null, paused: false, day: null, no }; if (RV) leaveRev(); putBack(); if (db.rev?.set) db.plans = [db.rev, ...(db.plans || [])]; db.rev = n; }
-    if (n.page !== D.page) Object.assign(n, { part: 1, ready: null, paused: false }); if (n.day && n.page !== D.page) n.day.newDone = false; if (n.set && sizeOf(n) !== D.size) n.part = 1;
+    const to = D.page ? placeAt(D.s, D.a) : { part: 1, cut: null }; if (n.page !== D.page) Object.assign(n, { ready: null, paused: false }); if (n.day && n.page !== D.page) n.day.newDone = false; Object.assign(n, { part: to.part, cut: to.cut });
     Object.assign(n, { set: true, name: D.name.trim() || "My hifz", page: D.page, start: tmp().start, size: D.size, half: D.size === .5, known: ticked(D), learned: D.learned, recent: D.recent, old: D.old, at: D.at, last: D.last }); if (n.day?.date === day()) refreshDay(n); oldPlan = null; save(); if (RV && D.edit) leaveRev(); revision();
   };
   if (all1) {

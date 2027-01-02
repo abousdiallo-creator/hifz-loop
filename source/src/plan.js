@@ -5,8 +5,9 @@ const uniq = (a) => [...new Set(a)].sort((x, y) => x - y);
 export const sizeOf = (rev) => rev.size ?? (rev.half ? .5 : 1);
 /** Today's lesson from where they are: [{ p, h }], h is 1 for the top half, 2 for the bottom half, 0 for the whole page. */
 function walk(rev) {
-  const all = new Set(knownPages(rev)), size = sizeOf(rev), out = []; let n = size * 2, p = rev.page, h = size % 1 ? rev.part || 1 : 1; const on = () => { h = 1; p++; while (all.has(p)) p++; };
+  const all = new Set(knownPages(rev)), size = sizeOf(rev), out = []; let n = size * 2, p = rev.page, h = rev.part || 1; const on = () => { h = 1; p++; while (all.has(p)) p++; };
   while (n > 0 && p && p <= 604) { if (h === 1 && n > 1) { out.push({ p, h: 0 }); n -= 2; on(); } else { out.push({ p, h }); n--; if (h === 1) h = 2; else on(); } }
+  if (out.length && rev.cut) out[0].c = rev.cut; // mid-page: this lesson starts at that ayah
   return { out, p: p <= 604 ? p : null, h };
 }
 export const lesson = (rev) => rev.page ? walk(rev).out : [];
@@ -48,8 +49,13 @@ export const canAdd = (rev) => fromBookmark(rev, 1, [...rev.day.old.list, ...rev
 export function addMore(rev) { const p = rev.day.old, more = fromBookmark(rev, rev.old, [...p.list, ...rev.need]); p.list.push(...more); p.fresh = more; p.state = "go"; return more[0]; }
 /** The teacher passed it: the pages that are finished join the recent ones, and the next lesson starts where this one stopped. */
 export function pass(rev) {
-  rev.ready = null; rev.day.newDone = false; const { out, p, h } = walk(rev), done = out.filter((x) => x.h !== 1).map((x) => x.p); rev.part = h; if (!done.length) return;
+  rev.ready = null; rev.day.newDone = false; const { out, p, h } = walk(rev), done = out.filter((x) => x.h !== 1).map((x) => x.p); rev.part = h; rev.cut = null; if (!done.length) return;
   rev.learned = uniq([...(rev.learned || []), ...recentPages(rev), ...done]); rev.last = done.at(-1); rev.page = p; refreshDay(rev);
+}
+/** They did more than the lesson: to = { page, part, cut } is where the next one starts, or null after the last page. Every page before it is learned. */
+export function passTo(rev, to) {
+  const done = [], all = new Set(knownPages(rev)); for (let p = rev.page; p < (to ? to.page : 605); p++) if (!all.has(p)) done.push(p); let p = to?.page ?? null; if (p && !to.cut) while (all.has(p)) p++;
+  if (done.length) { rev.learned = uniq([...(rev.learned || []), ...recentPages(rev), ...done]); rev.last = done.at(-1); } Object.assign(rev, { ready: null, page: p && p <= 604 ? p : null, part: to?.part || 1, cut: to?.cut || null }); rev.day.newDone = false; refreshDay(rev);
 }
 /** -> [pages that come back first, the ones after them] */
 export function tomorrow(rev) { const { list, fresh } = drawOld(rev); return [list.slice(0, list.length - fresh.length), fresh]; }
