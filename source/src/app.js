@@ -1149,7 +1149,8 @@ function paintRow() {
 }
 /** The bottom row: the arrow to the next pile, Recite, and the way back to the mushaf. New also has Listen and Parts. A swipe turns the pages. */
 function revBar() {
-  paintRow(); NAV.next.disabled = false; NAV.prev.disabled = RV.i <= 0; const to = RV.over ? null : stageAfter(), done = ib(to ? "right" : "ok", to ? TITLE[to] : "Done", revDone, { id: "rdone", className: "main" }), say = ib("mic", "Recite", revStart, { id: "recite" }), mushaf = ib("x", "Exit", leaveRev, { id: "back1" }); if (RV.pile !== "new") return bi(mushaf, say, done);
+  paintRow(); NAV.next.disabled = false; NAV.prev.disabled = RV.i <= 0; const to = RV.over ? null : stageAfter(), done = ib(to ? "right" : "ok", to ? TITLE[to] : "Done", revDone, { id: "rdone", className: "main" }), say = ib("mic", "Recite", revStart, { id: "recite" }), mushaf = ib("x", "Exit", leaveRev, { id: "back1" }); const prev = PILES.slice(0, PILES.indexOf(RV.pile)).reverse().find((k) => listOf(k).length); // back to the pile before, whatever was done there stays done
+  if (RV.pile !== "new") return bi(mushaf, ...(prev ? [ib("left", TITLE[prev], () => { if (!busy()) openPile(prev, 0); }, { id: "rback" })] : []), say, done);
   return bi(mushaf, listenBtn(), ib("parts", "Parts", partsPick, { id: "rparts" }), say, done); // in the order they are used: hear it, take it in pieces, say it all
 }
 /** The pile that comes after this one, or nothing when this is the last one left. */
