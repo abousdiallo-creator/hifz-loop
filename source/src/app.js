@@ -474,7 +474,7 @@ async function getReady(me) {
   } catch (e) { clearInterval(tell); if (S === me) { home(); micFail(e); } return false; }
   clearInterval(tell);
   if (S !== me) return false;
-  me.mic.onCut = cutOff; awake(); if (P.heard !== 1) { P.heard = 1; save(); }
+  if (me.mic) me.mic.onCut = cutOff; awake(); if (P.heard !== 1) { P.heard = 1; save(); }
   return true;
 }
 function micFail(e) {
@@ -600,10 +600,10 @@ let usedAt = Date.now(), asking = false;
 function awake() { usedAt = Date.now(); if (document.hidden || asking || (lock && !lock.released)) return; asking = true; navigator.wakeLock?.request("screen").then((l) => { asking = false; lock = l; }, () => { asking = false; }); if (!navigator.wakeLock) asking = false; }
 for (const k of ["pointerdown", "pointerup", "keydown", "scroll"]) addEventListener(k, () => { if (Date.now() - usedAt > 1000 || !lock || lock.released) awake(); }, { passive: true, capture: true }); document.addEventListener("visibilitychange", () => { if (!document.hidden) awake(); });
 setInterval(() => { if (playing && !playing.held || S?.mic) awake(); else if (Date.now() - usedAt > 90000) { lock?.release?.().catch(() => {}); lock = null; } }, 5000);
-function closeMic() { S.mic?.close(); S.mic = null; }
+let micOff = 0; function closeMic() { if (S.mic) micOff = Date.now(); S.mic?.close(); S.mic = null; }
 async function again(then = newRound) {
   shutSlip(); if (!S) return; const me = S;
-  if (S.input === "mic" && !S.mic) { try { S.mic = L.openMic(P.mic); await S.mic.ready; } catch (e) { home(); return micFail(e); } if (S !== me) return; }
+  if (S.input === "mic" && !S.mic) { try { S.mic = L.openMic(P.mic); S.mic.onCut = cutOff; await S.mic.ready; } catch (e) { home(); return micFail(e); } if (S !== me) return; }
   then();
 }
 const sum = (r) => { const p = []; if (r.miss.size) p.push(plural(r.miss.size, "red word")); if (r.hints.size) p.push(plural(r.hints.size, "hint")); if (r.maybe.size) p.push(plural(r.maybe.size, "maybe")); if (nFixed(r)) p.push(nFixed(r) + " fixed"); return p.join(", ") || "No mistakes caught"; };
@@ -702,7 +702,7 @@ function testCard() {
 function keepTest(done) {
   const t = S?.test, k = t?.rec; if (!k) return; const uniq = [...new Set(t.qs)]; let i = t.i; const order = t.qs.map((q) => uniq.indexOf(q)), now = S.round?.graded ? spotOk(S.round) : null;
   if (!done && now !== null && i < order.length) { if (!now) order.push(order[i]); i++; } // stopped while looking at the answer: this one is over
-  Object.assign(k, { qs: uniq.map(({ key, given, ends, range, first }) => ({ key, given, ends, range, first })), order, i: done ? order.length : i, used: [...t.used].slice(-400) }); db.tests = [k, ...(db.tests || []).filter((x) => x !== k)]; save();
+  Object.assign(k, { qs: uniq.map(({ key, given, ends, range, first, tell }) => ({ key, given, ends, range, first, tell })), order, i: done ? order.length : i, used: [...t.used].slice(-400) }); db.tests = [k, ...(db.tests || []).filter((x) => x !== k)]; save();
 }
 function newTest() {
   if (playing) stopAudio(); shutPick();
@@ -720,18 +720,21 @@ function newTest() {
 function runs(a) { const o = []; for (const x of a) { const l = o.at(-1); if (l && l[1] === x - 1) l[1] = x; else o.push([x, x]); } return o.map(([x, y]) => x === y ? x : y === x + 1 ? x + ", " + y : x + " to " + y).join(", "); }
 const mix = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 /** Random spots, spread over the range. The words shown are enough to know which ayah it is. */
+/** How every ayah starts, its first 12 words without the vowels, going on into the next ayahs when it is short. */
+let opens; const openings = () => opens ??= (() => { const text = [], at = new Map(), plain = flat.map((w) => bare(w.text)); flat.forEach((w, i) => { if (i && !flat[i - 1].end) return; let z = i; while (z < i + 12 && flat[z]?.s === w.s) z++; at.set(w.s + ":" + w.a, text.length); text.push(plain.slice(i, z).join(" ") + " "); }); return { text, at }; })();
 function spots(words, n, used) {
-  const starts = []; words.forEach((w, i) => { if (w.w === 1) starts.push(i); }); const plain = words.map((w) => bare(w.text));
+  const starts = []; words.forEach((w, i) => { if (w.w === 1) starts.push(i); }); const all = openings();
   const make = (i, strict) => {
     let end = i; const tail = (k) => { while (k + 1 < words.length && words[k + 1].w !== 1) k++; return k; }; end = tail(i);
     // About 30 words: 2 or 3 ayahs, up to 6 when they are short, 1 when it is long. Never past the chosen part or into another surah.
     for (let n = 1; n < 6 && end - i < 29; n++) { const x = words[end + 1]; if (!x || x.s !== words[end].s || x.a !== words[end].a + 1) break; const to = tail(end + 1); if (to - i > 64 && end - i > 14) break; end = to; }
     const q = words.slice(i, end + 1), last = q.length - 1; if (q.length < 4) return null;
-    let g = Math.min(3, q.length - 3); const same = (g) => starts.some((o) => o !== i && plain.slice(o, o + g).join(" ") === plain.slice(i, i + g).join(" "));
-    while (same(g)) if (++g > Math.min(8, q.length - 3)) { if (strict) return null; g = Math.min(3, q.length - 3); break; }
+    // Enough words that only this place in the whole Quran starts that way ("Ya Bani Israel" alone fits many), and no more than that.
+    const me = all.at.get(q[0].s + ":" + q[0].a), line = all.text[me].split(" "), most = Math.min(12, q.length - 3); let g = Math.min(3, most), tell = false; const same = (g) => { const x = line.slice(0, g).join(" ") + " "; return all.text.some((t, o) => o !== me && t.startsWith(x)); };
+    while (same(g)) if (++g > most) { if (strict) return null; g = Math.min(3, most); tell = true; break; } // the same from start to end: the name of the place is shown instead
     // A very long ayah: stopping at a stop sign after about 40 words is enough.
     const at = wordAt(q[0].s, q[0].a); let cut = -1; if (q.length > 55) for (let k = g + 34; k < last - 5; k++) if (flat[at + k].stop) { cut = k; break; }
-    return { key: q[0].s + ":" + q[0].a, words: q, given: g, ends: cut > 0 ? [cut, last] : [last], range: { from: ayahOf(q[0]), to: ayahOf(q[last]) } };
+    return { key: q[0].s + ":" + q[0].a, words: q, given: g, ...(tell ? { tell } : {}), ends: cut > 0 ? [cut, last] : [last], range: { from: ayahOf(q[0]), to: ayahOf(q[last]) } };
   };
   const out = [];
   for (const strict of [true, false]) for (const old of [false, true]) {
@@ -747,28 +750,37 @@ async function startTest(rs, label, used = new Set(), rec) {
   const on = rec && rec.i < rec.order.length, per = rec?.per || P.per || 5, old = on && rec.qs.map((q) => ({ ...q, words: rangeWords(q.range) })), qs = on ? rec.order.map((k) => old[k]) : mix(rs.flatMap((r) => spots(rangeWords(r), per, used))); if (!qs.length) return ask("That's too short to test", "Pick a few more ayahs, or test the whole surah.", [["Close", null, 1]]);
   if (PREVIEW) return begin("mic"); let mic; try { mic = (await0()).openMic(P.mic); } catch (e) { return micFail(e); }
   qs.forEach((q) => used.add(q.key)); const i = on ? rec.i : 0; open("mic", qs[i].range); S.mic = mic; S.test = { rs, label, used, qs, i, over: false, rec: rec || (db.tests || []).find((t) => t.name === label && t.i >= t.order.length) || { name: label, rs, per } }; S.test.rec.per = per; keepTest();
+  if (P.lead !== "0") { const me = S; leadReady(qs[i]).then(() => leadReady(qs[i + 1])); mic.ready.then(() => { if (S === me && me.mic === mic) closeMic(); }, () => {}); } // the mic only asks for permission here. His voice is fetched while the listener wakes up.
   if (!(await getReady(S))) return; askSpot();
 }
-const testName = () => { const t = S.test, q = t.qs[t.i]; return t.label + ". " + (q.first === undefined ? "Spot " + (t.i + 1) + " of " + new Set(t.qs).size : "Once more") + ". Carry on from here"; };
+const testName = () => { const t = S.test, q = t.qs[t.i]; return t.label + ". " + (q.first === undefined ? "Spot " + (t.i + 1) + " of " + new Set(t.qs).size : "Once more") + (q.tell ? ". This is " + rangeName({ from: q.range.from, to: q.range.from }) : "") + ". Carry on from here"; };
 function askSpot() {
   const q = S.test.qs[S.test.i]; S.range = q.range; S.words = q.words; S.from = { words: q.words, off: 0, range: q.range, ends: q.ends, given: q.given };
   $("mushaf").classList.add("test"); draw(); scrollTo(0, 0); P.lead === "0" ? newRound() : lead();
+}
+/** The recordings he reads from: [surah, ayah, first word, last word]. */
+const leadRuns = (q) => { const o = []; for (const w of q.words.slice(0, q.given)) { const l = o.at(-1); if (l && l[0] === w.s && l[1] === w.a) l[3] = w.w - 1; else o.push([w.s, w.a, w.w - 1, w.w - 1]); } return o; };
+/** His voice for a spot, cut and ready before the spot shows. */
+async function leadReady(q) {
+  if (!q) return; const T = await times(); if (!T) return;
+  for (const [s, a, x, z] of leadRuns(q)) { const at = wordAt(s, a), [from, to] = edges(T, at, ayahWords(s, a).length, x, z); await (from || to !== Infinity ? clip(url(s, a), from, to) : fetchAhead(url(s, a))); }
 }
 /** The reciter reads the words that are shown, then it is the student's turn. No sound (offline): their turn right away. */
 async function lead() {
   const me = S, t = S.test, q = t.qs[t.i], i0 = t.i; clearInterval(S.timer); stopAudio(); closeMic(); S.round = S.view = null; chips(); spans.forEach((s, i) => { s.className = i < q.given ? "w" : "w hid"; }); follow(0, { base: 0 });
   const here = () => S === me && me.test === t && t.i === i0 && !t.over && !me.round, turn = () => { clearInterval(me.timer); stopAudio(); if (!here() || gone) return; gone = true; again(() => { if (here()) newRound(); }); }; let gone = false; // an iPhone plays nothing out loud while the mic is open, so it is off until their turn
-  status(testName()); live(run(el("p", { textContent: "The reciter starts. Then it's your turn." }), ib("mic", "My turn", turn, { id: "myturn" }), bigStop(endTest)));
+  const say = el("p", { textContent: "Getting his voice…" }), on = () => { if (!audio.src.startsWith("data:")) { say.textContent = "Listen. Then it's your turn."; audio.removeEventListener("playing", on); } }; audio.addEventListener("playing", on);
+  status(testName()); live(run(say, ib("mic", "My turn", turn, { id: "myturn" }), bigStop(endTest)));
   const ok = clock[P.reciter]?.now || await times(); if (!here()) return; if (!ok) return turn();
-  const list = []; for (let i = 0; i < q.given; i++) { const w = q.words[i], l = list.at(-1), id = w.s + ":" + w.a; if (l?.id === id) l[3] = w.w - 1; else list.push(Object.assign([url(w.s, w.a), groups.get(id), w.w - 1, w.w - 1], { id })); }
-  await new Promise((ok) => setTimeout(ok, 350)); if (!here() || gone) return; play(list); me.timer = setInterval(() => { if (!here()) return clearInterval(me.timer); if (!playing && !me.hold) turn(); }, 250);
+  const wait = 250 - (Date.now() - micOff); if (wait > 0) await new Promise((ok) => setTimeout(ok, wait)); if (!here() || gone) return; // an iPhone needs a moment after the mic closes
+  play(leadRuns(q).map(([s, a, x, z]) => [url(s, a), groups.get(s + ":" + a), x, z])); me.timer = setInterval(() => { if (!here()) return clearInterval(me.timer); if (!playing && !me.hold) turn(); }, 250); leadReady(t.qs[i0 + 1]);
 }
 const spotOk = (r) => r.clean && !r.stopped;
 function testReview(r) {
   $("mushaf").classList.remove("test"); r.graded = true; S.view = r; r.reveal(0, r.last); status(where(r.words[0])); if (r.miss.size) follow(Math.min(...r.miss.keys()));
   if (!spotOk(r)) return testPause();
   live(run(verdict(r, r.maybe.size ? "Tap an orange word if you said it right." : "Next spot coming up."), bigStop(endTest)));
-  const me = S; S.timer = setInterval(() => { if (me.hold) return; clearInterval(me.timer); if (S === me && !me.test.over) nextSpot(); }, r.maybe.size ? 5000 : 1800);
+  const me = S; if (P.lead !== "0") closeMic(); S.timer = setInterval(() => { if (me.hold) return; clearInterval(me.timer); if (S === me && !me.test.over) nextSpot(); }, r.maybe.size ? 5000 : 1800);
 }
 function testPause() {
   if (S.test.over) return testDone(); clearInterval(S.timer); stopAudio(); closeMic(); const r = S.round; keepRec(r); const ok = spotOk(r);
@@ -777,7 +789,7 @@ function testPause() {
 }
 /** Write down how this spot went. The first try is the one that counts for the score. */
 function noteSpot() { const t = S.test, q = t.qs[t.i], r = S.round; if (!q || !r?.graded) return true; const ok = spotOk(r); q.first ??= ok; return ok; }
-function nextSpot() { const t = S.test; stopAudio(); if (!noteSpot()) t.qs.push(t.qs[t.i]); t.i++; S.round = null; keepTest(); if (t.i >= t.qs.length) return endTest(true); again(askSpot); }
+function nextSpot() { const t = S.test; stopAudio(); if (!noteSpot()) t.qs.push(t.qs[t.i]); t.i++; S.round = null; keepTest(); if (t.i >= t.qs.length) return endTest(true); P.lead === "0" ? again(askSpot) : askSpot(); }
 function endTest(done) {
   const t = S.test; if (done !== true) noteSpot(); keepTest(done === true); clearInterval(S.timer); stopAudio(); if (S.mic) S.mic.onAudio = null; const old = S.session; S.session = null; S.round?.finish(); old?.dispose(); closeMic(); t.over = true;
   if (![...t.qs].some((q) => q.first !== undefined)) return home(); testDone();
@@ -899,17 +911,23 @@ function times(who = P.reciter) {
 /** list: [url, group of words, first word, last word]. The last two only for a part of an ayah. b: the button that turns into Stop. */
 /** A piece of an ayah as its own sound, with soft ends. The fade is in the sound itself, because an iPhone ignores audio.volume. Null if the recording can't be read. */
 const raw = new Map(), clips = new Map(); let noClip = false;
-async function clip(src, from, to) {
-  const key = src + "|" + from + "|" + to; if (clips.has(key)) return clips.get(key); if (noClip) return null;
+const making = new Map(), skips = new Map(); // skips: how much silence was left out at the start of a piece
+function clip(src, from, to) { const key = src + "|" + from + "|" + to; if (!making.has(key)) making.set(key, clip1(key, src, from, to).finally(() => making.delete(key))); return making.get(key); }
+/** From word x to word z of an ayah, in ms. */
+const edges = (T, at, n, x, z) => [x ? Math.max(T.to[at + x - 1], T.from[at + x] - 60) : 0, z !== undefined && z < n - 1 ? Math.min(T.to[at + z] + 140, Math.max(T.to[at + z], T.from[at + z + 1] - 20)) : Infinity];
+async function clip1(key, src, from, to) {
+  if (clips.has(key)) return clips.get(key); if (noClip) return null;
   try {
     if (!raw.has(src)) { const res = await fetch(src, { signal: AbortSignal.timeout(8000) }); if (!res.ok) return null; const d = await new OfflineAudioContext(1, 1, 22050).decodeAudioData(await res.arrayBuffer()); if (raw.size > 5) raw.delete(raw.keys().next().value); raw.set(src, d); }
-    const d = raw.get(src), R = d.sampleRate, s0 = Math.floor(from * R / 1000), out = d.getChannelData(0).slice(s0, to === Infinity ? undefined : Math.ceil(to * R / 1000)), n = out.length; if (!n) return null;
+    const d = raw.get(src), R = d.sampleRate, hush1 = from ? 0 : silence(d.getChannelData(0), R), s0 = Math.floor((from + hush1) * R / 1000), out = d.getChannelData(0).slice(s0, to === Infinity ? undefined : Math.ceil(to * R / 1000)), n = out.length; if (!n) return null;
     const soft = (ms, f) => { const k = Math.min(n >> 1, Math.round(ms * R / 1000)); for (let i = 0; i < k; i++) f(i, (1 - Math.cos(Math.PI * i / k)) / 2); };
-    if (from) soft(40, (i, v) => { out[i] *= v; }); if (to !== Infinity) soft(FADE, (i, v) => { out[n - 1 - i] *= v; });
-    const url = L.wav([Int16Array.from(out, (v) => Math.max(-1, Math.min(1, v)) * 32767)], R); if (clips.size > 11) { const [k, u] = clips.entries().next().value; clips.delete(k); URL.revokeObjectURL(u); } clips.set(key, url); return url;
+    if (s0) soft(40, (i, v) => { out[i] *= v; }); if (to !== Infinity) soft(FADE, (i, v) => { out[n - 1 - i] *= v; });
+    const url = L.wav([Int16Array.from(out, (v) => Math.max(-1, Math.min(1, v)) * 32767)], R); if (clips.size > 11) { const [k, u] = clips.entries().next().value; clips.delete(k); URL.revokeObjectURL(u); } clips.set(key, url); skips.set(url, hush1); return url;
   } catch (e) { if (e.name !== "TimeoutError") noClip = true; return null; }
 }
 const FADE = 220;
+/** The silence a recording opens with, in ms. A tenth of a second of it stays, so no letter is cut. */
+function silence(x, R) { const n = Math.round(R / 100), most = Math.min(x.length, R * 3); let top = 0; for (let i = 0; i < x.length; i += 7) top = Math.max(top, Math.abs(x[i])); for (let i = 0; i < most; i += n) { let p = 0; for (let k = i; k < i + n && k < most; k++) p = Math.max(p, Math.abs(x[k])); if (p > Math.max(.004, top * .03)) return Math.max(0, i / R * 1000 - 100); } return 0; }
 /** Ayahs fetched ahead of time, so the reciter starts at once and goes from one ayah to the next with no wait. */
 const ahead = new Map(); let started = false; audio.addEventListener("playing", () => { started = true; });
 /** Reads a recording bit by bit, so it is known how much is still missing. */
@@ -959,10 +977,10 @@ function play(list, b, done, each, full) {
     if (playing !== q) return; const turn = q.turn = (q.turn || 0) + 1; if (q.held) { q.after = () => go(hopped); return; } q.on = q.cut = false; audio.volume = 1; clearInterval(q.tick); q.g?.classList.remove("playing"); q.box?.classList.remove("say"); q.box = null; if (full === true && hopped !== true && i > 0 && REP.n) { if (REP.c < REP.n) { REP.c++; i--; list[i] = list[i].slice(0, 2); } else { REP.n = 0; REP.c = 1; } } if (i >= list.length) { stopAudio(true); done?.(); if (!playing) hush(); return; }
     const [src, g, a, z] = list[i]; each?.(i); i++; const next = list.slice(i, i + 2), more = () => { for (const x of next) if (x[2] === undefined) fetchAhead(x[0]); }; if (ahead.get(src)?.u) more(); else audio.addEventListener("playing", more, { once: true }); q.g = g; playerAt(); /* not loaded yet: this ayah gets the whole connection */ const T = () => clock[who]?.now, at = g?.at, n = g?.list.length;
     if (g && !T()) g.classList.add("playing"); if (g) keepInView(g.list[a ?? 0]);
-    const from = a ? Math.max(a ? T().to[at + a - 1] : 0, T().from[at + a] - 60) : 0, to = z !== undefined && z < n - 1 ? Math.min(T().to[at + z] + 140, Math.max(T().to[at + z], T().from[at + z + 1] - 20)) : Infinity;
+    const [from, to] = T() ? edges(T(), at, n, a, z) : [0, Infinity];
     audio.onloadedmetadata = audio.onseeked = null; let ready = !from, off = 0, u = null;
     if (g && (from || to !== Infinity)) { if (i === 1 && !noClip) { audio.onended = null; unlock(); } u = await clip(src, from, to); if (playing !== q || q.turn !== turn) return; }
-    if (u) { ready = true; off = from; q.src = null; audio.muted = false; audio.onended = () => { clearInterval(q.tick); q.box?.classList.remove("say"); setTimeout(() => q.turn === turn && go(), document.hidden ? 0 : 450); }; audio.src = u; }
+    if (u) { ready = true; off = from + (skips.get(u) || 0); q.src = null; audio.muted = false; audio.onended = () => { clearInterval(q.tick); q.box?.classList.remove("say"); setTimeout(() => q.turn === turn && go(), document.hidden ? 0 : 450); }; audio.src = u; }
     else {
       audio.onended = () => go(); const seek = () => { audio.onseeked = () => { audio.onseeked = null; audio.muted = false; ready = true; }; audio.currentTime = Math.max(0, from - off) / 1000; };
       audio.muted = !!from; if (q.src === src && audio.readyState >= 1) { off = q.off; if (from) seek(); else audio.currentTime = 0; } else {

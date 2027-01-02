@@ -1,6 +1,7 @@
-# To do (Abou's list)
+# To do next (Abou's list)
 
-All of it is built (version 61): khatma, bookmarks, mistake boxes, learning a new ayah (Parts ends with "All of it", from memory), quarters in the list, Mark today done.
+1. Test me: how many mistakes still count as a pass? Today: no red word and no hint. Orange words don't count against him. Ask Abou if he wants to allow 1 or 2.
+2. Abou tests on his iPhone: does the reciter in Test me start right away (version 64), does Listen keep playing in another app, does the screen stay on.
+3. Anything new Abou thinks of goes here.
 
-Waiting on Abou's iPhone tests: the reciter in Test me, Listen in the background, the screen staying on.
-Every new look: picture first, then his yes, then build.
+Every new look: picture first, then his yes, then build and put live. Bug fixes go straight in.

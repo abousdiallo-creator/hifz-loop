@@ -12,7 +12,7 @@ import {
   rangeName,
   rangeWords,
   wordAt
-} from "./chunk-EPI5YGXV.js";
+} from "./chunk-4E5JUZVU.js";
 
 // src/store.js
 var KEY = "hifzloop.v1", GAPS = [1, 1, 3, 7, 14, 30], db = { prefs: { page: 1, hide: "0", first: "0", reciter: "Husary_64kbps" }, ranges: {} };
@@ -1054,7 +1054,7 @@ function swipeDel(row, fn) {
     e.target.matches(".del:focus-visible") && put(-92, !0);
   });
 }
-var about = () => ask("About the app", "Version 63. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
+var about = () => ask("About the app", "Version 64. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
 function reciterMenu(at) {
   let names5 = () => RECITERS.map(([v, t]) => opt(t, v === P.reciter ? "\u2713" : "", () => {
     if (playing?.full) {
@@ -1249,7 +1249,7 @@ async function begin() {
     newRound();
   }
 }
-var L = null, lib = import("./listen-7FXNIO3V.js").then((m) => L = m, () => {
+var L = null, lib = import("./listen-RC54N5SL.js").then((m) => L = m, () => {
 }), await0 = () => {
   if (!L) throw new Error("loading");
   return L;
@@ -1267,7 +1267,7 @@ async function getReady(me) {
   } catch (e) {
     return clearInterval(tell), S === me && (home(), micFail(e)), !1;
   }
-  return clearInterval(tell), S !== me ? !1 : (me.mic.onCut = cutOff, awake(), P.heard !== 1 && (P.heard = 1, save()), !0);
+  return clearInterval(tell), S !== me ? !1 : (me.mic && (me.mic.onCut = cutOff), awake(), P.heard !== 1 && (P.heard = 1, save()), !0);
 }
 function micFail(e) {
   console.error(e);
@@ -1466,15 +1466,16 @@ setInterval(() => {
   playing && !playing.held || S?.mic ? awake() : Date.now() - usedAt > 9e4 && (lock?.release?.().catch(() => {
   }), lock = null);
 }, 5e3);
+var micOff = 0;
 function closeMic() {
-  S.mic?.close(), S.mic = null;
+  S.mic && (micOff = Date.now()), S.mic?.close(), S.mic = null;
 }
 async function again(then = newRound) {
   if (shutSlip(), !S) return;
   let me = S;
   if (S.input === "mic" && !S.mic) {
     try {
-      S.mic = L.openMic(P.mic), await S.mic.ready;
+      S.mic = L.openMic(P.mic), S.mic.onCut = cutOff, await S.mic.ready;
     } catch (e) {
       return home(), micFail(e);
     }
@@ -1635,7 +1636,7 @@ function keepTest(done) {
   let t = S?.test, k = t?.rec;
   if (!k) return;
   let uniq2 = [...new Set(t.qs)], i = t.i, order = t.qs.map((q) => uniq2.indexOf(q)), now = S.round?.graded ? spotOk(S.round) : null;
-  !done && now !== null && i < order.length && (now || order.push(order[i]), i++), Object.assign(k, { qs: uniq2.map(({ key, given, ends, range, first }) => ({ key, given, ends, range, first })), order, i: done ? order.length : i, used: [...t.used].slice(-400) }), db.tests = [k, ...(db.tests || []).filter((x) => x !== k)], save();
+  !done && now !== null && i < order.length && (now || order.push(order[i]), i++), Object.assign(k, { qs: uniq2.map(({ key, given, ends, range, first, tell }) => ({ key, given, ends, range, first, tell })), order, i: done ? order.length : i, used: [...t.used].slice(-400) }), db.tests = [k, ...(db.tests || []).filter((x) => x !== k)], save();
 }
 function newTest() {
   playing && stopAudio(), shutPick();
@@ -1670,13 +1671,21 @@ var mix = (a) => {
     [a[i], a[j]] = [a[j], a[i]];
   }
   return a;
-};
+}, opens, openings = () => opens ??= (() => {
+  let text = [], at = /* @__PURE__ */ new Map(), plain = flat.map((w) => bare(w.text));
+  return flat.forEach((w, i) => {
+    if (i && !flat[i - 1].end) return;
+    let z = i;
+    for (; z < i + 12 && flat[z]?.s === w.s; ) z++;
+    at.set(w.s + ":" + w.a, text.length), text.push(plain.slice(i, z).join(" ") + " ");
+  }), { text, at };
+})();
 function spots(words, n, used) {
   let starts = [];
   words.forEach((w, i) => {
     w.w === 1 && starts.push(i);
   });
-  let plain = words.map((w) => bare(w.text)), make = (i, strict) => {
+  let all = openings(), make = (i, strict) => {
     let end = i, tail = (k) => {
       for (; k + 1 < words.length && words[k + 1].w !== 1; ) k++;
       return k;
@@ -1691,10 +1700,13 @@ function spots(words, n, used) {
     }
     let q = words.slice(i, end + 1), last = q.length - 1;
     if (q.length < 4) return null;
-    let g = Math.min(3, q.length - 3), same = (g2) => starts.some((o) => o !== i && plain.slice(o, o + g2).join(" ") === plain.slice(i, i + g2).join(" "));
-    for (; same(g); ) if (++g > Math.min(8, q.length - 3)) {
+    let me = all.at.get(q[0].s + ":" + q[0].a), line = all.text[me].split(" "), most = Math.min(12, q.length - 3), g = Math.min(3, most), tell = !1, same = (g2) => {
+      let x = line.slice(0, g2).join(" ") + " ";
+      return all.text.some((t, o) => o !== me && t.startsWith(x));
+    };
+    for (; same(g); ) if (++g > most) {
       if (strict) return null;
-      g = Math.min(3, q.length - 3);
+      g = Math.min(3, most), tell = !0;
       break;
     }
     let at = wordAt(q[0].s, q[0].a), cut2 = -1;
@@ -1704,7 +1716,7 @@ function spots(words, n, used) {
         break;
       }
     }
-    return { key: q[0].s + ":" + q[0].a, words: q, given: g, ends: cut2 > 0 ? [cut2, last] : [last], range: { from: ayahOf(q[0]), to: ayahOf(q[last]) } };
+    return { key: q[0].s + ":" + q[0].a, words: q, given: g, ...tell ? { tell } : {}, ends: cut2 > 0 ? [cut2, last] : [last], range: { from: ayahOf(q[0]), to: ayahOf(q[last]) } };
   }, out = [];
   for (let strict of [!0, !1]) for (let old of [!1, !0]) {
     if (out.length >= n) break;
@@ -1733,15 +1745,39 @@ async function startTest(rs, label, used = /* @__PURE__ */ new Set(), rec) {
   }
   qs2.forEach((q) => used.add(q.key));
   let i = on ? rec.i : 0;
-  open("mic", qs2[i].range), S.mic = mic, S.test = { rs, label, used, qs: qs2, i, over: !1, rec: rec || (db.tests || []).find((t) => t.name === label && t.i >= t.order.length) || { name: label, rs, per } }, S.test.rec.per = per, keepTest(), await getReady(S) && askSpot();
+  if (open("mic", qs2[i].range), S.mic = mic, S.test = { rs, label, used, qs: qs2, i, over: !1, rec: rec || (db.tests || []).find((t) => t.name === label && t.i >= t.order.length) || { name: label, rs, per } }, S.test.rec.per = per, keepTest(), P.lead !== "0") {
+    let me = S;
+    leadReady(qs2[i]).then(() => leadReady(qs2[i + 1])), mic.ready.then(() => {
+      S === me && me.mic === mic && closeMic();
+    }, () => {
+    });
+  }
+  await getReady(S) && askSpot();
 }
 var testName = () => {
   let t = S.test, q = t.qs[t.i];
-  return t.label + ". " + (q.first === void 0 ? "Spot " + (t.i + 1) + " of " + new Set(t.qs).size : "Once more") + ". Carry on from here";
+  return t.label + ". " + (q.first === void 0 ? "Spot " + (t.i + 1) + " of " + new Set(t.qs).size : "Once more") + (q.tell ? ". This is " + rangeName({ from: q.range.from, to: q.range.from }) : "") + ". Carry on from here";
 };
 function askSpot() {
   let q = S.test.qs[S.test.i];
   S.range = q.range, S.words = q.words, S.from = { words: q.words, off: 0, range: q.range, ends: q.ends, given: q.given }, $("mushaf").classList.add("test"), draw(), scrollTo(0, 0), P.lead === "0" ? newRound() : lead();
+}
+var leadRuns = (q) => {
+  let o = [];
+  for (let w of q.words.slice(0, q.given)) {
+    let l = o.at(-1);
+    l && l[0] === w.s && l[1] === w.a ? l[3] = w.w - 1 : o.push([w.s, w.a, w.w - 1, w.w - 1]);
+  }
+  return o;
+};
+async function leadReady(q) {
+  if (!q) return;
+  let T = await times();
+  if (T)
+    for (let [s, a, x, z] of leadRuns(q)) {
+      let at = wordAt(s, a), [from, to] = edges(T, at, ayahWords(s, a).length, x, z);
+      await (from || to !== 1 / 0 ? clip(url(s, a), from, to) : fetchAhead(url(s, a)));
+    }
 }
 async function lead() {
   let me = S, t = S.test, q = t.qs[t.i], i0 = t.i;
@@ -1752,27 +1788,25 @@ async function lead() {
     clearInterval(me.timer), stopAudio(), !(!here() || gone) && (gone = !0, again(() => {
       here() && newRound();
     }));
-  }, gone = !1;
-  status(testName()), live(run(el("p", { textContent: "The reciter starts. Then it's your turn." }), ib("mic", "My turn", turn2, { id: "myturn" }), bigStop(endTest)));
+  }, gone = !1, say = el("p", { textContent: "Getting his voice\u2026" }), on = () => {
+    audio.src.startsWith("data:") || (say.textContent = "Listen. Then it's your turn.", audio.removeEventListener("playing", on));
+  };
+  audio.addEventListener("playing", on), status(testName()), live(run(say, ib("mic", "My turn", turn2, { id: "myturn" }), bigStop(endTest)));
   let ok = clock[P.reciter]?.now || await times();
   if (!here()) return;
   if (!ok) return turn2();
-  let list2 = [];
-  for (let i = 0; i < q.given; i++) {
-    let w = q.words[i], l = list2.at(-1), id2 = w.s + ":" + w.a;
-    l?.id === id2 ? l[3] = w.w - 1 : list2.push(Object.assign([url(w.s, w.a), groups.get(id2), w.w - 1, w.w - 1], { id: id2 }));
-  }
-  await new Promise((ok2) => setTimeout(ok2, 350)), !(!here() || gone) && (play(list2), me.timer = setInterval(() => {
+  let wait = 250 - (Date.now() - micOff);
+  wait > 0 && await new Promise((ok2) => setTimeout(ok2, wait)), !(!here() || gone) && (play(leadRuns(q).map(([s, a, x, z]) => [url(s, a), groups.get(s + ":" + a), x, z])), me.timer = setInterval(() => {
     if (!here()) return clearInterval(me.timer);
     !playing && !me.hold && turn2();
-  }, 250));
+  }, 250), leadReady(t.qs[i0 + 1]));
 }
 var spotOk = (r) => r.clean && !r.stopped;
 function testReview(r) {
   if ($("mushaf").classList.remove("test"), r.graded = !0, S.view = r, r.reveal(0, r.last), status(where(r.words[0])), r.miss.size && follow(Math.min(...r.miss.keys())), !spotOk(r)) return testPause();
   live(run(verdict(r, r.maybe.size ? "Tap an orange word if you said it right." : "Next spot coming up."), bigStop(endTest)));
   let me = S;
-  S.timer = setInterval(() => {
+  P.lead !== "0" && closeMic(), S.timer = setInterval(() => {
     me.hold || (clearInterval(me.timer), S === me && !me.test.over && nextSpot());
   }, r.maybe.size ? 5e3 : 1800);
 }
@@ -1796,7 +1830,7 @@ function noteSpot() {
 function nextSpot() {
   let t = S.test;
   if (stopAudio(), noteSpot() || t.qs.push(t.qs[t.i]), t.i++, S.round = null, keepTest(), t.i >= t.qs.length) return endTest(!0);
-  again(askSpot);
+  P.lead === "0" ? again(askSpot) : askSpot();
 }
 function endTest(done) {
   let t = S.test;
@@ -1893,7 +1927,7 @@ function report(r, g) {
     let i = r.idx(e.location);
     return (i === void 0 ? "outside" : e.location.ayah + ":" + e.location.word + " " + r.words[i].text) + " " + e.errorClass.replace("_", " ") + " (" + e.state + (e.confidence ? " " + Math.round(e.confidence * 100) + "%" : "") + ")";
   });
-  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 63.";
+  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 64.";
 }
 var heard = (r) => ib("list", "Mistakes", () => mistakes(r), { id: "mistakes" });
 function mistakes(r) {
@@ -1984,7 +2018,7 @@ function stopAudio(keep) {
 }
 var clock = {};
 function times(who = P.reciter) {
-  return clock[who] ??= fetch("data/times/" + who + ".json?v=63").then((r) => {
+  return clock[who] ??= fetch("data/times/" + who + ".json?v=64").then((r) => {
     if (!r.ok) throw new Error(r.status);
     return r.json();
   }).then(([gap, len]) => {
@@ -1994,9 +2028,13 @@ function times(who = P.reciter) {
     return clock[who].now = { from, to };
   }).catch(() => (delete clock[who], null));
 }
-var raw = /* @__PURE__ */ new Map(), clips = /* @__PURE__ */ new Map(), noClip = !1;
-async function clip(src, from, to) {
+var raw = /* @__PURE__ */ new Map(), clips = /* @__PURE__ */ new Map(), noClip = !1, making = /* @__PURE__ */ new Map(), skips = /* @__PURE__ */ new Map();
+function clip(src, from, to) {
   let key = src + "|" + from + "|" + to;
+  return making.has(key) || making.set(key, clip1(key, src, from, to).finally(() => making.delete(key))), making.get(key);
+}
+var edges = (T, at, n, x, z) => [x ? Math.max(T.to[at + x - 1], T.from[at + x] - 60) : 0, z !== void 0 && z < n - 1 ? Math.min(T.to[at + z] + 140, Math.max(T.to[at + z], T.from[at + z + 1] - 20)) : 1 / 0];
+async function clip1(key, src, from, to) {
   if (clips.has(key)) return clips.get(key);
   if (noClip) return null;
   try {
@@ -2006,13 +2044,13 @@ async function clip(src, from, to) {
       let d2 = await new OfflineAudioContext(1, 1, 22050).decodeAudioData(await res.arrayBuffer());
       raw.size > 5 && raw.delete(raw.keys().next().value), raw.set(src, d2);
     }
-    let d = raw.get(src), R = d.sampleRate, s0 = Math.floor(from * R / 1e3), out = d.getChannelData(0).slice(s0, to === 1 / 0 ? void 0 : Math.ceil(to * R / 1e3)), n = out.length;
+    let d = raw.get(src), R = d.sampleRate, hush1 = from ? 0 : silence(d.getChannelData(0), R), s0 = Math.floor((from + hush1) * R / 1e3), out = d.getChannelData(0).slice(s0, to === 1 / 0 ? void 0 : Math.ceil(to * R / 1e3)), n = out.length;
     if (!n) return null;
     let soft = (ms, f) => {
       let k = Math.min(n >> 1, Math.round(ms * R / 1e3));
       for (let i = 0; i < k; i++) f(i, (1 - Math.cos(Math.PI * i / k)) / 2);
     };
-    from && soft(40, (i, v) => {
+    s0 && soft(40, (i, v) => {
       out[i] *= v;
     }), to !== 1 / 0 && soft(FADE, (i, v) => {
       out[n - 1 - i] *= v;
@@ -2022,12 +2060,23 @@ async function clip(src, from, to) {
       let [k, u] = clips.entries().next().value;
       clips.delete(k), URL.revokeObjectURL(u);
     }
-    return clips.set(key, url2), url2;
+    return clips.set(key, url2), skips.set(url2, hush1), url2;
   } catch (e) {
     return e.name !== "TimeoutError" && (noClip = !0), null;
   }
 }
-var FADE = 220, ahead = /* @__PURE__ */ new Map(), started = !1;
+var FADE = 220;
+function silence(x, R) {
+  let n = Math.round(R / 100), most = Math.min(x.length, R * 3), top = 0;
+  for (let i = 0; i < x.length; i += 7) top = Math.max(top, Math.abs(x[i]));
+  for (let i = 0; i < most; i += n) {
+    let p = 0;
+    for (let k = i; k < i + n && k < most; k++) p = Math.max(p, Math.abs(x[k]));
+    if (p > Math.max(4e-3, top * 0.03)) return Math.max(0, i / R * 1e3 - 100);
+  }
+  return 0;
+}
+var ahead = /* @__PURE__ */ new Map(), started = !1;
 audio.addEventListener("playing", () => {
   started = !0;
 });
@@ -2041,8 +2090,8 @@ async function load(r, e) {
   }
   return new Blob(parts).arrayBuffer();
 }
-async function nearly(src, e, silence) {
-  let t0 = performance.now(), most = 300 + Math.max(0, silence - 180);
+async function nearly(src, e, silence2) {
+  let t0 = performance.now(), most = 300 + Math.max(0, silence2 - 180);
   for (; ; ) {
     let t = performance.now(), ms = e.got ? (e.all - e.got) * Math.max(1, t - e.t) / e.got : 0;
     if (e.u || ahead.get(src) !== e) return;
@@ -2140,12 +2189,12 @@ function play(list2, b, done, each, full) {
     ahead.get(src)?.u ? more() : audio.addEventListener("playing", more, { once: !0 }), q.g = g, playerAt();
     let T = () => clock[who]?.now, at = g?.at, n = g?.list.length;
     g && !T() && g.classList.add("playing"), g && keepInView(g.list[a ?? 0]);
-    let from = a ? Math.max(a ? T().to[at + a - 1] : 0, T().from[at + a] - 60) : 0, to = z !== void 0 && z < n - 1 ? Math.min(T().to[at + z] + 140, Math.max(T().to[at + z], T().from[at + z + 1] - 20)) : 1 / 0;
+    let [from, to] = T() ? edges(T(), at, n, a, z) : [0, 1 / 0];
     audio.onloadedmetadata = audio.onseeked = null;
     let ready = !from, off = 0, u = null;
     if (!(g && (from || to !== 1 / 0) && (i === 1 && !noClip && (audio.onended = null, unlock()), u = await clip(src, from, to), playing !== q || q.turn !== turn2))) {
       if (u)
-        ready = !0, off = from, q.src = null, audio.muted = !1, audio.onended = () => {
+        ready = !0, off = from + (skips.get(u) || 0), q.src = null, audio.muted = !1, audio.onended = () => {
           clearInterval(q.tick), q.box?.classList.remove("say"), setTimeout(() => q.turn === turn2 && go(), document.hidden ? 0 : 450);
         }, audio.src = u;
       else {
@@ -3119,7 +3168,7 @@ async function newest() {
     asked = Date.now();
     try {
       let { v } = await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json();
-      if (!v || +v <= 63) return;
+      if (!v || +v <= 64) return;
       let free = () => resting() && !playing && !picked && $("golist").hidden && $("veil").hidden && $("tour").hidden && !dropFor;
       if (!free() || sessionStorage.getItem("went") === v) return;
       sessionStorage.setItem("went", v), await fetch(location.pathname, { cache: "reload" }), free() && location.reload();

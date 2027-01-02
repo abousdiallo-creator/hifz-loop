@@ -1,0 +1,3 @@
+set -e; cd /home/claude/app; bash mk.sh; cp -r dist/. /home/claude/hifz-loop/; cp src/{app.js,icons.js,style.css,index.html,plan.js,quarters.js,store.js,round.js,data.js,pages.json,lines.json} /home/claude/hifz-loop/source/src/; cp build.mjs /home/claude/hifz-loop/source/
+for p in t40c.py:revision.py t50b.py:menu.py; do sed 's#/home/claude/work/wav.py#/home/claude/hifz-loop/source/test/wav.py#' /home/claude/work/${p%%:*} > /home/claude/hifz-loop/source/test/${p##*:}; done
+cd /home/claude/hifz-loop; grep -o 'style.css?v=[0-9]*' index.html; git add -A; git commit -qm "$1"; git push origin HEAD:main 2>&1 | tail -1

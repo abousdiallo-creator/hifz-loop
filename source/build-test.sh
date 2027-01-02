@@ -1,0 +1,1 @@
+cd /home/claude/app && node build.mjs && cp -r /home/claude/ref/tilawa/packages/tilawa-core/test/fixtures/tiny-v6 disttest/tiny && npx esbuild test/synth.ts --bundle --format=iife --outfile=disttest/synth.js --log-level=error
