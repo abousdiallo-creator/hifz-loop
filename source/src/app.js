@@ -885,6 +885,7 @@ function nearWord(e) {
 }
 $("mushaf").addEventListener("click", (e) => {
   if (S?.part && !S.mic) { const t = e.target.closest(".w"), i = t ? +t.dataset.i : -1, p = S.part; if (!S.round || (S.round.done && t && (i < p.list[p.x][0] || i > p.list[p.y][1]))) { if (t) partTap(i); return; } }
+  if (playing && resting()) return ranging ? undefined : clean(!isBare()); // listening: a tap only shows or hides the buttons, he keeps reciting
   if (!S?.round && resting() && !busy()) {
     if (RV && !aiming) { if (foldTap) return; if (!$("pop").hidden) return shutPop(); return clean(!isBare()); }
     if (e.target.closest(".pn b")) return goCard(); if (isBare()) { // the first tap brings the buttons back; on a line they would cover, it opens the card too
