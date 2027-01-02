@@ -12,13 +12,13 @@ import {
   rangeName,
   rangeWords,
   wordAt
-} from "./chunk-AZ2GUQEX.js";
+} from "./chunk-EPI5YGXV.js";
 
 // src/store.js
 var KEY = "hifzloop.v1", GAPS = [1, 1, 3, 7, 14, 30], db = { prefs: { page: 1, hide: "0", first: "0", reciter: "Husary_64kbps" }, ranges: {} };
 try {
   let d = JSON.parse(localStorage.getItem(KEY));
-  d && (Object.assign(db.prefs, d.prefs), db.ranges = d.ranges || {}, d.rev && (db.rev = d.rev), d.plans && (db.plans = d.plans), d.tests && (db.tests = d.tests), d.khatma && (db.khatma = d.khatma), d.marks && (db.marks = d.marks));
+  d && (Object.assign(db.prefs, d.prefs), db.ranges = d.ranges || {}, d.rev && (db.rev = d.rev), d.plans && (db.plans = d.plans), d.tests && (db.tests = d.tests), d.khatma && (db.khatma = d.khatma), d.marks && (db.marks = d.marks), d.hl && (db.hl = d.hl));
 } catch {
 }
 var save = () => {
@@ -61,6 +61,7 @@ var I = {
   next1: '<path d="M5 6v12l8 -6z" fill="currentColor"/><path d="M18 6v12"/>',
   pause: '<path d="M8 5v14M16 5v14" stroke-width="3"/>',
   pen: '<path d="M4 20h4l10.500 -10.500a2.800 2.800 0 1 0 -4 -4l-10.500 10.500v4"/><path d="M13.500 6.500l4 4"/>',
+  hl: '<path d="M3 19h4l10.500 -10.500a2.800 2.800 0 1 0 -4 -4l-10.500 10.500v4"/><path d="M12.500 5.500l4 4"/><path d="M4.500 13.500l4 4"/><path d="M21 15v4h-8l4 -4z"/>',
   test: '<path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M12 17l0 .01"/><path d="M12 13.5a1.5 1.5 0 0 1 1 -1.5a2.6 2.6 0 1 0 -3 -4"/>',
   mic: '<path d="M9 2m0 3a3 3 0 0 1 3 -3h0a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3h0a3 3 0 0 1 -3 -3z"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M8 21l8 0"/><path d="M12 17l0 4"/>',
   any: '<circle cx="10.500" cy="10.500" r="7"/><path d="M15.700 15.700L21 21M8 9.500v2M10.500 7.500v6M13 9.500v2"/>',
@@ -458,8 +459,39 @@ function sheetPage(tab, ...k) {
 }
 var menuPage = (tab, title, ...k) => sheetPage(tab, el("div", { className: "pgx" }, el("div", { className: "pt" }, el("h3", { textContent: title }), el("button", { className: "x", ariaLabel: "Close", textContent: "\u2715", onclick: shutList })), ...k)), grp = (...k) => el("div", { className: "grp" }, ...k), lab2 = (t) => el("p", { className: "lab2", textContent: t });
 function savedPage() {
-  let all = list(), bms = [...db.marks || []].reverse();
-  menuPage("Saved", "Saved", lab2("Bookmarks"), bms.length ? grp(...bms.map(markRow)) : el("p", { className: "tip", textContent: "Nothing yet. Hold an ayah and tap Bookmark." }), lab2("Ranges you recited"), all.length ? grp(...all.map(savedRow)) : el("p", { className: "tip", textContent: "Nothing yet. Put Focus on something, turn Hide on and say it to the end. It gets saved here with the day to do it again." }), ...all.length || bms.length ? [el("p", { className: "tip", textContent: "Swipe left to delete." })] : []);
+  let all = list(), bms = [...db.marks || []].reverse(), hs = hlRuns();
+  menuPage("Saved", "Saved", lab2("Bookmarks"), bms.length ? grp(...bms.map(markRow)) : el("p", { className: "tip", textContent: "Nothing yet. Hold an ayah and tap Bookmark." }), lab2("Highlights"), hs.length ? grp(...hs.map(hlRow)) : el("p", { className: "tip", textContent: "Nothing yet. Hold an ayah and tap a color." }), lab2("Ranges you recited"), all.length ? grp(...all.map(savedRow)) : el("p", { className: "tip", textContent: "Nothing yet. Put Focus on something, turn Hide on and say it to the end. It gets saved here with the day to do it again." }), ...all.length || bms.length || hs.length ? [el("p", { className: "tip", textContent: "Swipe left to delete." })] : []);
+}
+var COLORS = { y: "Yellow", b: "Blue", p: "Pink", v: "Purple" }, hk = (w) => w.s + ":" + w.a, ayahsIn = (r) => {
+  let o = [], i = wordAt(r.from.surah, r.from.ayah), z = wordAt(r.to.surah, r.to.ayah);
+  for (; i <= z; )
+    o.push(flat[i]), i += groupLen(flat[i]);
+  return o;
+};
+function setHl(ws, c) {
+  db.hl ??= {};
+  for (let w of ws) c ? db.hl[hk(w)] = c : delete db.hl[hk(w)];
+  save(), remark2();
+}
+function hlRuns() {
+  let o = [];
+  for (let [k, c] of Object.entries(db.hl || {}).map(([k2, c2]) => [k2.split(":").map(Number), c2]).sort(([a], [b]) => a[0] - b[0] || a[1] - b[1])) {
+    let l = o.at(-1);
+    l && l.c === c && l.to.surah === k[0] && l.to.ayah === k[1] - 1 ? l.to.ayah = k[1] : o.push({ c, from: { surah: k[0], ayah: k[1] }, to: { surah: k[0], ayah: k[1] } });
+  }
+  return o;
+}
+var taste = (s, a) => el("em", { className: "aya", dir: "rtl", lang: "ar", textContent: ayahWords(s, a).slice(0, 14).join(" ") });
+function goneRow(row, back) {
+  row.onpointerdown = null, row.replaceChildren(el("span", { className: "nm", textContent: "Deleted" }), el("button", { className: "undo", textContent: "Undo", onclick: back }));
+}
+function hlRow(h) {
+  let r = { from: h.from, to: h.to }, name = rangeName(r), pg = pageOf(h.from.surah, h.from.ayah), row = el("div", { className: "sv mkr" }, el("button", { className: "nm", onclick: () => goRead(pg) }, el("span", { className: "top" }, el("i", { className: "dot hc-" + h.c }), name, el("small", { textContent: "Page " + pg })), taste(h.from.surah, h.from.ayah)), el("button", { className: "del", ariaLabel: "Delete " + name }));
+  return swipeDel(row, () => {
+    setHl(ayahsIn(r)), goneRow(row, () => {
+      setHl(ayahsIn(r), h.c), row.replaceWith(hlRow(h));
+    });
+  }), row;
 }
 var markAt = (w) => (db.marks || []).findIndex((m) => m.s === w.s && m.a === w.a);
 function flipMark(w) {
@@ -470,12 +502,12 @@ function goRead(n) {
   shutList(), RV && leaveRev(), shutPick(), P.focus && (P.focus = null, toast("Focus is off")), clean(!0), goPage(n);
 }
 function markRow(m) {
-  let name = where(m), pg = pageOf(m.s, m.a), row = el("div", { className: "sv" }), gone = () => {
-    flipMark(m), row.onpointerdown = null, row.replaceChildren(el("span", { className: "nm", textContent: "Deleted" }), el("button", { className: "undo", textContent: "Undo", onclick: () => {
+  let name = where(m), pg = pageOf(m.s, m.a), row = el("div", { className: "sv mkr" }, el("button", { className: "nm", onclick: () => goRead(pg) }, el("span", { className: "top" }, name, el("small", { textContent: "Page " + pg })), taste(m.s, m.a)), el("button", { className: "del", ariaLabel: "Delete " + name }));
+  return swipeDel(row, () => {
+    flipMark(m), goneRow(row, () => {
       flipMark(m), row.replaceWith(markRow(m));
-    } }));
-  };
-  return row.append(el("button", { className: "nm", onclick: () => goRead(pg) }, el("span", { textContent: name }), el("small", { textContent: "Page " + pg })), el("button", { className: "del", ariaLabel: "Delete " + name })), swipeDel(row, gone), row;
+    });
+  }), row;
 }
 var wi = (x) => wordAt(x.s, x.a), nextAyah = (x) => {
   let w = flat[wi(x) + groupLen(x)];
@@ -537,15 +569,25 @@ function khatmaPage(edit) {
 var marksNo = 1;
 function paintMarks(pg) {
   if (pg.dataset.km === String(marksNo)) return;
-  pg.dataset.km = marksNo, pg.querySelectorAll(".bm,.kn").forEach((x) => x.classList.remove("bm", "kn")), pg.querySelectorAll(".kb").forEach((x) => x.classList.remove("kb"));
+  pg.dataset.km = marksNo, pg.querySelectorAll(".bm,.kn").forEach((x) => x.classList.remove("bm", "kn")), pg.querySelectorAll(".kb").forEach((x) => x.classList.remove("kb")), pg.querySelectorAll(".hb").forEach((x) => x.remove());
   let a = pageWord[pg.dataset.pg - 1], z = pageWord[pg.dataset.pg] ?? flat.length, on = (x) => {
     let i2 = wi(x);
     return i2 < z && i2 + groupLen(x) > a;
-  }, ks = kOn() ? [db.khatma.at, db.khatma.to].filter(on) : [], ms = (db.marks || []).filter(on);
-  if (!ks.length && !ms.length) return;
+  }, ks = kOn() ? [db.khatma.at, db.khatma.to].filter(on) : [], ms = (db.marks || []).filter(on), hl = db.hl || {}, tint = !1;
+  for (let i2 = a; i2 < z && !tint; i2++) tint = !!hl[hk(flat[i2])];
+  if (!ks.length && !ms.length && !tint) return;
   let same = (l, w) => l.some((x) => x.s === w.s && x.a === w.a), i = a;
   for (let ln of pg.querySelectorAll(".ln")) {
-    let hit = [];
+    let hit = [], runs2 = [];
+    if (tint) {
+      let n = i, w;
+      for (let x of ln.children) {
+        if (x.matches(".w,.o:not(.n)")) w = flat[n++];
+        else if (!x.classList.contains("n")) continue;
+        let c = w && hl[hk(w)], l = runs2.at(-1);
+        l && l.c === c ? l.x.push(x) : runs2.push({ c, x: [x] });
+      }
+    }
     for (let x of ln.children)
       if (x.matches(".w,.o:not(.n)"))
         same(ks, flat[i]) && hit.push(x), i++;
@@ -553,9 +595,15 @@ function paintMarks(pg) {
         let w = flat[i - 1];
         same(ms, w) && x.classList.add("bm"), same(ks, w) && (x.classList.add("kn"), hit.push(x));
       }
-    if (!hit.length) continue;
+    let tints = runs2.filter((t) => t.c);
+    if (!hit.length && !tints.length) continue;
     let L2 = ln.getBoundingClientRect();
     if (!L2.width) continue;
+    for (let t of tints) {
+      let r2 = t.x.map((x) => x.getBoundingClientRect()), b = el("i", { className: "hb hc-" + t.c });
+      b.style.left = "calc(" + ((Math.min(...r2.map((x) => x.left)) - L2.left) / L2.width * 100).toFixed(2) + "% - 3px)", b.style.right = "calc(" + ((L2.right - Math.max(...r2.map((x) => x.right))) / L2.width * 100).toFixed(2) + "% - 3px)", t.b = b;
+    }
+    if (ln.classList.toggle("tint", tints.length > 0), ln.append(...tints.map((t) => t.b)), !hit.length) continue;
     let r = hit.map((x) => x.getBoundingClientRect());
     ln.classList.add("kb"), ln.style.setProperty("--ka", ((Math.min(...r.map((x) => x.left)) - L2.left) / L2.width * 100).toFixed(2) + "%"), ln.style.setProperty("--kz", ((L2.right - Math.max(...r.map((x) => x.right))) / L2.width * 100).toFixed(2) + "%");
   }
@@ -1006,7 +1054,7 @@ function swipeDel(row, fn) {
     e.target.matches(".del:focus-visible") && put(-92, !0);
   });
 }
-var about = () => ask("About the app", "Version 62. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
+var about = () => ask("About the app", "Version 63. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
 function reciterMenu(at) {
   let names5 = () => RECITERS.map(([v, t]) => opt(t, v === P.reciter ? "\u2713" : "", () => {
     if (playing?.full) {
@@ -1201,7 +1249,7 @@ async function begin() {
     newRound();
   }
 }
-var L = null, lib = import("./listen-HDYMTPSE.js").then((m) => L = m, () => {
+var L = null, lib = import("./listen-7FXNIO3V.js").then((m) => L = m, () => {
 }), await0 = () => {
   if (!L) throw new Error("loading");
   return L;
@@ -1845,7 +1893,7 @@ function report(r, g) {
     let i = r.idx(e.location);
     return (i === void 0 ? "outside" : e.location.ayah + ":" + e.location.word + " " + r.words[i].text) + " " + e.errorClass.replace("_", " ") + " (" + e.state + (e.confidence ? " " + Math.round(e.confidence * 100) + "%" : "") + ")";
   });
-  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 62.";
+  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 63.";
 }
 var heard = (r) => ib("list", "Mistakes", () => mistakes(r), { id: "mistakes" });
 function mistakes(r) {
@@ -1936,7 +1984,7 @@ function stopAudio(keep) {
 }
 var clock = {};
 function times(who = P.reciter) {
-  return clock[who] ??= fetch("data/times/" + who + ".json?v=62").then((r) => {
+  return clock[who] ??= fetch("data/times/" + who + ".json?v=63").then((r) => {
     if (!r.ok) throw new Error(r.status);
     return r.json();
   }).then(([gap, len]) => {
@@ -2260,7 +2308,7 @@ function partReview(r) {
     return S.rounds.pop(), S.round = null, partDock(), status("I didn't hear this part. Try again.");
   r.graded = !0, S.view = r, partDock(r), r.miss.size && follow(Math.min(...r.miss.keys()));
 }
-var picked = null, aiming = !1;
+var picked = null, aiming = !1, inking = !1;
 function aim(on) {
   aiming !== on && (aiming = on, document.body.classList.toggle("aiming", on), paintBar());
 }
@@ -2274,7 +2322,7 @@ function partsPick() {
 }
 var akey = (w) => w.s * 1e3 + w.a, pickedRange = () => ({ from: ayahOf(picked.a), to: ayahOf(picked.b) });
 function shutPick() {
-  picked && (picked = null, document.body.classList.remove("picking"), stopAudio(), $("sheet").hidden = !0, document.querySelectorAll("#mushaf .sel").forEach((s) => s.classList.remove("sel")));
+  inking = !1, picked && (picked = null, document.body.classList.remove("picking"), stopAudio(), $("sheet").hidden = !0, document.querySelectorAll("#mushaf .sel").forEach((s) => s.classList.remove("sel")));
 }
 function pick(t, fresh) {
   let wordsIn = (x) => [...x.querySelectorAll(".w,.o")], sp = t.closest(".w,.o");
@@ -2313,6 +2361,17 @@ function drawPick() {
     sh.replaceChildren(el("div", { className: "dh" }, el("span", {}, "You finished " + rangeName(r), el("small", { textContent: "Tap the last ayah you finished" }), el("small", { id: "mnext", textContent: n ? "Next lesson starts at " + (n.s !== b.s ? names[n.s - 1][0] + " " : "ayah ") + n.a : "That is the end of the mushaf" }))), el("div", { className: "acts duo" }, btn2("Back", () => moreEnd(!1)), btn2("Save", () => moreEnd(!0), 1))), sh.hidden = !1, document.body.classList.add("picking");
     return;
   }
+  let round = (icon, label, on2, fn, id2) => {
+    let x = el("button", { id: id2, className: "rd" + (on2 ? " lit1" : ""), ariaLabel: label, title: label, onclick: fn });
+    return x.innerHTML = svg(icon), x.setAttribute("aria-pressed", on2), x;
+  }, ws = ayahsIn(r), bubble = el("div", { className: "strip", hidden: !inking }, ...Object.entries(COLORS).map(([c, name]) => {
+    let on2 = ws.every((w) => db.hl?.[hk(w)] === c), x = el("button", { className: "hc-" + c + (on2 ? " on" : ""), ariaLabel: name, onclick: () => {
+      setHl(ws, on2 ? null : c), shutPick();
+    } });
+    return x.setAttribute("aria-pressed", on2), x;
+  })), pen = round("hl", "Highlight", inking, () => {
+    inking = !inking, bubble.hidden = !inking, pen.classList.toggle("lit1", inking), pen.setAttribute("aria-pressed", inking);
+  }, "pickhl");
   sh.replaceChildren(
     el("div", { className: "dh" }, el("span", {}, rangeName(r), el("small", { textContent: "Tap another ayah to " + (one ? "select a range" : "change it") })), el("button", { className: "x", ariaLabel: "Close", textContent: "\u2715", onclick: shutPick })),
     el(
@@ -2323,11 +2382,13 @@ function drawPick() {
         shutPick(), partStart(r);
       }, "pickparts"),
       tile("focus", "Focus", one ? "stay on this" : "stay on it", () => setFocus(r), "pickfocus"),
-      tile("saved", "Bookmark", markAt(a) < 0 ? "come back" : "take it off", () => {
+      round("saved", "Bookmark", markAt(a) >= 0, () => {
         let on2 = flipMark(a);
         shutPick(), toast(on2 ? "Bookmarked. It's in Menu, Saved" : "Bookmark removed");
-      }, "pickmark")
+      }, "pickmark"),
+      pen
     ),
+    bubble,
     ...kOn() && wordAt(b.s, b.a) >= wi(db.khatma.at) ? [el("button", { className: "kh1", id: "pickread", textContent: "Khatma: I read to ayah " + b.a, onclick: () => {
       shutPick(), kRead({ s: b.s, a: b.a });
     } })] : []
@@ -3058,7 +3119,7 @@ async function newest() {
     asked = Date.now();
     try {
       let { v } = await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json();
-      if (!v || +v <= 62) return;
+      if (!v || +v <= 63) return;
       let free = () => resting() && !playing && !picked && $("golist").hidden && $("veil").hidden && $("tour").hidden && !dropFor;
       if (!free() || sessionStorage.getItem("went") === v) return;
       sessionStorage.setItem("went", v), await fetch(location.pathname, { cache: "reload" }), free() && location.reload();

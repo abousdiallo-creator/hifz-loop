@@ -15,6 +15,7 @@ const I = {
   back1: '<path d="M19 6v12l-8 -6z" fill="currentColor"/><path d="M6 6v12"/>', next1: '<path d="M5 6v12l8 -6z" fill="currentColor"/><path d="M18 6v12"/>',
   pause: '<path d="M8 5v14M16 5v14" stroke-width="3"/>',
   pen: '<path d="M4 20h4l10.500 -10.500a2.800 2.800 0 1 0 -4 -4l-10.500 10.500v4"/><path d="M13.500 6.500l4 4"/>',
+  hl: '<path d="M3 19h4l10.500 -10.500a2.800 2.800 0 1 0 -4 -4l-10.500 10.500v4"/><path d="M12.500 5.500l4 4"/><path d="M4.500 13.500l4 4"/><path d="M21 15v4h-8l4 -4z"/>',
   test: '<path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M12 17l0 .01"/><path d="M12 13.5a1.5 1.5 0 0 1 1 -1.5a2.6 2.6 0 1 0 -3 -4"/>',
   mic: '<path d="M9 2m0 3a3 3 0 0 1 3 -3h0a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3h0a3 3 0 0 1 -3 -3z"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M8 21l8 0"/><path d="M12 17l0 4"/>',
   any: '<circle cx="10.500" cy="10.500" r="7"/><path d="M15.700 15.700L21 21M8 9.500v2M10.500 7.500v6M13 9.500v2"/>',
