@@ -980,7 +980,7 @@ function drawPick() {
   sh.replaceChildren(el("div", { className: "dh" }, el("span", {}, rangeName(r), el("small", { textContent: "Tap another ayah to " + (one ? "select a range" : "change it") })), el("button", { className: "x", ariaLabel: "Close", textContent: "✕", onclick: shutPick })),
     el("div", { className: "acts" }, tile("hear", "Listen", one ? "from here on" : "only these", () => listen(), "pickhear"),
       tile("focus", "Focus", one ? "stay on this" : "stay on these", () => setFocus(r), "pickfocus"), tile("parts", "Parts", "learn in pieces", () => { shutPick(); partStart(r); }, "pickparts")));
-  sh.hidden = false; document.body.classList.add("picking"); sh.style.cssText = "bottom:" + (innerHeight - $("dock").getBoundingClientRect().top + 8) + "px";
+  sh.hidden = false; document.body.classList.add("picking");
 }
 document.addEventListener("pointerdown", (e) => { if (aiming && e.target.closest("#start,#listen,#bMenu,#rounds")) aim(false); });
 
