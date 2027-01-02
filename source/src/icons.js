@@ -12,6 +12,7 @@ const I = {
   hear: '<path d="M4 13m0 2a2 2 0 0 1 2 -2h1a2 2 0 0 1 2 2v3a2 2 0 0 1 -2 2h-1a2 2 0 0 1 -2 -2z"/><path d="M15 13m0 2a2 2 0 0 1 2 -2h1a2 2 0 0 1 2 2v3a2 2 0 0 1 -2 2h-1a2 2 0 0 1 -2 -2z"/><path d="M4 15v-3a8 8 0 0 1 16 0v3"/>',
   bulb: '<path d="M3 12h1m8 -9v1m8 8h1m-15.4 -6.4l.7 .7m12.1 -.7l-.7 .7"/><path d="M9 16a5 5 0 1 1 6 0a3.500 3.500 0 0 0 -1 3a2 2 0 0 1 -4 0a3.500 3.500 0 0 0 -1 -3"/><path d="M9.700 17l4.600 0"/>',
   stage: '<path d="M11 7l-5 5l5 5"/><path d="M17 7l-5 5l5 5"/>',
+  back1: '<path d="M19 6v12l-8 -6z" fill="currentColor"/><path d="M6 6v12"/>', next1: '<path d="M5 6v12l8 -6z" fill="currentColor"/><path d="M18 6v12"/>',
   pause: '<path d="M8 5v14M16 5v14" stroke-width="3"/>',
   pen: '<path d="M4 20h4l10.500 -10.500a2.800 2.800 0 1 0 -4 -4l-10.500 10.500v4"/><path d="M13.500 6.500l4 4"/>',
   test: '<path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M12 17l0 .01"/><path d="M12 13.5a1.5 1.5 0 0 1 1 -1.5a2.6 2.6 0 1 0 -3 -4"/>',
@@ -25,4 +26,4 @@ const I = {
 export const svg = (n) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + I[n] + "</svg>";
 /** A button with an icon and a tiny word under it. */
 export function ib(icon, label, onclick, props = {}) { const b = Object.assign(document.createElement("button"), { className: "ib", onclick, ...props }); b.className = "ib " + (props.className || ""); face(b, icon, label); return b; }
-export function face(b, icon, label) { b.innerHTML = svg(icon) + "<small></small>"; b.lastChild.textContent = label; }
+export function face(b, icon, label) { b.dataset.k = icon; b.dataset.k = icon; b.innerHTML = svg(icon) + "<small></small>"; b.lastChild.textContent = label; }

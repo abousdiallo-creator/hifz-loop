@@ -64,17 +64,27 @@ function settings() {
 function shutList() { $("golist").hidden = true; $("golist").replaceChildren(); }
 /* The two bars float over the page. bare: they are away and only the page shows, with a small Start (or Stop) in the corner. */
 let tightT; const isBare = () => document.body.classList.contains("bare");
-function clean(on) { if (on === isBare()) return; if (on) { shutDrop(); aim(false); } const c = document.body.classList; c.toggle("bare", on); clearTimeout(tightT); if (!on) return c.remove("tight");
+function clean(on) { if (on === isBare()) return; if (on) { shutDrop(); aim(false); } const c = document.body.classList; c.remove("hear"); c.toggle("bare", on); clearTimeout(tightT); if (!on) return c.remove("tight");
   // The room under the page that the bars needed goes away after they are gone. If they had scrolled into it, the page eases back first.
   const spare = parseFloat(getComputedStyle($("mushaf")).paddingBottom) - (scrolly() ? 60 : 6), top = Math.max(0, document.documentElement.scrollHeight - innerHeight - spare); if (scrollY > top && !scrolly()) scrollTo({ top, behavior: calm.matches ? "instant" : "smooth" });
   tightT = setTimeout(() => { if (isBare()) c.add("tight"); }, 420);
 }
 /** While he recites the page, the bottom row is his: his name (tap to change him), Pause and Stop. */
+const REP = { n: 0, c: 1 }; // the ayah being read: n times in all, this is time c
 function player() {
-  const who = el("button", { className: "who", id: "who", onclick: () => reciterMenu(who) }, el("b", { textContent: RECITERS.find(([v]) => v === P.reciter)[1].replace(/ \(.*/, "") + " ▾" }), el("small", { id: "whoat" }));
-  return el("div", { className: "pp", id: "player" }, who, ib("pause", "Pause", () => hold(!playing?.held), { id: "pz", className: "main" }), ib("stop", "Stop", () => stopAudio(), { id: "pstop" }));
+  const who = el("button", { className: "who", id: "who", onclick: () => reciterMenu(who) }, el("b", { textContent: RECITERS.find(([v]) => v === P.reciter)[1].replace(/ \(.*/, "") + " ▾" }), el("small", { id: "whoat" })); let t, held = false;
+  const more = ib("loop", "Repeat", () => { if (held) { held = false; return; } REP.n = REP.n >= 10 ? 0 : Math.max(REP.n, REP.c) + 1; if (!REP.n) REP.c = 1; playerAt(); }, { id: "prep" }); more.onpointerdown = () => { held = false; t = setTimeout(() => { held = true; REP.n = 0; REP.c = 1; playerAt(); }, 500); }; more.onpointerup = more.onpointerleave = more.onpointercancel = () => clearTimeout(t); more.oncontextmenu = (e) => e.preventDefault();
+  return el("div", { className: "pp", id: "player" }, el("div", { className: "pp1" }, who, el("button", { className: "x", id: "pstop", ariaLabel: "Stop listening", textContent: "✕", onclick: () => { stopAudio(); clean(false); } })), el("div", { className: "pgb" }, el("i", { id: "pbar" })), el("div", { className: "pp2" }, ib("back1", "Ayah back", () => hop(-1), { id: "pback" }), ib("pause", "Pause", () => hold(!playing?.held), { id: "pz", className: "main" }), ib("next1", "Next ayah", () => hop(1), { id: "pnext" }), more));
 }
-function playerAt() { const q = playing; if (!q?.full || !$("player")) return; const w = q.g && flat[q.g.at]; $("whoat").textContent = (w ? names[w.s - 1][0] + " " + w.a : "") + (q.held ? ", paused" : ""); face($("pz"), q.held ? "go" : "pause", q.held ? "Play" : "Pause"); }
+audio.addEventListener("timeupdate", () => { const b = $("pbar"); if (b && playing?.full && audio.duration > 0) b.style.width = Math.min(100, audio.currentTime / audio.duration * 100) + "%"; });
+function playerAt() { const q = playing; if (!q?.full || !$("player")) return; const w = q.g && flat[q.g.at]; $("whoat").textContent = (w ? names[w.s - 1][0] + ", ayah " + w.a : "") + (REP.n ? " · " + REP.c + " of " + REP.n : "") + (q.held ? " · paused" : ""); face($("pz"), q.held ? "go" : "pause", q.held ? "Play" : "Pause"); face($("prep"), "loop", REP.n ? REP.n + " times" : "Repeat"); $("prep").classList.toggle("lit", !!REP.n); }
+/** One ayah back or on. Repeat is for one ayah, so it ends here. */
+function hop(d) {
+  const q = playing, w = q?.full && q.g && flat[q.g.at]; if (!w) return; const k = d < 0 ? q.g.at - 1 : wordAt(w.s, w.a) + q.g.list.length, f = P.focus, to = flat[k], id = to && to.s + ":" + to.a; if (!to) return;
+  if (f) { const n = (x) => x.surah * 1000 + x.ayah, v = to.s * 1000 + to.a; if (v < n(f.from) || v > n(f.to)) return; }
+  REP.n = 0; REP.c = 1; if (q.held) { q.held = false; awake(); } const l = q.list.findIndex((x) => x[1] === groups.get(id)); if (groups.has(id) && l >= 0) return q.jump(l);
+  stopAudio(true); if (!groups.has(id)) { const p = pageOf(to.s, to.a); PK = null; if (p !== P.page) goPage(p, d); } listen({ surah: to.s, ayah: to.a });
+}
 function hold(on) {
   const q = playing; if (!q || !!q.held === on) return; q.held = on; if (on) { audio.pause(); asleep(); } else { awake(); const f = q.after; q.after = null; f ? f() : audio.play().catch(() => stopAudio()); } playerAt();
 }
@@ -82,15 +92,15 @@ function hold(on) {
 async function swap(v) {
   const q = playing, w0 = q?.g && flat[q.g.at]; P.reciter = v; save(); playerAt(); if ($("who")) $("who").querySelector("b").textContent = RECITERS.find(([x]) => x === v)[1].replace(/ \(.*/, "") + " ▾"; if (!q?.full || !w0) return void times();
   await Promise.race([Promise.all([times(v), fetchAhead(url(w0.s, w0.a))]), new Promise((ok) => setTimeout(ok, 4000))]); if (playing !== q || P.reciter !== v) return;
-  const w = flat[q.g.at], k = clock[v]?.now && q.box ? Math.max(0, q.g.list.indexOf(q.box)) : 0; stopAudio(true); listen({ ...ayahOf(w), word: k });
+  const w = flat[q.g.at], k = clock[v]?.now && q.box ? Math.max(0, q.g.list.indexOf(q.box)) : 0; const keep = { ...REP }; stopAudio(true); listen({ ...ayahOf(w), word: k }); Object.assign(REP, keep); playerAt();
 }
 function corner() {
   if (resting() && !ranging) {
-    const on = !!playing?.full, has = !!$("player"); if (on && !has) $("dock").replaceChildren(player()); if (!on && has) $("dock").replaceChildren(...(RV ? [revBar()] : restBar())); if (on) playerAt();
+    const on = !!playing?.full, has = !!$("player"); if (on && !has) $("dock").replaceChildren(player()); if (!on) document.body.classList.remove("hear"); if (!on && has) $("dock").replaceChildren(...(RV ? [revBar()] : restBar())); if (on) playerAt();
     if (!playing && PK !== null) return unpeek(); if (!playing && scrolly()) rolled();
   } if (RV?.fix && RV.heard && !playing && resting()) { RV.heard = false; clean(false); fixPop(); } face($("quick"), playing ? "stop" : "mic", playing ? "Stop" : "Start"); }
 /** The part of the screen that nothing covers: [top, bottom]. */
-function open2() { const c = document.body.classList; if (c.contains("rest") && c.contains("bare")) return [4, innerHeight - 20]; if (c.contains("slim")) return [0, innerHeight - 36]; return [c.contains("live") ? 4 : $("bar").getBoundingClientRect().bottom, $("dock").getBoundingClientRect().top]; }
+function open2() { const c = document.body.classList; if (c.contains("rest") && c.contains("bare")) return [4, c.contains("hear") ? $("dock").getBoundingClientRect().top : innerHeight - 20]; if (c.contains("slim")) return [0, innerHeight - 36]; return [c.contains("live") ? 4 : $("bar").getBoundingClientRect().bottom, $("dock").getBoundingClientRect().top]; }
 const theme = () => { const d = P.dark === "1"; document.documentElement.dataset.theme = d ? "dark" : "light"; document.querySelector("meta[name=theme-color]").content = d ? "#3a2923" : "#F6EEDD"; };
 function paintBar() {
   const pg = onScreen(), last = pageWord[pg] ?? flat.length, f = P.focus; sl.paint(); NAV.juz = juz.filter((x) => x < last).length; NAV.next.disabled = pg >= 604; NAV.prev.disabled = pg <= 1;
@@ -181,7 +191,7 @@ function listenBtn() {
   const b = ib("hear", "Listen", () => { if (held) { held = false; return; } listen(); }, { id: "listen" }); let t, held = false;
   b.onpointerdown = () => { held = false; if (!playing) t = setTimeout(() => { held = true; reciterMenu(b); }, 450); }; b.onpointerup = b.onpointerleave = b.onpointercancel = () => clearTimeout(t); b.oncontextmenu = (e) => e.preventDefault(); return b;
 }
-const restBar = () => [bi(listenBtn(), ib("mic", "Start", begin, { id: "start", className: "main" }), ib("cal", "Revision", () => rev()?.set ? enterRev() : revision(), { id: "revision" }), ib("test", "Test me", testCard, { id: "testme" }))];
+const restBar = () => [bi(listenBtn(), ib("mic", "Start", begin, { id: "start", className: "main" }), ib("cal", "Revision", revision, { id: "revision" }), ib("test", "Test me", testCard, { id: "testme" }))];
 /** Resting: the text is showing, nothing is running. */
 function home() { PK = null; shutPick(); shutSlip(); if (RV) { shutPop(); P.hide = RV.cover ?? (RV.pile === "new" || RV.look ? "0" : "1"); }
   const r = pagePart(P.page); open("mic", r || pageRange(P.page), !r); paintBar(); status("");
@@ -195,7 +205,7 @@ function dues() { if (RV) return $("rounds").replaceChildren(); if (S?.round || 
 /** The reciter goes on page after page. With a focus he stays inside it. */
 function listen(at) {
   if (playing) return stopAudio(); const f = P.focus, first = f ? pageOf(f.from.surah, f.from.ayah) : 1, last = f ? pageOf(f.to.surah, f.to.ayah) : 604; if (!spans.length) goPage(first);
-  if (!(TEST && window.__bars)) clean(true); let skip = at?.surah ? Math.max(0, [...groups.keys()].indexOf(at.surah + ":" + at.ayah)) : 0; // at: the ayah to start on, only for the first page
+  if (!(TEST && window.__bars)) { clean(true); document.body.classList.add("hear"); } let skip = at?.surah ? Math.max(0, [...groups.keys()].indexOf(at.surah + ":" + at.ayah)) : 0; // at: the ayah to start on, only for the first page
   let word = at?.word; const go = () => { const l = ayahUrls().slice(skip); if (word && l[0]) l[0].push(word); word = 0; play(l, $("listen"), () => { if (!resting()) return; skip = 0; const to = P.page < last ? P.page + 1 : f && looping() ? first : 0; if (!to) return; const k = PK, y = scrollY; goPage(to, k === null && to > first ? 1 : 0); if (k !== null) { if (k !== to) peek(k); scrollTo(0, y); } go(); }, (i) => { if (i + skip >= groups.size - 2 && P.page < last) { const w = flat[pageWord[P.page]]; if (w) fetchAhead(url(w.s, w.a)); } }, true); }; go();
 }
 /** Resting with Hide on: the words are covered right away, so the switch does what it says. */
@@ -597,7 +607,23 @@ function picker(T, note) {
   }
   return { tabs, body, chosen, show };
 }
+/** Every test they made, with how far they are. */
 function testCard() {
+  if (!db.tests?.length) return newTest(); if (playing) stopAudio(); shutPick();
+  const card = (t) => {
+    const n = t.qs.length, did = t.qs.filter((q) => q.first !== undefined).length, good = t.qs.filter((q) => q.first).length, over = t.i >= t.order.length, bar = el("i"); bar.style.width = Math.round(did / n * 100) + "%";
+    const row = el("div", { className: "sv" }, el("button", { className: "nm", onclick: () => { shutList(); startTest(t.rs, t.name, new Set(t.used), t); } }, el("span", { className: "tl" }, el("strong", { textContent: t.name }), el("em", { textContent: over ? "Again ›" : did ? "Continue ›" : "Start ›" })), el("small", { textContent: over ? "Finished, " + good + " of " + n + " right" : did === n ? "All asked. Now the ones you missed" : did + " of " + plural(n, "question") + " done" }), el("div", { className: "pgb" }, bar)), el("button", { className: "del", ariaLabel: "Delete " + t.name }));
+    swipeDel(row, () => { db.tests = db.tests.filter((x) => x !== t); save(); db.tests.length ? testCard() : newTest(); }); const g = grp(row); g.classList.add("plan", "tcard"); return g;
+  };
+  menuPage("Test me", "Test me", el("button", { className: "big", id: "newtest", textContent: "+ New test", onclick: newTest }), ...db.tests.map(card), el("p", { className: "tip", textContent: "Swipe left to delete a test." }));
+}
+/** Keeps the test where it is. Questions are saved by their place, not their words. */
+function keepTest(done) {
+  const t = S?.test, k = t?.rec; if (!k) return; const uniq = [...new Set(t.qs)]; let i = t.i; const order = t.qs.map((q) => uniq.indexOf(q)), now = S.round?.graded ? spotOk(S.round) : null;
+  if (!done && now !== null && i < order.length) { if (!now) order.push(order[i]); i++; } // stopped while looking at the answer: this one is over
+  Object.assign(k, { qs: uniq.map(({ key, given, ends, range, first }) => ({ key, given, ends, range, first })), order, i: done ? order.length : i, used: [...t.used].slice(-400) }); db.tests = [k, ...(db.tests || []).filter((x) => x !== k)]; save();
+}
+function newTest() {
   if (playing) stopAudio(); shutPick();
   const T = { ...(P.focus ? {} : P.test), ...Object.fromEntries(Object.entries(pickFrom()).filter(([k]) => P.focus || !P.test || /^(s|a1|a2)$/.test(k))) }; if (!P.focus && !P.test) T.by = "juz"; let n = P.per || 5;
   const go = el("button", { className: "big", id: "gotest", textContent: "Start the test" }), many = el("div", { className: "chs", role: "group" }), each = el("div", { className: "aq" }), sum = el("div", { className: "sum" }); many.style.gridTemplateColumns = "repeat(5,1fr)";
@@ -607,7 +633,7 @@ function testCard() {
     many.replaceChildren(...[1, 3, 5, 10, 20].map((x) => el("button", { className: x === n ? "on" : "", ariaPressed: String(x === n), textContent: x, onclick: () => { n = P.per = x; save(); count(); } })));
   };
   go.onclick = () => { const [rs, name] = k.chosen(); if (!P.focus) P.test = { by: T.by, juz: T.juz, s1: T.s1, s2: T.s2, p1: T.p1, p2: T.p2 }; save(); shutList(); startTest(T.by === "surah" ? rs.flatMap((r) => Array.from({ length: r.to.surah - r.from.surah + 1 }, (_, i) => ({ from: { surah: r.from.surah + i, ayah: 1 }, to: { surah: r.from.surah + i, ayah: counts[r.from.surah + i] } }))) : rs, name); };
-  menuPage("Test me", "Test me", el("div", { className: "tst2" }, k.tabs, k.body, each, many, grp(toggle("Reciter starts for me", "He reads the first words, you carry on", P.lead !== "0", (on) => { P.lead = on ? "1" : "0"; save(); }, "lead")), sum, go)); k.show();
+  menuPage("Test me", "New test", el("div", { className: "tst2" }, k.tabs, k.body, each, many, grp(toggle("Reciter starts for me", "He reads the first words, you carry on", P.lead !== "0", (on) => { P.lead = on ? "1" : "0"; save(); }, "lead")), sum, go)); k.show();
 }
 /** 1,2,3,5 -> "1 to 3, 5" */
 function runs(a) { const o = []; for (const x of a) { const l = o.at(-1); if (l && l[1] === x - 1) l[1] = x; else o.push([x, x]); } return o.map(([x, y]) => x === y ? x : y === x + 1 ? x + ", " + y : x + " to " + y).join(", "); }
@@ -635,11 +661,11 @@ function spots(words, n, used) {
   }
   return mix(out);
 }
-async function startTest(rs, label, used = new Set()) {
+async function startTest(rs, label, used = new Set(), rec) {
   if (P.lead !== "0") { unlock(); times(); }
-  const qs = mix(rs.flatMap((r) => spots(rangeWords(r), P.per || 5, used))); if (!qs.length) return ask("That's too short to test", "Pick a few more ayahs, or test the whole surah.", [["Close", null, 1]]);
+  const on = rec && rec.i < rec.order.length, per = rec?.per || P.per || 5, old = on && rec.qs.map((q) => ({ ...q, words: rangeWords(q.range) })), qs = on ? rec.order.map((k) => old[k]) : mix(rs.flatMap((r) => spots(rangeWords(r), per, used))); if (!qs.length) return ask("That's too short to test", "Pick a few more ayahs, or test the whole surah.", [["Close", null, 1]]);
   if (PREVIEW) return begin("mic"); let mic; try { mic = (await0()).openMic(P.mic); } catch (e) { return micFail(e); }
-  qs.forEach((q) => used.add(q.key)); open("mic", qs[0].range); S.mic = mic; S.test = { rs, label, used, qs, i: 0, over: false };
+  qs.forEach((q) => used.add(q.key)); const i = on ? rec.i : 0; open("mic", qs[i].range); S.mic = mic; S.test = { rs, label, used, qs, i, over: false, rec: rec || (db.tests || []).find((t) => t.name === label && t.i >= t.order.length) || { name: label, rs, per } }; S.test.rec.per = per; keepTest();
   if (!(await getReady(S))) return; askSpot();
 }
 const testName = () => { const t = S.test, q = t.qs[t.i]; return t.label + ". " + (q.first === undefined ? "Spot " + (t.i + 1) + " of " + new Set(t.qs).size : "Once more") + ". Carry on from here"; };
@@ -670,16 +696,16 @@ function testPause() {
 }
 /** Write down how this spot went. The first try is the one that counts for the score. */
 function noteSpot() { const t = S.test, q = t.qs[t.i], r = S.round; if (!q || !r?.graded) return true; const ok = spotOk(r); q.first ??= ok; return ok; }
-function nextSpot() { const t = S.test; stopAudio(); if (!noteSpot()) t.qs.push(t.qs[t.i]); t.i++; if (t.i >= t.qs.length) return endTest(true); again(askSpot); }
+function nextSpot() { const t = S.test; stopAudio(); if (!noteSpot()) t.qs.push(t.qs[t.i]); t.i++; S.round = null; keepTest(); if (t.i >= t.qs.length) return endTest(true); again(askSpot); }
 function endTest(done) {
-  const t = S.test; if (done !== true) noteSpot(); clearInterval(S.timer); stopAudio(); if (S.mic) S.mic.onAudio = null; const old = S.session; S.session = null; S.round?.finish(); old?.dispose(); closeMic(); t.over = true;
+  const t = S.test; if (done !== true) noteSpot(); keepTest(done === true); clearInterval(S.timer); stopAudio(); if (S.mic) S.mic.onAudio = null; const old = S.session; S.session = null; S.round?.finish(); old?.dispose(); closeMic(); t.over = true;
   if (![...t.qs].some((q) => q.first !== undefined)) return home(); testDone();
 }
 function testDone() {
   const t = S.test, asked = [...new Set(t.qs)].filter((q) => q.first !== undefined), good = asked.filter((q) => q.first).length, bad = asked.filter((q) => !q.first); $("mushaf").classList.remove("test"); status("Test on " + t.label);
   dock(el("div", { className: "verdict " + (bad.length ? "ask" : "yes") }, el("b", { textContent: good + " of " + asked.length }), el("small", { textContent: bad.length ? "right the first time. Tap one you missed to revise it:" : "All right the first time." })),
     ...(bad.length ? [el("div", { className: "spots" }, ...bad.map((q) => el("button", { textContent: rangeName(q.range), onclick: () => setFocus(q.range) })))] : []),
-    bi(ib("x", "Close", home), ib("test", "New spots", () => startTest(t.rs, t.label, t.used), { className: "main" })));
+    bi(ib("x", "Close", home), ib("test", t.i < t.qs.length ? "Go on" : "New spots", () => startTest(t.rs, t.label, t.used, t.rec), { className: "main" })));
 }
 
 /* ---------- the switches ---------- */
@@ -843,24 +869,24 @@ function fetchAhead(src) {
 function play(list, b, done, each, full) {
   const same = b && playing && playing.b === b; stopAudio(); if (same) return;
   if (resting()) spans.forEach((s) => s.classList.remove("hid")); // listening: read along
-  strayed = strayed && !!full && scrolly(); const q = playing = { b, face: b?.innerHTML, full }; awake(); corner(); let i = 0; if (b?.classList.contains("ib")) { face(b, "stop", "Stop"); b.classList.add("lit"); } const who = P.reciter; times(who);
-  const go = async () => {
-    if (playing !== q) return; if (q.held) { q.after = go; return; } q.on = q.cut = false; audio.volume = 1; clearInterval(q.tick); q.g?.classList.remove("playing"); q.box?.classList.remove("say"); q.box = null; if (i >= list.length) { stopAudio(true); done?.(); if (!playing) hush(); return; }
+  strayed = strayed && !!full && scrolly(); let i = 0; const q = playing = { b, face: b?.innerHTML, full, list, jump: (n) => { i = n; go(true); } }; if (full) { REP.n = 0; REP.c = 1; } awake(); corner(); if (b?.classList.contains("ib")) { face(b, "stop", "Stop"); b.classList.add("lit"); } const who = P.reciter; times(who);
+  const go = async (hopped) => {
+    if (playing !== q) return; const turn = q.turn = (q.turn || 0) + 1; if (q.held) { q.after = () => go(hopped); return; } q.on = q.cut = false; audio.volume = 1; clearInterval(q.tick); q.g?.classList.remove("playing"); q.box?.classList.remove("say"); q.box = null; if (full && hopped !== true && i > 0 && REP.n) { if (REP.c < REP.n) { REP.c++; i--; list[i] = list[i].slice(0, 2); } else { REP.n = 0; REP.c = 1; } } if (i >= list.length) { stopAudio(true); done?.(); if (!playing) hush(); return; }
     const [src, g, a, z] = list[i]; each?.(i); i++; const next = list.slice(i, i + 2), more = () => { for (const x of next) if (x[2] === undefined) fetchAhead(x[0]); }; if (ahead.get(src)?.u) more(); else audio.addEventListener("playing", more, { once: true }); q.g = g; playerAt(); /* not loaded yet: this ayah gets the whole connection */ const T = () => clock[who]?.now, at = g?.at, n = g?.list.length;
     if (g && !T()) g.classList.add("playing"); if (g) keepInView(g.list[a ?? 0]);
     const from = a ? Math.max(a ? T().to[at + a - 1] : 0, T().from[at + a] - 60) : 0, to = z !== undefined && z < n - 1 ? Math.min(T().to[at + z] + 140, Math.max(T().to[at + z], T().from[at + z + 1] - 20)) : Infinity;
     audio.onloadedmetadata = audio.onseeked = null; let ready = !from, off = 0, u = null;
-    if (g && (from || to !== Infinity)) { if (i === 1 && !noClip) { audio.onended = null; unlock(); } u = await clip(src, from, to); if (playing !== q) return; }
-    if (u) { ready = true; off = from; q.src = null; audio.muted = false; audio.onended = () => { clearInterval(q.tick); q.box?.classList.remove("say"); setTimeout(go, 450); }; audio.src = u; }
+    if (g && (from || to !== Infinity)) { if (i === 1 && !noClip) { audio.onended = null; unlock(); } u = await clip(src, from, to); if (playing !== q || q.turn !== turn) return; }
+    if (u) { ready = true; off = from; q.src = null; audio.muted = false; audio.onended = () => { clearInterval(q.tick); q.box?.classList.remove("say"); setTimeout(() => q.turn === turn && go(), 450); }; audio.src = u; }
     else {
-      audio.onended = go; const seek = () => { audio.onseeked = () => { audio.onseeked = null; audio.muted = false; ready = true; }; audio.currentTime = Math.max(0, from - off) / 1000; };
+      audio.onended = () => go(); const seek = () => { audio.onseeked = () => { audio.onseeked = null; audio.muted = false; ready = true; }; audio.currentTime = Math.max(0, from - off) / 1000; };
       audio.muted = !!from; if (q.src === src && audio.readyState >= 1) { off = q.off; if (from) seek(); else audio.currentTime = 0; } else {
-        const e = ahead.get(src); if (e && !e.u && started) { await nearly(src, e, g && T() ? T().from[at] : 0); if (playing !== q) return; }
+        const e = ahead.get(src); if (e && !e.u && started) { await nearly(src, e, g && T() ? T().from[at] : 0); if (playing !== q || q.turn !== turn) return; }
         q.src = src; if (from) audio.onloadedmetadata = seek; const e2 = ahead.get(src); off = q.off = e2?.u ? e2.off : 0; audio.src = e2?.u || src; }
     }
     if (q.held) q.after = () => audio.play().catch(() => {}); else audio.play().catch((e) => { if (e.name !== "AbortError") fail(); });
     if (g) q.tick = setInterval(() => {
-      const t = audio.currentTime * 1000 + off, c = T(); if (playing !== q || !c || !ready) return; if (!u && to - t < FADE) audio.volume = Math.max(0, Math.min(1, (to - t) / FADE)); if (!u && t >= to) { clearInterval(q.tick); q.cut = true; audio.pause(); q.box?.classList.remove("say"); setTimeout(go, 450); return; }
+      const t = audio.currentTime * 1000 + off, c = T(); if (playing !== q || !c || !ready) return; if (!u && to - t < FADE) audio.volume = Math.max(0, Math.min(1, (to - t) / FADE)); if (!u && t >= to) { clearInterval(q.tick); q.cut = true; audio.pause(); q.box?.classList.remove("say"); setTimeout(() => q.turn === turn && go(), 450); return; }
       let k = a ?? 0; while (k + 1 < n && c.from[at + k + 1] <= t + 40) k++; const box = t + 40 < c.from[at + (a ?? 0)] ? null : g.list[k]; if (box === q.box) return;
       g.classList.remove("playing"); q.box?.classList.remove("say"); q.box = box; if (box) { box.classList.add("say"); keepInView(box); }
     }, 45);
@@ -963,7 +989,7 @@ function nearWord(e) {
 }
 $("mushaf").addEventListener("click", (e) => {
   if (S?.part && !S.mic) { const t = e.target.closest(".w"), i = t ? +t.dataset.i : -1, p = S.part; if (!S.round || (S.round.done && t && (i < p.list[p.x][0] || i > p.list[p.y][1]))) { if (t) partTap(i); return; } }
-  if (playing && resting()) return ranging ? undefined : clean(!isBare()); // listening: a tap only shows or hides the buttons, he keeps reciting
+  if (playing && resting()) { if (ranging) return; if (document.body.classList.contains("hear")) return document.body.classList.remove("hear"); return clean(!isBare()); } // listening: a tap only shows or hides the buttons, he keeps reciting
   if (!S?.round && resting() && !busy()) {
     if (RV && !aiming) { if (foldTap) return; if (!$("pop").hidden) return shutPop(); return clean(!isBare()); }
     if (e.target.closest(".pn b")) return goCard(); if (isBare()) { // the first tap brings the buttons back; on a line they would cover, it opens the card too
@@ -1025,7 +1051,15 @@ function slipsNow(r) { if (S?.round !== r || S.test || S.part || S.step || RV?.f
 /* ---------- start up ---------- */
 /* ---------- Revision: three piles a day (New, Recent, Old). Optional, from the Menu. The rules are in plan.js. ---------- */
 let RV = null; // { pile, i, look, mark }: where they are right now. Everything that must last is in db.rev.
-const PILES = ["new", "recent", "old"], TITLE = { new: "New", recent: "Recent", old: "Old" }, rev = () => db.rev;
+const PILES = ["new", "recent", "old"], TITLE = { new: "New", recent: "Recent", old: "Old" }, rev = () => db.rev, startOf = (p) => pageOf(flat[pageWord[p - 1]].s, 1);
+/* More than one plan: the one in use is db.rev, the rest wait in db.plans. */
+const plans = () => [...(db.rev?.set ? [db.rev] : []), ...(db.plans || [])].sort((x, y) => (x.no || 0) - (y.no || 0)), planName = (p) => p.name || "My hifz";
+function usePlan(p) { if (p === db.rev) return; if (RV) leaveRev(); putBack(); db.plans = [...(db.rev?.set ? [db.rev] : []), ...(db.plans || [])].filter((x) => x !== p); db.rev = p; save(); }
+/** What one plan asks for today: [new, recent, old] as [pages, done]. */
+function today(p) {
+  if (p.page && !p.start) { p.start = startOf(p.page); if (p.day?.date === day()) refreshDay(p); } startDay(p, day()); const n = p.page && !p.paused ? lesson(p).length : 0;
+  return [[n, p.day.newDone ? n : 0], ...["recent", "old"].map((k) => { const d = p.day[k], l = d.list.length; return [l, d.state === "go" ? d.list.filter((x) => d.seen[x]).length : l - d.list.filter((x) => d.marks[x] && !d.fixed[x]).length, d.state]; })];
+}
 const listOf = (k) => k === "new" ? (rev().page && !rev().paused ? lesson(rev()).map((x) => x.p) : []) : rev().day[k].list, doneWith = (k) => k === "new" ? rev().day.newDone || !listOf("new").length : rev().day[k].state === "done" || !listOf(k).length;
 const pg1 = () => listOf(RV.pile)[RV.i], halfOf = (h) => h ? (h === 2 ? ", bottom half" : ", top half") : "";
 /** "Page 106, top half", "Pages 106 and 107", "Page 106 and the top half of 107" */
@@ -1036,21 +1070,21 @@ function lessonName(l) {
 const newName = () => lessonName(lesson(rev()));
 /** Revision opens on what there is to do today. The first time it says what it is. */
 function revision() {
-  shutDrop(); shutPick(); if (playing) stopAudio(); const r = rev(), card = (mark, name, text, cls, fn) => { const i = el("i", { className: cls === "done" ? "d" : "" }); if (cls === "done") i.innerHTML = svg("ok"); else i.textContent = mark; return el("button", { className: "tc" + (cls === "now" ? " on" : ""), onclick: fn }, i, el("span", {}, el("b", { textContent: name }), el("small", { textContent: text }))); };
+  shutDrop(); shutPick(); if (playing) stopAudio(); const r = rev(), card = (mark, name, text) => { const i = el("i", { textContent: mark }); return el("div", { className: "tc" }, i, el("span", {}, el("b", { textContent: name }), el("small", { textContent: text }))); };
   if (!r?.set) return menuPage("Revision", "Revision", el("p", { className: "sub", textContent: "Keep what you memorized, a few pages a day." }), card(1, "New", "The page you are learning now"), card(5, "Recent", "The pages right before it, every day"), card(3, "Old", "The rest, a few at a time, in order"), el("button", { className: "big", id: "revgo", textContent: "Set up my plan", onclick: () => setup(1) }), ...(oldPlan ? [undoPlan()] : []));
-  startDay(r, day()); save(); const left = (k) => r.day[k].list.filter((p) => r.day[k].state === "go" ? !r.day[k].seen[p] : r.day[k].marks[p] && !r.day[k].fixed[p]), first = PILES.find((k) => !doneWith(k)), all = PILES.reduce((n, k) => n + listOf(k).length, 0), open1 = (k) => () => { shutList(); enterRev(k); };
-  const row = (k) => { const done = doneWith(k), l = left(k), d = r.day[k]; return card(done ? "" : l.length || d.list.length, TITLE[k], done ? sayList(d.list) : d.state === "fix" ? sayList(l) + " to fix" : !l.length ? "Check how they went" : l.length < d.list.length ? sayList(l) + (l.length > 1 ? " are left" : " is left") : sayList(l), done ? "done" : k === first ? "now" : "", open1(k)); };
-  const fresh = !r.page ? [] : [r.paused ? card("–", "New", "Paused", "", open1("new")) : card(lesson(r).length, "New", newName() + (r.ready && r.ready !== day() ? ". Did your teacher pass it?" : r.day.newDone ? r.ready ? ", ready for class" : ", not ready yet" : ""), r.day.newDone ? "done" : first === "new" ? "now" : "", open1("new"))], go = daysAround(r);
-  menuPage("Revision", "Revision", ...planRow(open1(), all, go), lab2(first ? "Today" : "All done for today"), ...fresh, ...["recent", "old"].filter((k) => listOf(k).length).map(row));
+  menuPage("Revision", "Revision", ...(oldPlan ? [undoPlan()] : []), ...plans().map(planCard), el("button", { className: "ad", id: "newplan", textContent: "+ New plan", onclick: () => setup(1, blank()) }), el("p", { className: "tip", textContent: "Swipe left to delete a plan." })); save();
 }
-/** Tap to open the day, the pencil changes the plan, a swipe deletes it. */
+/** One plan: tap it to start the day, the pencil changes it, a swipe deletes it. New, Recent and Old are parts of it. */
 let oldPlan = null;
-function planRow(enter, n, days) {
-  const r = rev(), after = structuredClone(r); if (after.day.old.state === "go") check(after, "old"); const [first, then] = tomorrow(after), next = [...first, ...then], line = (c, t) => el("small", { className: c, textContent: t }), pen = el("button", { className: "pen", id: "planedit", ariaLabel: "Change my plan", onclick: () => setup(1) }); pen.innerHTML = svg("pen");
-  const row = el("div", { className: "sv" }, el("button", { className: "nm", id: "plan", onclick: enter }, el("span", { textContent: "My plan ›" }), line("", plural(n, "page") + " today" + (days ? "  ·  all old pages in " + plural(days, "day") : "")), ...(next.length ? [line("tm", "Tomorrow: " + sayList(next))] : [])), pen, el("button", { className: "del", ariaLabel: "Delete my plan" }));
-  swipeDel(row, () => { if (RV) leaveRev(); putBack(); oldPlan = db.rev; delete db.rev; save(); revision(); }); const g = grp(row); g.classList.add("plan"); return [g, el("p", { className: "tip", textContent: "Swipe left to delete it." })];
+function planCard(p) {
+  const now = p === db.rev, t = today(p), all = t.reduce((n, x) => n + x[0], 0), did = t.reduce((n, x) => n + x[1], 0), over = all > 0 && t.every((x, k) => !x[0] || (k ? x[2] === "done" : x[1] === x[0]));
+  const after = structuredClone(p); if (after.day.old.state === "go") check(after, "old"); const [first, then] = tomorrow(after), next = [...first, ...then], small = (c, s) => el("small", { className: c, textContent: s }), bar = el("i"); bar.style.width = (all ? Math.round(did / all * 100) : 0) + "%";
+  const pen = el("button", { className: "pen", ariaLabel: "Change " + planName(p), onclick: () => { usePlan(p); setup("all"); } }), cell = (x, k) => { const b = el("b", { textContent: x[0] || "–" }), ok = x[0] && (k ? x[2] === "done" : x[1] === x[0]); if (ok) b.innerHTML = svg("ok"); return el("span", {}, b, k ? TITLE[PILES[k]] : p.paused ? "New, paused" : "New"); };
+  const say = over ? "All done for today" : p.ready && p.ready !== day() ? "Did your teacher pass your new page?" : did ? "Today: " + did + " of " + plural(all, "page") + " done" : all ? "Today: " + plural(all, "page") + ", not started" : "Nothing to revise yet";
+  const row = el("div", { className: "sv" }, el("button", { className: "nm", onclick: () => { usePlan(p); shutList(); enterRev(); } }, el("strong", { textContent: planName(p) }), small("", say), el("div", { className: "pgb" }, bar), el("div", { className: "p3" }, ...t.map(cell)), ...(next.length ? [small("tm", "Tomorrow: " + (next.length > 1 ? "pages " : "page ") + runs(next))] : [])), pen, el("button", { className: "del", ariaLabel: "Delete " + planName(p) })); if (now) { row.querySelector(".nm").id = "plan"; pen.id = "planedit"; } pen.innerHTML = svg("pen");
+  swipeDel(row, () => { if (now) { if (RV) leaveRev(); putBack(); delete db.rev; if (db.plans?.length) db.rev = db.plans.shift(); } else db.plans = db.plans.filter((x) => x !== p); oldPlan = p; save(); revision(); }); const g = grp(row); g.classList.add("plan"); return g;
 }
-const undoPlan = () => grp(el("div", { className: "sv" }, el("span", { className: "nm", textContent: "Plan deleted" }), el("button", { className: "undo", textContent: "Undo", onclick: () => { db.rev = oldPlan; oldPlan = null; save(); revision(); } })));
+const undoPlan = () => grp(el("div", { className: "sv" }, el("span", { className: "nm", textContent: "Plan deleted" }), el("button", { className: "undo", textContent: "Undo", onclick: () => { if (db.rev?.set) db.plans = [...(db.plans || []), oldPlan]; else db.rev = oldPlan; oldPlan = null; save(); revision(); } })));
 function enterRev(k) {
   stopAll(); aim(false); clean(false); const r = rev(); r.back ??= { page: P.page, focus: P.focus || null, hide: P.hide, first: P.first }; P.first = "0"; RV = { pile: "new", i: 0 }; document.body.classList.add("rev"); document.body.classList.remove("scrolly"); startDay(r, day()); save(); if (k === "new" && r.paused) { nextPile(); return unpausePop(); } k ? openPile(k) : nextPile();
 }
@@ -1095,7 +1129,7 @@ function paintRow() {
 }
 /** The bottom row: the arrow to the next pile, Recite, and the way back to the mushaf. New also has Listen and Parts. A swipe turns the pages. */
 function revBar() {
-  paintRow(); NAV.next.disabled = false; NAV.prev.disabled = RV.i <= 0; const to = RV.over ? null : stageAfter(), done = ib(to ? "right" : "ok", to ? TITLE[to] : "Done", revDone, { id: "rdone", className: "main" }), say = ib("mic", "Recite", revStart, { id: "recite" }), mushaf = ib("book", "Mushaf", leaveRev, { id: "back1" }); if (RV.pile !== "new") return bi(mushaf, say, done);
+  paintRow(); NAV.next.disabled = false; NAV.prev.disabled = RV.i <= 0; const to = RV.over ? null : stageAfter(), done = ib(to ? "right" : "ok", to ? TITLE[to] : "Done", revDone, { id: "rdone", className: "main" }), say = ib("mic", "Recite", revStart, { id: "recite" }), mushaf = ib("x", "Exit", leaveRev, { id: "back1" }); if (RV.pile !== "new") return bi(mushaf, say, done);
   return bi(mushaf, listenBtn(), say, ib("parts", "Parts", partsPick, { id: "rparts" }), done);
 }
 /** The pile that comes after this one, or nothing when this is the last one left. */
@@ -1157,27 +1191,32 @@ function surahList(row, only) {
   const find = el("input", { className: "sfind", type: "search", placeholder: "Find a surah", ariaLabel: "Find a surah", autocomplete: "off", oninput: () => { const q = plain3(find.value); let n = 0; for (const [r, t] of rows) n += !(r.hidden = !!q && !t.split(" ").some((x) => x.startsWith(q))); none.hidden = n > 0; } });
   box.append(...rows.map((r) => r[0])); return [find, box, none];
 }
+const blank = () => ({ page: P.page, size: 1, sur: {}, juz: [], pgs: [], learned: [], recent: 5, old: 3, at: 0, last: 0, name: plans().length ? "Plan " + (plans().length + 1) : "My hifz" });
 function setup(step, D) {
   shutDrop(); shutPick(); stopAudio(); const r = rev(), box = $("golist"), home1 = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-  D ??= r?.set ? { page: r.page, size: sizeOf(r), ...unticked(r.known), learned: [...(r.learned || [])], recent: r.recent, old: r.old, at: r.at, last: r.last, was: r.page, part: r.part } : { page: P.page, size: 1, sur: {}, juz: [], pgs: [], learned: [], recent: 5, old: 3, at: 0, last: 0 };
+  const all1 = step === "all", fromPlan = () => ({ edit: true, name: planName(r), page: r.page, size: sizeOf(r), ...unticked(r.known), learned: [...(r.learned || [])], recent: r.recent, old: r.old, at: r.at, last: r.last, was: r.page, part: r.part }); D ??= r?.set ? fromPlan() : blank();
   const tabs = (opts, now, fn) => el("div", { className: "tabs" }, ...opts.map(([k, t]) => el("button", { className: k === now ? "on" : "", textContent: t, onclick: () => fn(k) }))), ask1 = (t, small) => el("div", { className: "aq", textContent: t }, ...(small ? [el("small", { textContent: small })] : []));
   const chips = (label, opts, now, fn, cols = opts.length) => { const c = el("div", { className: "chs", role: "group", ariaLabel: label }, ...opts.map(([v, t, small]) => el("button", { className: v === now ? "on" : "", ariaPressed: String(v === now), ariaLabel: small || t, textContent: t, onclick: () => fn(v) }, ...(small ? [el("small", { textContent: small })] : [])))); c.style.gridTemplateColumns = `repeat(${cols},1fr)`; return c; };
   const go = (t, fn, off) => el("button", { className: "big", id: "sgo", textContent: t, onclick: fn, disabled: !!off }), sum = el("div", { className: "sum" });
-  const put = (title, kids, foot, back) => { box.replaceChildren(el("div", { className: "gh" }, back || step > 1 ? el("button", { className: "back", textContent: "Back", onclick: back || (() => setup(step - 1, D)) }) : el("span", { className: "back" }), el("b", { textContent: back ? "" : step + " of 3" }), el("button", { className: "x", ariaLabel: "Close", textContent: "✕", onclick: shutList })), el("div", { className: "su" }, el("h3", { textContent: title }), ...kids.filter(Boolean)), ...(foot ? [el("div", { className: "sf" }, sum, foot)] : [])); box.className = ""; box.hidden = false; };
-  const tmp = () => ({ ...D, need: [], known: ticked(D), page: D.page });
+  const put = (title, kids, foot, back) => { const top = box.querySelector(".su")?.dataset.t === title ? box.querySelector(".su").scrollTop : 0; box.replaceChildren(el("div", { className: "gh" }, back || +step > 1 ? el("button", { className: "back", textContent: "Back", onclick: back || (() => setup(step - 1, D)) }) : el("span", { className: "back" }), el("b", { textContent: back ? "" : all1 ? title : step + " of 3" }), el("button", { className: "x", ariaLabel: "Close", textContent: "✕", onclick: shutList })), el("div", { className: "su" + (all1 && !back ? " one" : "") }, ...(all1 && !back ? [] : [el("h3", { textContent: title })]), ...kids.filter(Boolean)), ...(foot ? [el("div", { className: "sf" }, sum, foot)] : [])); box.className = ""; box.hidden = false; const su = box.querySelector(".su"); su.dataset.t = title; su.scrollTop = top; };
+  const tmp = () => ({ ...D, start: D.page && D.s ? pageOf(D.s, 1) : 0, need: [], known: ticked(D), page: D.page });
   /** One tap on a surah, then back to where they were. */
   const pickOne = (title, fn, only) => put(title, surahList((s) => el("button", { className: "li", onclick: () => fn(s) }, el("i", { textContent: s }), el("span", {}, el("b", { textContent: names[s - 1][0] }), el("small", { textContent: counts[s] + " ayahs" }))), only), null, () => setup(step, D));
-  if (step === 1) {
+  const nameBox = (show) => show ? el("label", { className: "fl" }, el("small", { textContent: "Name" }), el("input", { type: "text", ariaLabel: "Name of this plan", maxLength: 40, autocomplete: "off", value: D.name, oninput: (e) => { D.name = e.target.value; } })) : null;
+  let redo = () => {};
+  const where1 = () => {
     if (D.page && (!D.s || pageOf(D.s, D.a) !== D.page)) { const w = flat[pageWord[D.page - 1]]; D.s = w.s; D.a = w.a; }
     const where = el("span"), say = () => { if (D.page) { const i = pageWord[D.page - 1]; where.textContent = "That is page " + D.page + ", Juz " + juz.filter((x) => x <= i).length; } }; say();
-    const ayah = D.page && el("input", { type: "number", inputMode: "numeric", min: 1, max: counts[D.s], ariaLabel: "Ayah", value: D.a, onfocus: (e) => e.target.select(), oninput: () => { D.a = Math.min(counts[D.s], Math.max(1, Math.round(+ayah.value) || 1)); D.page = pageOf(D.s, D.a); say(); }, onchange: () => { ayah.value = D.a; } });
-    return put("Where are you now?", [...(D.page ? [el("div", { className: "f2" }, el("button", { className: "fl", id: "psur", onclick: () => pickOne("Which surah?", (s) => { D.s = s; D.a = 1; D.page = pageOf(s, 1); setup(1, D); }) }, el("span", {}, el("small", { textContent: "Surah" }), names[D.s - 1][0]), "▾"), el("label", { className: "fl" }, el("small", { textContent: "Ayah" }), ayah)),
-      el("div", { className: "lnk" }, where, D.page === P.page ? "" : el("button", { textContent: "Use the open page", onclick: () => { D.page = P.page; D.s = 0; setup(1, D); } })),
-      ask1("How much is one lesson?"), chips("How much is one lesson?", [[.5, "½", "Half a page"], [1, "1", "One page"], [1.5, "1½", "Page and a half"], [2, "2", "Two pages"], [3, "3", "Three pages"], [5, "5", "Five pages"]], D.size, (v) => { D.size = v; setup(1, D); }, 3)] : []),
-      el("button", { className: "ad" + (D.page ? "" : " on"), textContent: "I'm not learning new pages", onclick: () => { D.page = D.page ? (D.was = D.page, null) : D.was || P.page; setup(1, D); } }), home1 || !matchMedia("(pointer: coarse)").matches ? null : el("p", { className: "tip", textContent: "On your phone, add this app to your Home Screen first and set it up there, so your place is saved." })], go("Next", () => setup(2, D)));
-  }
+    const ayah = D.page && el("input", { type: "number", inputMode: "numeric", min: 1, max: counts[D.s], ariaLabel: "Ayah", value: D.a, onfocus: (e) => e.target.select(), oninput: () => { D.a = Math.min(counts[D.s], Math.max(1, Math.round(+ayah.value) || 1)); D.page = pageOf(D.s, D.a); say(); redo(); }, onchange: () => { ayah.value = D.a; } });
+    return [...(D.page ? [el("div", { className: "f2" }, el("button", { className: "fl", id: "psur", onclick: () => pickOne("Which surah?", (s) => { D.s = s; D.a = 1; D.page = pageOf(s, 1); setup(step, D); }) }, el("span", {}, el("small", { textContent: "Surah" }), names[D.s - 1][0]), "▾"), el("label", { className: "fl" }, el("small", { textContent: "Ayah" }), ayah)),
+      el("div", { className: "lnk" }, where, D.page === P.page ? "" : el("button", { textContent: "Use the open page", onclick: () => { D.page = P.page; D.s = 0; setup(step, D); } })),
+      ask1(all1 ? "One lesson, in pages" : "How much is one lesson?"), chips("How much is one lesson?", [[.5, "½", "Half a page"], [1, "1", "One page"], [1.5, "1½", "Page and a half"], [2, "2", "Two pages"], [3, "3", "Three pages"], [5, "5", "Five pages"]].map((x) => all1 ? x.slice(0, 2) : x), D.size, (v) => { D.size = v; setup(step, D); }, all1 ? 6 : 3)] : []),
+      el("button", { className: "ad" + (all1 ? " mini" : "") + (D.page ? "" : " on"), textContent: "I'm not learning new pages", onclick: () => { D.page = D.page ? (D.was = D.page, null) : D.was || P.page; setup(step, D); } }), all1 || home1 || !matchMedia("(pointer: coarse)").matches ? null : el("p", { className: "tip", textContent: "On your phone, add this app to your Home Screen first and set it up there, so your place is saved." })];
+  };
+  const sayKnown = () => { const n = Object.keys(D.sur).length; return [n ? plural(n, "surah") : "", D.juz.length ? "Juz " + runs(D.juz) : "", !n && !D.juz.length && knownPages(tmp()).length ? "Pages" : ""].filter(Boolean).join(", ") || "Nothing yet"; };
+  if (step === 1) { const k = where1(); return put("Where are you now?", [nameBox(plans().length > 0), ...k], go("Next", () => setup(2, D))); }
   if (step === 2) {
-    D.by ??= D.juz.length && !Object.keys(D.sur).length ? "juz" : "surah"; const next = go("Next", () => { addPages?.(); setup(3, D); }); let body = [], addPages;
+    D.by ??= D.juz.length && !Object.keys(D.sur).length ? "juz" : "surah"; const next = go(D.edit ? "Done" : "Next", () => { addPages?.(); setup(D.edit ? "all" : 3, D); }); let body = [], addPages;
     const count = () => { const n = Object.keys(D.sur).length, pgs = knownPages(tmp()).length, t = [n ? plural(n, "surah") : "", D.juz.length ? "Juz " + runs(D.juz) : "", pgs ? plural(pgs, "page") : ""].filter(Boolean); sum.textContent = t.join(" · ") || (D.page ? "Nothing yet? Press Next." : "Tick at least one."); next.disabled = !D.page && !pgs; };
     if (D.by === "surah") body = surahList((s) => {
       const line = el("div", { className: "sl" }), n = counts[s]; let open = false;
@@ -1202,20 +1241,28 @@ function setup(step, D) {
       body = [el("div", { className: "pages" }, el("span", { textContent: "Page" }), num("From page", (v) => { a = v; }), "to", num("To page", (v) => { z = v; }), el("button", { className: "more", id: "addk", textContent: "Add", onclick: () => { if (addPages()) setup(2, D); } })), ...D.pgs.map((k, i) => el("div", { className: "rw" }, el("span", {}, k.name), el("button", { className: "x", ariaLabel: "Remove " + k.name, textContent: "✕", onclick: () => { D.pgs.splice(i, 1); setup(2, D); } }))),
         ...(D.learned.length ? [el("div", { className: "rw" }, el("span", {}, "Passed in the app: " + plural(D.learned.length, "page")), el("button", { className: "x", ariaLabel: "Remove passed pages", textContent: "✕", onclick: () => { D.learned = []; setup(2, D); } }))] : [])];
     }
-    count(); return put("What have you memorized?", [tabs([["surah", "Surah"], ["juz", "Juz"], ["page", "Pages"]], D.by, (v) => { addPages?.(); D.by = v; setup(2, D); }), ...body], next);
+    count(); return put("What have you memorized?", [tabs([["surah", "Surah"], ["juz", "Juz"], ["page", "Pages"]], D.by, (v) => { addPages?.(); D.by = v; setup(2, D); }), ...body], next, D.edit ? () => { addPages?.(); setup("all", D); } : undefined);
   }
-  const all = knownPages(tmp()); if (!D.page && !all.includes(D.last)) D.last = all.at(-1); const olds = oldPages(tmp()), rec = recentPages(tmp()); if (!olds.includes(D.at)) D.at = olds.find((p) => p >= D.at) ?? olds[0] ?? 0;
-  const few = (key, list) => { if (!list.includes(D[key])) list = [...list, D[key]].sort((a, b) => a - b); return chips(key === "old" ? "Old pages" : "Recent pages", list.map((n) => [n, "" + n]), D[key], (n) => { D[key] = n; setup(3, D); }); };
   const whole = ticked(D).filter((k) => !k.s), onPage = (p) => { const a = flat[pageWord[p - 1]].s, z = flat[(pageWord[p] ?? flat.length) - 1].s, l = Array.from({ length: z - a + 1 }, (_, i) => a + i), mine = l.filter((s) => D.sur[s] || D.learned.includes(p) || whole.some((k) => p >= k.from && p <= k.to)); return mine.length ? mine : l; }, surahsOf = (list) => [...new Set(list.flatMap(onPage))], inS = (list, s) => list.filter((p) => p >= pageOf(s, 1) && p <= pageOf(s, counts[s])), nameAt = (p) => names[onPage(p)[0] - 1][0] + ", page " + p;
-  const row = (title, id, value, fn) => el("button", { className: "fl", id, onclick: fn }, el("span", {}, el("small", { textContent: title }), value), "▾"), les = D.page ? lesson({ ...tmp(), part: D.page === r?.page && D.size === sizeOf(r) ? r.part : 1 }) : [], daily = les.length + rec.length + Math.min(D.old, olds.length);
-  return put("How much a day?", [ask1("Recent pages", "The last ones you learned"), few("recent", [3, 5, 7, 10, 20]), D.page ? null : row("Last one you learned", "plast", nameAt(D.last), () => pickOne("Last surah you learned?", (s) => { D.last = inS(all, s).at(-1); setup(3, D); }, surahsOf(all))), ask1("Old pages", "Everything before that"), few("old", [2, 3, 5, 10, 20]),
-    ...(olds.length ? [ask1("Start the old pages from"), chips("Start the old pages from", [[1, "First page"], [2, D.at === olds[0] ? "Pick a surah" : nameAt(D.at)]], D.at === olds[0] ? 1 : 2, (v) => { if (v === 1) { D.at = olds[0]; return setup(3, D); } pickOne("Start from which surah?", (s) => { D.at = inS(olds, s)[0]; setup(3, D); }, surahsOf(olds)); })] : []),
-    el("div", { className: "pl" }, ...[D.page ? "New: " + lessonName(les) : "", rec.length ? "Recent: " + runs(rec) : "", olds.length ? plural(daily, "page") + " a day, all old pages in " + plural(daysAround(tmp()), "day") : plural(daily, "page") + " a day, no old pages yet"].filter(Boolean).map((t) => el("div", { textContent: t })))], go(r?.set ? "Save" : "Start revising", () => {
-    const n = (db.rev ??= { need: [], stuck: 0, same: "", ready: null, paused: false, day: null }); if (n.page !== D.page) Object.assign(n, { part: 1, ready: null, paused: false }); if (n.day && n.page !== D.page) n.day.newDone = false; if (n.set && sizeOf(n) !== D.size) n.part = 1;
-    Object.assign(n, { set: true, page: D.page, size: D.size, half: D.size === .5, known: ticked(D), learned: D.learned, recent: D.recent, old: D.old, at: D.at, last: D.last }); if (n.day?.date === day()) refreshDay(n); oldPlan = null; save(); shutList(); enterRev();
-  }));
+  const row = (title, id, value, fn, more = "▾") => el("button", { className: "fl", id, onclick: fn }, el("span", {}, el("small", { textContent: title }), value), el("span", { className: "mo", textContent: more }));
+  const num = (key, title, small, min) => { const e = el("input", { type: "number", inputMode: "numeric", min, max: 99, ariaLabel: title + " pages a day", value: D[key], onfocus: () => e.select(), oninput: () => { D[key] = Math.min(99, Math.max(min, Math.round(+e.value) || min)); redo(); }, onchange: () => { e.value = D[key]; } }); return el("label", {}, el("b", { textContent: title }), ...(small ? [el("small", { textContent: small })] : []), e, ...(small ? [el("p", { textContent: "pages a day" })] : [])); };
+  // Typing only redraws what is under the numbers, so the keyboard stays and Save is never pulled away from under a finger.
+  const first = el("div"), plan = el("div", { className: "pl" }); redo = () => {
+    const all = knownPages(tmp()); if (!D.page && !all.includes(D.last)) D.last = all.at(-1); const olds = oldPages(tmp()), rec = recentPages(tmp()); if (!olds.includes(D.at)) D.at = olds.find((p) => p >= D.at) ?? olds[0] ?? 0;
+    const pick = () => pickOne("Start from which surah?", (s) => { D.at = inS(olds, s)[0]; setup(step, D); }, surahsOf(olds)), les = D.page ? lesson({ ...tmp(), part: r?.set && D.edit && D.page === r.page && D.size === sizeOf(r) ? r.part : 1 }) : [], daily = les.length + rec.length + Math.min(D.old, olds.length);
+    first.replaceChildren(...(D.page ? [] : all.length ? [row("Last one you learned", "plast", nameAt(D.last), () => pickOne("Last surah you learned?", (s) => { D.last = inS(all, s).at(-1); setup(step, D); }, surahsOf(all)))] : []), ...(!olds.length ? [] : all1 ? [ask1("Old pages start from"), row("Page " + D.at, "pold", names[onPage(D.at)[0] - 1][0], pick)] : [ask1("Start the old pages from"), chips("Start the old pages from", [[1, "First page"], [2, D.at === olds[0] ? "Pick a surah" : nameAt(D.at)]], D.at === olds[0] ? 1 : 2, (v) => { if (v === 1) { D.at = olds[0]; return redo(); } pick(); })]));
+    plan.replaceChildren(...[D.page ? "New: " + lessonName(les).replace(/^P/, "p") : "", rec.length ? "Recent: " + (rec.length > 1 ? "pages " : "page ") + runs(rec) : D.recent ? "Recent: none yet" : "", olds.length ? plural(daily, "page") + " a day, all old pages in " + plural(Math.ceil(olds.length / D.old), "day") : plural(daily, "page") + " a day, no old pages yet"].filter(Boolean).map((t) => el("div", { textContent: t }))); const b = $("sgo"); if (b && (all1 || step === 3)) b.disabled = !D.page && !all.length;
+  };
+  const done = () => {
+    let n = D.edit ? db.rev : null; if (!n) { const no = Math.max(0, ...plans().map((p) => p.no || 0)) + 1; n = { need: [], stuck: 0, same: "", ready: null, paused: false, day: null, no }; if (RV) leaveRev(); putBack(); if (db.rev?.set) db.plans = [db.rev, ...(db.plans || [])]; db.rev = n; }
+    if (n.page !== D.page) Object.assign(n, { part: 1, ready: null, paused: false }); if (n.day && n.page !== D.page) n.day.newDone = false; if (n.set && sizeOf(n) !== D.size) n.part = 1;
+    Object.assign(n, { set: true, name: D.name.trim() || "My hifz", page: D.page, start: tmp().start, size: D.size, half: D.size === .5, known: ticked(D), learned: D.learned, recent: D.recent, old: D.old, at: D.at, last: D.last }); if (n.day?.date === day()) refreshDay(n); oldPlan = null; save(); if (RV && D.edit) leaveRev(); revision();
+  };
+  if (all1) {
+    const k = where1(); redo(); return put("My plan", [nameBox(true), ask1("Where you are now"), ...k, ask1("What you memorized"), row(plural(knownPages(tmp()).length, "page"), "pknown", sayKnown(), () => setup(2, D), "Change"), ask1("Pages a day"), el("div", { className: "zn two" }, num("recent", "Recent", "", 0), num("old", "Old", "", 1)), first, plan], go("Save", done));
+  }
+  redo(); return put("How much a day?", [el("div", { className: "zn" }, num("recent", "Recent", "Last ones you learned", 0), num("old", "Old", "Everything before", 1)), first, plan], go("Start revising", () => { done(); shutList(); enterRev(); }));
 }
-
 /** The Home Screen app can hold on to an old copy for a long time. Each time it opens or comes back, it asks which version is the newest and loads that one. Never in the middle of anything. */
 let asked = 0;
 async function newest() {

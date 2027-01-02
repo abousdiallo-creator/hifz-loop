@@ -12,8 +12,10 @@ function walk(rev) {
 export const lesson = (rev) => rev.page ? walk(rev).out : [];
 /** Every page they know, in page order. The page being learned is not one of them yet. */
 export const knownPages = (rev) => uniq([...rev.known.flatMap((k) => Array.from({ length: k.to - k.from + 1 }, (_, i) => k.from + i)), ...(rev.learned || [])]).filter((p) => p !== rev.page);
-/** The pages right before the new one. Fewer if they know fewer. Not learning: the last ones they learned. */
-export function recentPages(rev) { const all = new Set(knownPages(rev)), out = []; for (let p = rev.page ? rev.page - 1 : rev.last; out.length < rev.recent && all.has(p); p--) out.unshift(p); return out; }
+/** The pages right before the new one. In the surah they are in, those always count, ticked or not: they just learned them. Further back only what they know. Not learning: the last ones they learned. */
+export function recentPages(rev) {
+  const all = new Set(knownPages(rev)), out = [], from = rev.page && rev.start ? rev.start : Infinity; for (let p = rev.page ? rev.page - 1 : rev.last; p > 0 && out.length < rev.recent && (p >= from || all.has(p)); p--) out.unshift(p); return out;
+}
 export const oldPages = (rev) => { const r = new Set(recentPages(rev)); return knownPages(rev).filter((p) => !r.has(p)); };
 export const daysAround = (rev) => Math.ceil(oldPages(rev).length / rev.old);
 /** Old pages from the bookmark on, going around to the beginning, leaving out the ones in skip. */
@@ -47,7 +49,7 @@ export function addMore(rev) { const p = rev.day.old, more = fromBookmark(rev, r
 /** The teacher passed it: the pages that are finished join the recent ones, and the next lesson starts where this one stopped. */
 export function pass(rev) {
   rev.ready = null; rev.day.newDone = false; const { out, p, h } = walk(rev), done = out.filter((x) => x.h !== 1).map((x) => x.p); rev.part = h; if (!done.length) return;
-  rev.learned = uniq([...(rev.learned || []), ...done]); rev.last = done.at(-1); rev.page = p; refreshDay(rev);
+  rev.learned = uniq([...(rev.learned || []), ...recentPages(rev), ...done]); rev.last = done.at(-1); rev.page = p; refreshDay(rev);
 }
 /** -> [pages that come back first, the ones after them] */
 export function tomorrow(rev) { const { list, fresh } = drawOld(rev); return [list.slice(0, list.length - fresh.length), fresh]; }

@@ -1,0 +1,28 @@
+import subprocess,time,os,json
+from playwright.sync_api import sync_playwright
+from importlib import util
+sp=util.spec_from_file_location('wav','/home/claude/work/wav.py'); w=util.module_from_spec(sp); sp.loader.exec_module(w)
+srv=subprocess.Popen(["python3","-m","http.server","8207","-d","/home/claude/app/disttest"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
+try:
+  with sync_playwright() as p:
+    ex="/usr/bin/google-chrome"; b=p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required","--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream"],**({"executable_path":ex} if os.path.exists(ex) else {})); cx=b.new_context(viewport={"width":393,"height":852},has_touch=True,is_mobile=True,device_scale_factor=2); g=cx.new_page(); g.set_default_timeout(8000); g.on("pageerror",lambda e:print("ERR",e)); g.route("**/everyayah.com/**",w.audio); k=[0]
+    def P(t): k[0]+=1; g.wait_for_timeout(350); g.screenshot(path=f"/home/claude/work/a{k[0]}.png"); print(k[0],t.ljust(18),g.evaluate("(()=>{const L=document.getElementById('golist');return (L.hidden?document.getElementById('goto').innerText+' | '+document.getElementById('status').innerText+' | '+document.getElementById('dock').innerText:L.innerText).replace(/\\s+/g,' ').slice(0,420)})()"))
+    R=lambda e:g.evaluate("JSON.stringify((()=>{const d=JSON.parse(localStorage['hifzloop.v1']);return "+e+"})())")
+    # an old plan from Version 54, page 106, only Juz 30 ticked: no recent pages there
+    g.goto("http://localhost:8207/"); g.click("#tour .lk"); g.evaluate("""(()=>{const d=JSON.parse(localStorage['hifzloop.v1']);const t=new Date(),y=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');d.rev={set:true,page:106,size:1,half:false,part:1,known:[{name:'Juz 30',from:582,to:604,j:30}],learned:[],recent:4,old:3,at:582,last:0,need:[],stuck:0,same:'',ready:null,paused:false,day:{date:y,newDone:false,recent:{list:[],fresh:[],marks:{},seen:{},fixed:{},state:'go'},old:{list:[582,583,584],fresh:[582,583,584],marks:{},seen:{},fixed:{},state:'go'}}};localStorage['hifzloop.v1']=JSON.stringify(d)})()"""); g.reload(); g.evaluate("window.__mute=1"); g.wait_for_timeout(400)
+    g.click("#revision"); P("revision, old plan"); print("   recent",R("d.rev.day.recent.list")); g.click("#planedit"); P("change plan"); g.fill("[aria-label^='Name']","Hifz with teacher"); g.fill("[aria-label^='Recent']","6"); g.fill("[aria-label^='Old']","8"); P("typed"); g.click("#pknown"); P("memorized"); g.click("#golist .tabs >> text=Surah"); g.locator(".sl").nth(1).locator(".li").click(); g.click("#sgo"); P("back on one page"); g.click("#sgo"); P("saved"); print("   ",R("[d.rev.name,d.rev.recent,d.rev.old,d.rev.start,d.rev.day.recent.list]"))
+    g.click("#newplan"); P("new plan"); g.fill("[aria-label^='Name']","Juz 30 class"); g.click("text=I'm not learning"); g.click("#sgo"); g.click("#golist .tabs >> text=Juz"); g.click(".jzs button >> text='30'"); g.click("#sgo"); P("how much"); g.fill("[aria-label^='Recent']","3"); g.fill("[aria-label^='Old']","5"); P("typed"); g.click("#sgo"); g.wait_for_timeout(500); P("started plan 2"); g.click("#back1"); P("exit"); print("   ",R("[d.rev.name,(d.plans||[]).map(p=>p.name),d.rev.back]"))
+    g.click("#revision"); P("two plans"); g.click(".plan >> text=Hifz with teacher"); g.wait_for_timeout(500); P("plan 1 started"); g.click("#bPlan"); g.click(".plan >> text=Juz 30 class"); g.wait_for_timeout(500); P("switch inside"); g.click("#bPlan"); g.click("#golist .x"); g.wait_for_timeout(200); P("x in plan page"); g.click("#back1")
+    g.click("#revision"); q=g.locator(".plan .nm").nth(1).bounding_box(); g.mouse.move(q["x"]+250,q["y"]+30); g.mouse.down(); g.mouse.move(q["x"]+60,q["y"]+30,steps=8); g.mouse.up(); g.wait_for_timeout(300); P("swiped"); g.locator(".plan .del").nth(1).click(); P("deleted"); g.click(".undo"); P("undone"); g.click("#golist .x")
+    # tests
+    g.click("#testme"); P("new test"); g.click(".juzes button >> text='30'") if g.locator(".juzes button >> text='30'").get_attribute("aria-pressed")!="true" else 0
+    for j in range(1,30):
+        e=g.locator(f".juzes button >> text='{j}'")
+        if e.get_attribute("aria-pressed")=="true": e.click()
+    g.click(".tst2 .chs >> text='3'"); g.click("#lead") if g.locator("#lead").count() and g.locator("#lead").get_attribute("aria-checked")=="true" else 0; g.click("#gotest"); g.wait_for_function("__t.S?.round",timeout=20000); g.click("#dunno"); g.wait_for_selector("#nextspot"); g.click("#nextspot"); g.wait_for_function("__t.S?.round&&!__t.S.round.graded",timeout=20000); g.click("#dunno"); g.wait_for_selector("#nextspot"); K=g.evaluate("__t.S.test.qs.map(q=>q.key)"); g.click("#dock >> text=Stop"); P("stopped at 2"); g.click("#dock >> text=Close"); g.reload(); g.evaluate("window.__mute=1"); g.click("#testme"); P("my tests"); g.click(".tcard .nm"); g.wait_for_function("__t.S?.round",timeout=20000); print("   same questions",K[:3]==g.evaluate("__t.S.test.qs.map(q=>q.key)")[:3],g.evaluate("[__t.S.test.i,__t.S.test.qs.length]")); P("goes on at 3"); 
+    for _ in range(12):
+        if not g.evaluate("!!__t.S?.test&&!__t.S.test.over"): break
+        g.evaluate("(()=>{const t=__t.S.test;t.qs[t.i].first??=false;t.qs.length=Math.min(t.qs.length,3)})()"); g.click("#dunno"); g.wait_for_selector("#nextspot"); g.evaluate("__t.S.round.clean=true"); g.click("#nextspot"); g.wait_for_timeout(600)
+    P("end"); g.click("#dock .ib >> nth=0"); g.click("#testme"); P("finished test"); g.click("#newtest"); P("new test again"); g.click("#golist .x")
+    b.close()
+finally: srv.kill()

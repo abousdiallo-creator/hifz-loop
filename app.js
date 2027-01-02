@@ -12,13 +12,13 @@ import {
   rangeName,
   rangeWords,
   wordAt
-} from "./chunk-6TTQFPS3.js";
+} from "./chunk-3D4K3F43.js";
 
 // src/store.js
 var KEY = "hifzloop.v1", GAPS = [1, 1, 3, 7, 14, 30], db = { prefs: { page: 1, hide: "0", first: "0", reciter: "Husary_64kbps" }, ranges: {} };
 try {
   let d = JSON.parse(localStorage.getItem(KEY));
-  d && (Object.assign(db.prefs, d.prefs), db.ranges = d.ranges || {}, d.rev && (db.rev = d.rev));
+  d && (Object.assign(db.prefs, d.prefs), db.ranges = d.ranges || {}, d.rev && (db.rev = d.rev), d.plans && (db.plans = d.plans), d.tests && (db.tests = d.tests));
 } catch {
 }
 var save = () => {
@@ -57,6 +57,8 @@ var I = {
   hear: '<path d="M4 13m0 2a2 2 0 0 1 2 -2h1a2 2 0 0 1 2 2v3a2 2 0 0 1 -2 2h-1a2 2 0 0 1 -2 -2z"/><path d="M15 13m0 2a2 2 0 0 1 2 -2h1a2 2 0 0 1 2 2v3a2 2 0 0 1 -2 2h-1a2 2 0 0 1 -2 -2z"/><path d="M4 15v-3a8 8 0 0 1 16 0v3"/>',
   bulb: '<path d="M3 12h1m8 -9v1m8 8h1m-15.4 -6.4l.7 .7m12.1 -.7l-.7 .7"/><path d="M9 16a5 5 0 1 1 6 0a3.500 3.500 0 0 0 -1 3a2 2 0 0 1 -4 0a3.500 3.500 0 0 0 -1 -3"/><path d="M9.700 17l4.600 0"/>',
   stage: '<path d="M11 7l-5 5l5 5"/><path d="M17 7l-5 5l5 5"/>',
+  back1: '<path d="M19 6v12l-8 -6z" fill="currentColor"/><path d="M6 6v12"/>',
+  next1: '<path d="M5 6v12l8 -6z" fill="currentColor"/><path d="M18 6v12"/>',
   pause: '<path d="M8 5v14M16 5v14" stroke-width="3"/>',
   pen: '<path d="M4 20h4l10.500 -10.500a2.800 2.800 0 1 0 -4 -4l-10.500 10.500v4"/><path d="M13.500 6.500l4 4"/>',
   test: '<path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M12 17l0 .01"/><path d="M12 13.5a1.5 1.5 0 0 1 1 -1.5a2.6 2.6 0 1 0 -3 -4"/>',
@@ -77,7 +79,7 @@ function ib(icon, label, onclick, props = {}) {
   return b.className = "ib " + (props.className || ""), face(b, icon, label), b;
 }
 function face(b, icon, label) {
-  b.innerHTML = svg(icon) + "<small></small>", b.lastChild.textContent = label;
+  b.dataset.k = icon, b.dataset.k = icon, b.innerHTML = svg(icon) + "<small></small>", b.lastChild.textContent = label;
 }
 
 // src/round.js
@@ -312,14 +314,14 @@ function walk(rev2) {
 }
 var lesson = (rev2) => rev2.page ? walk(rev2).out : [], knownPages = (rev2) => uniq([...rev2.known.flatMap((k) => Array.from({ length: k.to - k.from + 1 }, (_, i) => k.from + i)), ...rev2.learned || []]).filter((p) => p !== rev2.page);
 function recentPages(rev2) {
-  let all = new Set(knownPages(rev2)), out = [];
-  for (let p = rev2.page ? rev2.page - 1 : rev2.last; out.length < rev2.recent && all.has(p); p--) out.unshift(p);
+  let all = new Set(knownPages(rev2)), out = [], from = rev2.page && rev2.start ? rev2.start : 1 / 0;
+  for (let p = rev2.page ? rev2.page - 1 : rev2.last; p > 0 && out.length < rev2.recent && (p >= from || all.has(p)); p--) out.unshift(p);
   return out;
 }
 var oldPages = (rev2) => {
   let r = new Set(recentPages(rev2));
   return knownPages(rev2).filter((p) => !r.has(p));
-}, daysAround = (rev2) => Math.ceil(oldPages(rev2).length / rev2.old);
+};
 function fromBookmark(rev2, count, skip) {
   let all = oldPages(rev2), s = new Set(skip), i = Math.max(0, all.findIndex((p) => p >= rev2.at));
   return [...all.slice(i), ...all.slice(0, i)].filter((p) => !s.has(p)).slice(0, Math.max(0, count));
@@ -329,10 +331,10 @@ function drawOld(rev2) {
   return { list: [...first, ...fresh], fresh };
 }
 var pile = (list2, fresh = []) => ({ list: list2, fresh, marks: {}, seen: {}, fixed: {}, state: "go" });
-function startDay(rev2, today) {
-  if (rev2.day?.date === today) return;
+function startDay(rev2, today2) {
+  if (rev2.day?.date === today2) return;
   let o = drawOld(rev2);
-  rev2.day = { date: today, newDone: !1, recent: pile(recentPages(rev2)), old: pile(o.list, o.fresh) };
+  rev2.day = { date: today2, newDone: !1, recent: pile(recentPages(rev2)), old: pile(o.list, o.fresh) };
 }
 function refreshDay(rev2) {
   let d = rev2.day;
@@ -367,7 +369,7 @@ function addMore(rev2) {
 function pass(rev2) {
   rev2.ready = null, rev2.day.newDone = !1;
   let { out, p, h } = walk(rev2), done = out.filter((x) => x.h !== 1).map((x) => x.p);
-  rev2.part = h, done.length && (rev2.learned = uniq([...rev2.learned || [], ...done]), rev2.last = done.at(-1), rev2.page = p, refreshDay(rev2));
+  rev2.part = h, done.length && (rev2.learned = uniq([...rev2.learned || [], ...recentPages(rev2), ...done]), rev2.last = done.at(-1), rev2.page = p, refreshDay(rev2));
 }
 function tomorrow(rev2) {
   let { list: list2, fresh } = drawOld(rev2);
@@ -472,21 +474,56 @@ function clean(on) {
   if (on === isBare()) return;
   on && (shutDrop(), aim(!1));
   let c = document.body.classList;
-  if (c.toggle("bare", on), clearTimeout(tightT), !on) return c.remove("tight");
+  if (c.remove("hear"), c.toggle("bare", on), clearTimeout(tightT), !on) return c.remove("tight");
   let spare = parseFloat(getComputedStyle($("mushaf")).paddingBottom) - (scrolly() ? 60 : 6), top = Math.max(0, document.documentElement.scrollHeight - innerHeight - spare);
   scrollY > top && !scrolly() && scrollTo({ top, behavior: calm.matches ? "instant" : "smooth" }), tightT = setTimeout(() => {
     isBare() && c.add("tight");
   }, 420);
 }
+var REP = { n: 0, c: 1 };
 function player() {
-  let who = el("button", { className: "who", id: "who", onclick: () => reciterMenu(who) }, el("b", { textContent: RECITERS.find(([v]) => v === P.reciter)[1].replace(/ \(.*/, "") + " \u25BE" }), el("small", { id: "whoat" }));
-  return el("div", { className: "pp", id: "player" }, who, ib("pause", "Pause", () => hold(!playing?.held), { id: "pz", className: "main" }), ib("stop", "Stop", () => stopAudio(), { id: "pstop" }));
+  let who = el("button", { className: "who", id: "who", onclick: () => reciterMenu(who) }, el("b", { textContent: RECITERS.find(([v]) => v === P.reciter)[1].replace(/ \(.*/, "") + " \u25BE" }), el("small", { id: "whoat" })), t, held = !1, more = ib("loop", "Repeat", () => {
+    if (held) {
+      held = !1;
+      return;
+    }
+    REP.n = REP.n >= 10 ? 0 : Math.max(REP.n, REP.c) + 1, REP.n || (REP.c = 1), playerAt();
+  }, { id: "prep" });
+  return more.onpointerdown = () => {
+    held = !1, t = setTimeout(() => {
+      held = !0, REP.n = 0, REP.c = 1, playerAt();
+    }, 500);
+  }, more.onpointerup = more.onpointerleave = more.onpointercancel = () => clearTimeout(t), more.oncontextmenu = (e) => e.preventDefault(), el("div", { className: "pp", id: "player" }, el("div", { className: "pp1" }, who, el("button", { className: "x", id: "pstop", ariaLabel: "Stop listening", textContent: "\u2715", onclick: () => {
+    stopAudio(), clean(!1);
+  } })), el("div", { className: "pgb" }, el("i", { id: "pbar" })), el("div", { className: "pp2" }, ib("back1", "Ayah back", () => hop(-1), { id: "pback" }), ib("pause", "Pause", () => hold(!playing?.held), { id: "pz", className: "main" }), ib("next1", "Next ayah", () => hop(1), { id: "pnext" }), more));
 }
+audio.addEventListener("timeupdate", () => {
+  let b = $("pbar");
+  b && playing?.full && audio.duration > 0 && (b.style.width = Math.min(100, audio.currentTime / audio.duration * 100) + "%");
+});
 function playerAt() {
   let q = playing;
   if (!q?.full || !$("player")) return;
   let w = q.g && flat[q.g.at];
-  $("whoat").textContent = (w ? names[w.s - 1][0] + " " + w.a : "") + (q.held ? ", paused" : ""), face($("pz"), q.held ? "go" : "pause", q.held ? "Play" : "Pause");
+  $("whoat").textContent = (w ? names[w.s - 1][0] + ", ayah " + w.a : "") + (REP.n ? " \xB7 " + REP.c + " of " + REP.n : "") + (q.held ? " \xB7 paused" : ""), face($("pz"), q.held ? "go" : "pause", q.held ? "Play" : "Pause"), face($("prep"), "loop", REP.n ? REP.n + " times" : "Repeat"), $("prep").classList.toggle("lit", !!REP.n);
+}
+function hop(d) {
+  let q = playing, w = q?.full && q.g && flat[q.g.at];
+  if (!w) return;
+  let k = d < 0 ? q.g.at - 1 : wordAt(w.s, w.a) + q.g.list.length, f = P.focus, to = flat[k], id2 = to && to.s + ":" + to.a;
+  if (!to) return;
+  if (f) {
+    let n = (x) => x.surah * 1e3 + x.ayah, v = to.s * 1e3 + to.a;
+    if (v < n(f.from) || v > n(f.to)) return;
+  }
+  REP.n = 0, REP.c = 1, q.held && (q.held = !1, awake());
+  let l = q.list.findIndex((x) => x[1] === groups.get(id2));
+  if (groups.has(id2) && l >= 0) return q.jump(l);
+  if (stopAudio(!0), !groups.has(id2)) {
+    let p = pageOf(to.s, to.a);
+    PK = null, p !== P.page && goPage(p, d);
+  }
+  listen({ surah: to.s, ayah: to.a });
 }
 function hold(on) {
   let q = playing;
@@ -505,20 +542,20 @@ async function swap(v) {
   let q = playing, w0 = q?.g && flat[q.g.at];
   if (P.reciter = v, save(), playerAt(), $("who") && ($("who").querySelector("b").textContent = RECITERS.find(([x]) => x === v)[1].replace(/ \(.*/, "") + " \u25BE"), !q?.full || !w0) return void times();
   if (await Promise.race([Promise.all([times(v), fetchAhead(url(w0.s, w0.a))]), new Promise((ok) => setTimeout(ok, 4e3))]), playing !== q || P.reciter !== v) return;
-  let w = flat[q.g.at], k = clock[v]?.now && q.box ? Math.max(0, q.g.list.indexOf(q.box)) : 0;
-  stopAudio(!0), listen({ ...ayahOf(w), word: k });
+  let w = flat[q.g.at], k = clock[v]?.now && q.box ? Math.max(0, q.g.list.indexOf(q.box)) : 0, keep = { ...REP };
+  stopAudio(!0), listen({ ...ayahOf(w), word: k }), Object.assign(REP, keep), playerAt();
 }
 function corner() {
   if (resting() && !ranging) {
     let on = !!playing?.full, has = !!$("player");
-    if (on && !has && $("dock").replaceChildren(player()), !on && has && $("dock").replaceChildren(...RV ? [revBar()] : restBar()), on && playerAt(), !playing && PK !== null) return unpeek();
+    if (on && !has && $("dock").replaceChildren(player()), on || document.body.classList.remove("hear"), !on && has && $("dock").replaceChildren(...RV ? [revBar()] : restBar()), on && playerAt(), !playing && PK !== null) return unpeek();
     !playing && scrolly() && rolled();
   }
   RV?.fix && RV.heard && !playing && resting() && (RV.heard = !1, clean(!1), fixPop()), face($("quick"), playing ? "stop" : "mic", playing ? "Stop" : "Start");
 }
 function open2() {
   let c = document.body.classList;
-  return c.contains("rest") && c.contains("bare") ? [4, innerHeight - 20] : c.contains("slim") ? [0, innerHeight - 36] : [c.contains("live") ? 4 : $("bar").getBoundingClientRect().bottom, $("dock").getBoundingClientRect().top];
+  return c.contains("rest") && c.contains("bare") ? [4, c.contains("hear") ? $("dock").getBoundingClientRect().top : innerHeight - 20] : c.contains("slim") ? [0, innerHeight - 36] : [c.contains("live") ? 4 : $("bar").getBoundingClientRect().bottom, $("dock").getBoundingClientRect().top];
 }
 var theme = () => {
   let d = P.dark === "1";
@@ -683,7 +720,7 @@ function listenBtn() {
     }, 450));
   }, b.onpointerup = b.onpointerleave = b.onpointercancel = () => clearTimeout(t), b.oncontextmenu = (e) => e.preventDefault(), b;
 }
-var restBar = () => [bi(listenBtn(), ib("mic", "Start", begin, { id: "start", className: "main" }), ib("cal", "Revision", () => rev()?.set ? enterRev() : revision(), { id: "revision" }), ib("test", "Test me", testCard, { id: "testme" }))];
+var restBar = () => [bi(listenBtn(), ib("mic", "Start", begin, { id: "start", className: "main" }), ib("cal", "Revision", revision, { id: "revision" }), ib("test", "Test me", testCard, { id: "testme" }))];
 function home() {
   PK = null, shutPick(), shutSlip(), RV && (shutPop(), P.hide = RV.cover ?? (RV.pile === "new" || RV.look ? "0" : "1"));
   let r = pagePart(P.page);
@@ -704,7 +741,7 @@ function dues() {
 function listen(at) {
   if (playing) return stopAudio();
   let f = P.focus, first = f ? pageOf(f.from.surah, f.from.ayah) : 1, last = f ? pageOf(f.to.surah, f.to.ayah) : 604;
-  spans.length || goPage(first), clean(!0);
+  spans.length || goPage(first), clean(!0), document.body.classList.add("hear");
   let skip = at?.surah ? Math.max(0, [...groups.keys()].indexOf(at.surah + ":" + at.ayah)) : 0, word = at?.word, go = () => {
     let l = ayahUrls().slice(skip);
     word && l[0] && l[0].push(word), word = 0, play(l, $("listen"), () => {
@@ -837,7 +874,7 @@ function swipeDel(row, fn) {
     e.target.matches(".del:focus-visible") && put(-92, !0);
   });
 }
-var about = () => ask("About the app", "Version 54. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
+var about = () => ask("About the app", "Version 55. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
 function reciterMenu(at) {
   let names5 = () => RECITERS.map(([v, t]) => opt(t, v === P.reciter ? "\u2713" : "", () => {
     if (playing?.full) {
@@ -1028,7 +1065,7 @@ async function begin() {
     newRound();
   }
 }
-var L = null, lib = import("./listen-PKGG2EVA.js").then((m) => L = m, () => {
+var L = null, lib = import("./listen-JVXMR6YU.js").then((m) => L = m, () => {
 }), await0 = () => {
   if (!L) throw new Error("loading");
   return L;
@@ -1374,6 +1411,29 @@ function picker(T, note) {
   return { tabs, body, chosen, show };
 }
 function testCard() {
+  if (!db.tests?.length) return newTest();
+  playing && stopAudio(), shutPick();
+  let card = (t) => {
+    let n = t.qs.length, did = t.qs.filter((q) => q.first !== void 0).length, good = t.qs.filter((q) => q.first).length, over = t.i >= t.order.length, bar = el("i");
+    bar.style.width = Math.round(did / n * 100) + "%";
+    let row = el("div", { className: "sv" }, el("button", { className: "nm", onclick: () => {
+      shutList(), startTest(t.rs, t.name, new Set(t.used), t);
+    } }, el("span", { className: "tl" }, el("strong", { textContent: t.name }), el("em", { textContent: over ? "Again \u203A" : did ? "Continue \u203A" : "Start \u203A" })), el("small", { textContent: over ? "Finished, " + good + " of " + n + " right" : did === n ? "All asked. Now the ones you missed" : did + " of " + plural(n, "question") + " done" }), el("div", { className: "pgb" }, bar)), el("button", { className: "del", ariaLabel: "Delete " + t.name }));
+    swipeDel(row, () => {
+      db.tests = db.tests.filter((x) => x !== t), save(), db.tests.length ? testCard() : newTest();
+    });
+    let g = grp(row);
+    return g.classList.add("plan", "tcard"), g;
+  };
+  menuPage("Test me", "Test me", el("button", { className: "big", id: "newtest", textContent: "+ New test", onclick: newTest }), ...db.tests.map(card), el("p", { className: "tip", textContent: "Swipe left to delete a test." }));
+}
+function keepTest(done) {
+  let t = S?.test, k = t?.rec;
+  if (!k) return;
+  let uniq2 = [...new Set(t.qs)], i = t.i, order = t.qs.map((q) => uniq2.indexOf(q)), now = S.round?.graded ? spotOk(S.round) : null;
+  !done && now !== null && i < order.length && (now || order.push(order[i]), i++), Object.assign(k, { qs: uniq2.map(({ key, given, ends, range, first }) => ({ key, given, ends, range, first })), order, i: done ? order.length : i, used: [...t.used].slice(-400) }), db.tests = [k, ...(db.tests || []).filter((x) => x !== k)], save();
+}
+function newTest() {
   playing && stopAudio(), shutPick();
   let T = { ...P.focus ? {} : P.test, ...Object.fromEntries(Object.entries(pickFrom()).filter(([k2]) => P.focus || !P.test || /^(s|a1|a2)$/.test(k2))) };
   !P.focus && !P.test && (T.by = "juz");
@@ -1388,7 +1448,7 @@ function testCard() {
   go.onclick = () => {
     let [rs, name] = k.chosen();
     P.focus || (P.test = { by: T.by, juz: T.juz, s1: T.s1, s2: T.s2, p1: T.p1, p2: T.p2 }), save(), shutList(), startTest(T.by === "surah" ? rs.flatMap((r) => Array.from({ length: r.to.surah - r.from.surah + 1 }, (_, i) => ({ from: { surah: r.from.surah + i, ayah: 1 }, to: { surah: r.from.surah + i, ayah: counts[r.from.surah + i] } }))) : rs, name);
-  }, menuPage("Test me", "Test me", el("div", { className: "tst2" }, k.tabs, k.body, each, many, grp(toggle("Reciter starts for me", "He reads the first words, you carry on", P.lead !== "0", (on) => {
+  }, menuPage("Test me", "New test", el("div", { className: "tst2" }, k.tabs, k.body, each, many, grp(toggle("Reciter starts for me", "He reads the first words, you carry on", P.lead !== "0", (on) => {
     P.lead = on ? "1" : "0", save();
   }, "lead")), sum2, go)), k.show();
 }
@@ -1457,9 +1517,9 @@ function spots(words, n, used) {
   }
   return mix(out);
 }
-async function startTest(rs, label, used = /* @__PURE__ */ new Set()) {
+async function startTest(rs, label, used = /* @__PURE__ */ new Set(), rec) {
   P.lead !== "0" && (unlock(), times());
-  let qs = mix(rs.flatMap((r) => spots(rangeWords(r), P.per || 5, used)));
+  let on = rec && rec.i < rec.order.length, per = rec?.per || P.per || 5, old = on && rec.qs.map((q) => ({ ...q, words: rangeWords(q.range) })), qs = on ? rec.order.map((k) => old[k]) : mix(rs.flatMap((r) => spots(rangeWords(r), per, used)));
   if (!qs.length) return ask("That's too short to test", "Pick a few more ayahs, or test the whole surah.", [["Close", null, 1]]);
   let mic;
   try {
@@ -1467,7 +1527,9 @@ async function startTest(rs, label, used = /* @__PURE__ */ new Set()) {
   } catch (e) {
     return micFail(e);
   }
-  qs.forEach((q) => used.add(q.key)), open("mic", qs[0].range), S.mic = mic, S.test = { rs, label, used, qs, i: 0, over: !1 }, await getReady(S) && askSpot();
+  qs.forEach((q) => used.add(q.key));
+  let i = on ? rec.i : 0;
+  open("mic", qs[i].range), S.mic = mic, S.test = { rs, label, used, qs, i, over: !1, rec: rec || (db.tests || []).find((t) => t.name === label && t.i >= t.order.length) || { name: label, rs, per } }, S.test.rec.per = per, keepTest(), await getReady(S) && askSpot();
 }
 var testName = () => {
   let t = S.test, q = t.qs[t.i];
@@ -1527,12 +1589,12 @@ function noteSpot() {
 }
 function nextSpot() {
   let t = S.test;
-  if (stopAudio(), noteSpot() || t.qs.push(t.qs[t.i]), t.i++, t.i >= t.qs.length) return endTest(!0);
+  if (stopAudio(), noteSpot() || t.qs.push(t.qs[t.i]), t.i++, S.round = null, keepTest(), t.i >= t.qs.length) return endTest(!0);
   again(askSpot);
 }
 function endTest(done) {
   let t = S.test;
-  done !== !0 && noteSpot(), clearInterval(S.timer), stopAudio(), S.mic && (S.mic.onAudio = null);
+  done !== !0 && noteSpot(), keepTest(done === !0), clearInterval(S.timer), stopAudio(), S.mic && (S.mic.onAudio = null);
   let old = S.session;
   if (S.session = null, S.round?.finish(), old?.dispose(), closeMic(), t.over = !0, ![...t.qs].some((q) => q.first !== void 0)) return home();
   testDone();
@@ -1542,7 +1604,7 @@ function testDone() {
   $("mushaf").classList.remove("test"), status("Test on " + t.label), dock(
     el("div", { className: "verdict " + (bad.length ? "ask" : "yes") }, el("b", { textContent: good + " of " + asked2.length }), el("small", { textContent: bad.length ? "right the first time. Tap one you missed to revise it:" : "All right the first time." })),
     ...bad.length ? [el("div", { className: "spots" }, ...bad.map((q) => el("button", { textContent: rangeName(q.range), onclick: () => setFocus(q.range) })))] : [],
-    bi(ib("x", "Close", home), ib("test", "New spots", () => startTest(t.rs, t.label, t.used), { className: "main" }))
+    bi(ib("x", "Close", home), ib("test", t.i < t.qs.length ? "Go on" : "New spots", () => startTest(t.rs, t.label, t.used, t.rec), { className: "main" }))
   );
 }
 function flipHide() {
@@ -1625,7 +1687,7 @@ function report(r, g) {
     let i = r.idx(e.location);
     return (i === void 0 ? "outside" : e.location.ayah + ":" + e.location.word + " " + r.words[i].text) + " " + e.errorClass.replace("_", " ") + " (" + e.state + (e.confidence ? " " + Math.round(e.confidence * 100) + "%" : "") + ")";
   });
-  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 54.";
+  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 55.";
 }
 var heard = (r) => ib("list", "Mistakes", () => mistakes(r), { id: "mistakes" });
 function mistakes(r) {
@@ -1702,7 +1764,7 @@ function stopAudio(keep) {
 }
 var clock = {};
 function times(who = P.reciter) {
-  return clock[who] ??= fetch("data/times/" + who + ".json?v=54").then((r) => {
+  return clock[who] ??= fetch("data/times/" + who + ".json?v=55").then((r) => {
     if (!r.ok) throw new Error(r.status);
     return r.json();
   }).then(([gap, len]) => {
@@ -1833,19 +1895,20 @@ function play(list2, b, done, each, full) {
   let same = b && playing && playing.b === b;
   if (stopAudio(), same) return;
   resting() && spans.forEach((s) => s.classList.remove("hid")), strayed = strayed && !!full && scrolly();
-  let q = playing = { b, face: b?.innerHTML, full };
-  awake(), corner();
-  let i = 0;
-  b?.classList.contains("ib") && (face(b, "stop", "Stop"), b.classList.add("lit"));
+  let i = 0, q = playing = { b, face: b?.innerHTML, full, list: list2, jump: (n) => {
+    i = n, go(!0);
+  } };
+  full && (REP.n = 0, REP.c = 1), awake(), corner(), b?.classList.contains("ib") && (face(b, "stop", "Stop"), b.classList.add("lit"));
   let who = P.reciter;
   times(who);
-  let go = async () => {
+  let go = async (hopped) => {
     if (playing !== q) return;
+    let turn2 = q.turn = (q.turn || 0) + 1;
     if (q.held) {
-      q.after = go;
+      q.after = () => go(hopped);
       return;
     }
-    if (q.on = q.cut = !1, audio.volume = 1, clearInterval(q.tick), q.g?.classList.remove("playing"), q.box?.classList.remove("say"), q.box = null, i >= list2.length) {
+    if (q.on = q.cut = !1, audio.volume = 1, clearInterval(q.tick), q.g?.classList.remove("playing"), q.box?.classList.remove("say"), q.box = null, full && hopped !== !0 && i > 0 && REP.n && (REP.c < REP.n ? (REP.c++, i--, list2[i] = list2[i].slice(0, 2)) : (REP.n = 0, REP.c = 1)), i >= list2.length) {
       stopAudio(!0), done?.(), playing || hush();
       return;
     }
@@ -1860,13 +1923,13 @@ function play(list2, b, done, each, full) {
     let from = a ? Math.max(a ? T().to[at + a - 1] : 0, T().from[at + a] - 60) : 0, to = z !== void 0 && z < n - 1 ? Math.min(T().to[at + z] + 140, Math.max(T().to[at + z], T().from[at + z + 1] - 20)) : 1 / 0;
     audio.onloadedmetadata = audio.onseeked = null;
     let ready = !from, off = 0, u = null;
-    if (!(g && (from || to !== 1 / 0) && (i === 1 && !noClip && (audio.onended = null, unlock()), u = await clip(src, from, to), playing !== q))) {
+    if (!(g && (from || to !== 1 / 0) && (i === 1 && !noClip && (audio.onended = null, unlock()), u = await clip(src, from, to), playing !== q || q.turn !== turn2))) {
       if (u)
         ready = !0, off = from, q.src = null, audio.muted = !1, audio.onended = () => {
-          clearInterval(q.tick), q.box?.classList.remove("say"), setTimeout(go, 450);
+          clearInterval(q.tick), q.box?.classList.remove("say"), setTimeout(() => q.turn === turn2 && go(), 450);
         }, audio.src = u;
       else {
-        audio.onended = go;
+        audio.onended = () => go();
         let seek = () => {
           audio.onseeked = () => {
             audio.onseeked = null, audio.muted = !1, ready = !0;
@@ -1876,7 +1939,7 @@ function play(list2, b, done, each, full) {
           off = q.off, from ? seek() : audio.currentTime = 0;
         else {
           let e = ahead.get(src);
-          if (e && !e.u && started && (await nearly(src, e, g && T() ? T().from[at] : 0), playing !== q))
+          if (e && !e.u && started && (await nearly(src, e, g && T() ? T().from[at] : 0), playing !== q || q.turn !== turn2))
             return;
           q.src = src, from && (audio.onloadedmetadata = seek);
           let e2 = ahead.get(src);
@@ -1890,7 +1953,7 @@ function play(list2, b, done, each, full) {
         let t = audio.currentTime * 1e3 + off, c = T();
         if (playing !== q || !c || !ready) return;
         if (!u && to - t < FADE && (audio.volume = Math.max(0, Math.min(1, (to - t) / FADE))), !u && t >= to) {
-          clearInterval(q.tick), q.cut = !0, audio.pause(), q.box?.classList.remove("say"), setTimeout(go, 450);
+          clearInterval(q.tick), q.cut = !0, audio.pause(), q.box?.classList.remove("say"), setTimeout(() => q.turn === turn2 && go(), 450);
           return;
         }
         let k = a ?? 0;
@@ -2137,7 +2200,8 @@ $("mushaf").addEventListener("click", (e) => {
       return;
     }
   }
-  if (playing && resting()) return ranging ? void 0 : clean(!isBare());
+  if (playing && resting())
+    return ranging ? void 0 : document.body.classList.contains("hear") ? document.body.classList.remove("hear") : clean(!isBare());
   if (!S?.round && resting() && !busy()) {
     if (RV && !aiming)
       return foldTap ? void 0 : $("pop").hidden ? clean(!isBare()) : shutPop();
@@ -2253,7 +2317,19 @@ function slipsNow(r) {
   let a = slipsOf(r);
   a.length && slip(r, a[0]);
 }
-var RV = null, PILES = ["new", "recent", "old"], TITLE = { new: "New", recent: "Recent", old: "Old" }, rev = () => db.rev, listOf = (k) => k === "new" ? rev().page && !rev().paused ? lesson(rev()).map((x) => x.p) : [] : rev().day[k].list, doneWith = (k) => k === "new" ? rev().day.newDone || !listOf("new").length : rev().day[k].state === "done" || !listOf(k).length, pg1 = () => listOf(RV.pile)[RV.i], halfOf = (h) => h ? h === 2 ? ", bottom half" : ", top half" : "";
+var RV = null, PILES = ["new", "recent", "old"], TITLE = { new: "New", recent: "Recent", old: "Old" }, rev = () => db.rev, startOf = (p) => pageOf(flat[pageWord[p - 1]].s, 1), plans = () => [...db.rev?.set ? [db.rev] : [], ...db.plans || []].sort((x, y) => (x.no || 0) - (y.no || 0)), planName = (p) => p.name || "My hifz";
+function usePlan(p) {
+  p !== db.rev && (RV && leaveRev(), putBack(), db.plans = [...db.rev?.set ? [db.rev] : [], ...db.plans || []].filter((x) => x !== p), db.rev = p, save());
+}
+function today(p) {
+  p.page && !p.start && (p.start = startOf(p.page), p.day?.date === day() && refreshDay(p)), startDay(p, day());
+  let n = p.page && !p.paused ? lesson(p).length : 0;
+  return [[n, p.day.newDone ? n : 0], ...["recent", "old"].map((k) => {
+    let d = p.day[k], l = d.list.length;
+    return [l, d.state === "go" ? d.list.filter((x) => d.seen[x]).length : l - d.list.filter((x) => d.marks[x] && !d.fixed[x]).length, d.state];
+  })];
+}
+var listOf = (k) => k === "new" ? rev().page && !rev().paused ? lesson(rev()).map((x) => x.p) : [] : rev().day[k].list, doneWith = (k) => k === "new" ? rev().day.newDone || !listOf("new").length : rev().day[k].state === "done" || !listOf(k).length, pg1 = () => listOf(RV.pile)[RV.i], halfOf = (h) => h ? h === 2 ? ", bottom half" : ", top half" : "";
 function lessonName(l) {
   if (l.length < 2) return "Page " + l[0].p + halfOf(l[0].h);
   if (!l.some((x) => x.h)) return "Pages " + runs(l.map((x) => x.p)).replace(", ", " and ");
@@ -2263,35 +2339,35 @@ function lessonName(l) {
 var newName = () => lessonName(lesson(rev()));
 function revision() {
   shutDrop(), shutPick(), playing && stopAudio();
-  let r = rev(), card = (mark, name, text, cls, fn) => {
-    let i = el("i", { className: cls === "done" ? "d" : "" });
-    return cls === "done" ? i.innerHTML = svg("ok") : i.textContent = mark, el("button", { className: "tc" + (cls === "now" ? " on" : ""), onclick: fn }, i, el("span", {}, el("b", { textContent: name }), el("small", { textContent: text })));
+  let r = rev(), card = (mark, name, text) => {
+    let i = el("i", { textContent: mark });
+    return el("div", { className: "tc" }, i, el("span", {}, el("b", { textContent: name }), el("small", { textContent: text })));
   };
   if (!r?.set) return menuPage("Revision", "Revision", el("p", { className: "sub", textContent: "Keep what you memorized, a few pages a day." }), card(1, "New", "The page you are learning now"), card(5, "Recent", "The pages right before it, every day"), card(3, "Old", "The rest, a few at a time, in order"), el("button", { className: "big", id: "revgo", textContent: "Set up my plan", onclick: () => setup(1) }), ...oldPlan ? [undoPlan()] : []);
-  startDay(r, day()), save();
-  let left = (k) => r.day[k].list.filter((p) => r.day[k].state === "go" ? !r.day[k].seen[p] : r.day[k].marks[p] && !r.day[k].fixed[p]), first = PILES.find((k) => !doneWith(k)), all = PILES.reduce((n, k) => n + listOf(k).length, 0), open1 = (k) => () => {
-    shutList(), enterRev(k);
-  }, row = (k) => {
-    let done = doneWith(k), l = left(k), d = r.day[k];
-    return card(done ? "" : l.length || d.list.length, TITLE[k], done ? sayList(d.list) : d.state === "fix" ? sayList(l) + " to fix" : l.length ? l.length < d.list.length ? sayList(l) + (l.length > 1 ? " are left" : " is left") : sayList(l) : "Check how they went", done ? "done" : k === first ? "now" : "", open1(k));
-  }, fresh = r.page ? [r.paused ? card("\u2013", "New", "Paused", "", open1("new")) : card(lesson(r).length, "New", newName() + (r.ready && r.ready !== day() ? ". Did your teacher pass it?" : r.day.newDone ? r.ready ? ", ready for class" : ", not ready yet" : ""), r.day.newDone ? "done" : first === "new" ? "now" : "", open1("new"))] : [], go = daysAround(r);
-  menuPage("Revision", "Revision", ...planRow(open1(), all, go), lab2(first ? "Today" : "All done for today"), ...fresh, ...["recent", "old"].filter((k) => listOf(k).length).map(row));
+  menuPage("Revision", "Revision", ...oldPlan ? [undoPlan()] : [], ...plans().map(planCard), el("button", { className: "ad", id: "newplan", textContent: "+ New plan", onclick: () => setup(1, blank()) }), el("p", { className: "tip", textContent: "Swipe left to delete a plan." })), save();
 }
 var oldPlan = null;
-function planRow(enter, n, days) {
-  let r = rev(), after = structuredClone(r);
+function planCard(p) {
+  let now = p === db.rev, t = today(p), all = t.reduce((n, x) => n + x[0], 0), did = t.reduce((n, x) => n + x[1], 0), over = all > 0 && t.every((x, k) => !x[0] || (k ? x[2] === "done" : x[1] === x[0])), after = structuredClone(p);
   after.day.old.state === "go" && check(after, "old");
-  let [first, then] = tomorrow(after), next = [...first, ...then], line = (c, t) => el("small", { className: c, textContent: t }), pen = el("button", { className: "pen", id: "planedit", ariaLabel: "Change my plan", onclick: () => setup(1) });
-  pen.innerHTML = svg("pen");
-  let row = el("div", { className: "sv" }, el("button", { className: "nm", id: "plan", onclick: enter }, el("span", { textContent: "My plan \u203A" }), line("", plural(n, "page") + " today" + (days ? "  \xB7  all old pages in " + plural(days, "day") : "")), ...next.length ? [line("tm", "Tomorrow: " + sayList(next))] : []), pen, el("button", { className: "del", ariaLabel: "Delete my plan" }));
-  swipeDel(row, () => {
-    RV && leaveRev(), putBack(), oldPlan = db.rev, delete db.rev, save(), revision();
+  let [first, then] = tomorrow(after), next = [...first, ...then], small = (c, s) => el("small", { className: c, textContent: s }), bar = el("i");
+  bar.style.width = (all ? Math.round(did / all * 100) : 0) + "%";
+  let pen = el("button", { className: "pen", ariaLabel: "Change " + planName(p), onclick: () => {
+    usePlan(p), setup("all");
+  } }), cell = (x, k) => {
+    let b = el("b", { textContent: x[0] || "\u2013" });
+    return x[0] && (k ? x[2] === "done" : x[1] === x[0]) && (b.innerHTML = svg("ok")), el("span", {}, b, k ? TITLE[PILES[k]] : p.paused ? "New, paused" : "New");
+  }, say = over ? "All done for today" : p.ready && p.ready !== day() ? "Did your teacher pass your new page?" : did ? "Today: " + did + " of " + plural(all, "page") + " done" : all ? "Today: " + plural(all, "page") + ", not started" : "Nothing to revise yet", row = el("div", { className: "sv" }, el("button", { className: "nm", onclick: () => {
+    usePlan(p), shutList(), enterRev();
+  } }, el("strong", { textContent: planName(p) }), small("", say), el("div", { className: "pgb" }, bar), el("div", { className: "p3" }, ...t.map(cell)), ...next.length ? [small("tm", "Tomorrow: " + (next.length > 1 ? "pages " : "page ") + runs(next))] : []), pen, el("button", { className: "del", ariaLabel: "Delete " + planName(p) }));
+  now && (row.querySelector(".nm").id = "plan", pen.id = "planedit"), pen.innerHTML = svg("pen"), swipeDel(row, () => {
+    now ? (RV && leaveRev(), putBack(), delete db.rev, db.plans?.length && (db.rev = db.plans.shift())) : db.plans = db.plans.filter((x) => x !== p), oldPlan = p, save(), revision();
   });
   let g = grp(row);
-  return g.classList.add("plan"), [g, el("p", { className: "tip", textContent: "Swipe left to delete it." })];
+  return g.classList.add("plan"), g;
 }
 var undoPlan = () => grp(el("div", { className: "sv" }, el("span", { className: "nm", textContent: "Plan deleted" }), el("button", { className: "undo", textContent: "Undo", onclick: () => {
-  db.rev = oldPlan, oldPlan = null, save(), revision();
+  db.rev?.set ? db.plans = [...db.plans || [], oldPlan] : db.rev = oldPlan, oldPlan = null, save(), revision();
 } })));
 function enterRev(k) {
   stopAll(), aim(!1), clean(!1);
@@ -2370,7 +2446,7 @@ function paintRow() {
 }
 function revBar() {
   paintRow(), NAV.next.disabled = !1, NAV.prev.disabled = RV.i <= 0;
-  let to = RV.over ? null : stageAfter(), done = ib(to ? "right" : "ok", to ? TITLE[to] : "Done", revDone, { id: "rdone", className: "main" }), say = ib("mic", "Recite", revStart, { id: "recite" }), mushaf = ib("book", "Mushaf", leaveRev, { id: "back1" });
+  let to = RV.over ? null : stageAfter(), done = ib(to ? "right" : "ok", to ? TITLE[to] : "Done", revDone, { id: "rdone", className: "main" }), say = ib("mic", "Recite", revStart, { id: "recite" }), mushaf = ib("x", "Exit", leaveRev, { id: "back1" });
   return RV.pile !== "new" ? bi(mushaf, say, done) : bi(mushaf, listenBtn(), say, ib("parts", "Parts", partsPick, { id: "rparts" }), done);
 }
 var stageAfter = () => PILES.find((k) => k !== RV.pile && !doneWith(k));
@@ -2511,17 +2587,23 @@ function surahList(row, only) {
   } });
   return box.append(...rows.map((r) => r[0])), [find, box, none];
 }
+var blank = () => ({ page: P.page, size: 1, sur: {}, juz: [], pgs: [], learned: [], recent: 5, old: 3, at: 0, last: 0, name: plans().length ? "Plan " + (plans().length + 1) : "My hifz" });
 function setup(step, D) {
   shutDrop(), shutPick(), stopAudio();
-  let r = rev(), box = $("golist"), home1 = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-  D ??= r?.set ? { page: r.page, size: sizeOf(r), ...unticked(r.known), learned: [...r.learned || []], recent: r.recent, old: r.old, at: r.at, last: r.last, was: r.page, part: r.part } : { page: P.page, size: 1, sur: {}, juz: [], pgs: [], learned: [], recent: 5, old: 3, at: 0, last: 0 };
+  let r = rev(), box = $("golist"), home1 = matchMedia("(display-mode: standalone)").matches || navigator.standalone, all1 = step === "all", fromPlan = () => ({ edit: !0, name: planName(r), page: r.page, size: sizeOf(r), ...unticked(r.known), learned: [...r.learned || []], recent: r.recent, old: r.old, at: r.at, last: r.last, was: r.page, part: r.part });
+  D ??= r?.set ? fromPlan() : blank();
   let tabs = (opts, now, fn) => el("div", { className: "tabs" }, ...opts.map(([k, t]) => el("button", { className: k === now ? "on" : "", textContent: t, onclick: () => fn(k) }))), ask1 = (t, small) => el("div", { className: "aq", textContent: t }, ...small ? [el("small", { textContent: small })] : []), chips2 = (label, opts, now, fn, cols = opts.length) => {
     let c = el("div", { className: "chs", role: "group", ariaLabel: label }, ...opts.map(([v, t, small]) => el("button", { className: v === now ? "on" : "", ariaPressed: String(v === now), ariaLabel: small || t, textContent: t, onclick: () => fn(v) }, ...small ? [el("small", { textContent: small })] : [])));
     return c.style.gridTemplateColumns = `repeat(${cols},1fr)`, c;
   }, go = (t, fn, off) => el("button", { className: "big", id: "sgo", textContent: t, onclick: fn, disabled: !!off }), sum2 = el("div", { className: "sum" }), put = (title, kids, foot, back) => {
-    box.replaceChildren(el("div", { className: "gh" }, back || step > 1 ? el("button", { className: "back", textContent: "Back", onclick: back || (() => setup(step - 1, D)) }) : el("span", { className: "back" }), el("b", { textContent: back ? "" : step + " of 3" }), el("button", { className: "x", ariaLabel: "Close", textContent: "\u2715", onclick: shutList })), el("div", { className: "su" }, el("h3", { textContent: title }), ...kids.filter(Boolean)), ...foot ? [el("div", { className: "sf" }, sum2, foot)] : []), box.className = "", box.hidden = !1;
-  }, tmp = () => ({ ...D, need: [], known: ticked(D), page: D.page }), pickOne = (title, fn, only) => put(title, surahList((s) => el("button", { className: "li", onclick: () => fn(s) }, el("i", { textContent: s }), el("span", {}, el("b", { textContent: names[s - 1][0] }), el("small", { textContent: counts[s] + " ayahs" }))), only), null, () => setup(step, D));
-  if (step === 1) {
+    let top = box.querySelector(".su")?.dataset.t === title ? box.querySelector(".su").scrollTop : 0;
+    box.replaceChildren(el("div", { className: "gh" }, back || +step > 1 ? el("button", { className: "back", textContent: "Back", onclick: back || (() => setup(step - 1, D)) }) : el("span", { className: "back" }), el("b", { textContent: back ? "" : all1 ? title : step + " of 3" }), el("button", { className: "x", ariaLabel: "Close", textContent: "\u2715", onclick: shutList })), el("div", { className: "su" + (all1 && !back ? " one" : "") }, ...all1 && !back ? [] : [el("h3", { textContent: title })], ...kids.filter(Boolean)), ...foot ? [el("div", { className: "sf" }, sum2, foot)] : []), box.className = "", box.hidden = !1;
+    let su = box.querySelector(".su");
+    su.dataset.t = title, su.scrollTop = top;
+  }, tmp = () => ({ ...D, start: D.page && D.s ? pageOf(D.s, 1) : 0, need: [], known: ticked(D), page: D.page }), pickOne = (title, fn, only) => put(title, surahList((s) => el("button", { className: "li", onclick: () => fn(s) }, el("i", { textContent: s }), el("span", {}, el("b", { textContent: names[s - 1][0] }), el("small", { textContent: counts[s] + " ayahs" }))), only), null, () => setup(step, D)), nameBox = (show) => show ? el("label", { className: "fl" }, el("small", { textContent: "Name" }), el("input", { type: "text", ariaLabel: "Name of this plan", maxLength: 40, autocomplete: "off", value: D.name, oninput: (e) => {
+    D.name = e.target.value;
+  } })) : null, redo = () => {
+  }, where1 = () => {
     if (D.page && (!D.s || pageOf(D.s, D.a) !== D.page)) {
       let w = flat[pageWord[D.page - 1]];
       D.s = w.s, D.a = w.a;
@@ -2534,40 +2616,47 @@ function setup(step, D) {
     };
     say();
     let ayah = D.page && el("input", { type: "number", inputMode: "numeric", min: 1, max: counts[D.s], ariaLabel: "Ayah", value: D.a, onfocus: (e) => e.target.select(), oninput: () => {
-      D.a = Math.min(counts[D.s], Math.max(1, Math.round(+ayah.value) || 1)), D.page = pageOf(D.s, D.a), say();
+      D.a = Math.min(counts[D.s], Math.max(1, Math.round(+ayah.value) || 1)), D.page = pageOf(D.s, D.a), say(), redo();
     }, onchange: () => {
       ayah.value = D.a;
     } });
-    return put("Where are you now?", [
+    return [
       ...D.page ? [
         el("div", { className: "f2" }, el("button", { className: "fl", id: "psur", onclick: () => pickOne("Which surah?", (s) => {
-          D.s = s, D.a = 1, D.page = pageOf(s, 1), setup(1, D);
+          D.s = s, D.a = 1, D.page = pageOf(s, 1), setup(step, D);
         }) }, el("span", {}, el("small", { textContent: "Surah" }), names[D.s - 1][0]), "\u25BE"), el("label", { className: "fl" }, el("small", { textContent: "Ayah" }), ayah)),
         el("div", { className: "lnk" }, where2, D.page === P.page ? "" : el("button", { textContent: "Use the open page", onclick: () => {
-          D.page = P.page, D.s = 0, setup(1, D);
+          D.page = P.page, D.s = 0, setup(step, D);
         } })),
-        ask1("How much is one lesson?"),
-        chips2("How much is one lesson?", [[0.5, "\xBD", "Half a page"], [1, "1", "One page"], [1.5, "1\xBD", "Page and a half"], [2, "2", "Two pages"], [3, "3", "Three pages"], [5, "5", "Five pages"]], D.size, (v) => {
-          D.size = v, setup(1, D);
-        }, 3)
+        ask1(all1 ? "One lesson, in pages" : "How much is one lesson?"),
+        chips2("How much is one lesson?", [[0.5, "\xBD", "Half a page"], [1, "1", "One page"], [1.5, "1\xBD", "Page and a half"], [2, "2", "Two pages"], [3, "3", "Three pages"], [5, "5", "Five pages"]].map((x) => all1 ? x.slice(0, 2) : x), D.size, (v) => {
+          D.size = v, setup(step, D);
+        }, all1 ? 6 : 3)
       ] : [],
-      el("button", { className: "ad" + (D.page ? "" : " on"), textContent: "I'm not learning new pages", onclick: () => {
-        D.page = D.page ? (D.was = D.page, null) : D.was || P.page, setup(1, D);
+      el("button", { className: "ad" + (all1 ? " mini" : "") + (D.page ? "" : " on"), textContent: "I'm not learning new pages", onclick: () => {
+        D.page = D.page ? (D.was = D.page, null) : D.was || P.page, setup(step, D);
       } }),
-      home1 || !matchMedia("(pointer: coarse)").matches ? null : el("p", { className: "tip", textContent: "On your phone, add this app to your Home Screen first and set it up there, so your place is saved." })
-    ], go("Next", () => setup(2, D)));
+      all1 || home1 || !matchMedia("(pointer: coarse)").matches ? null : el("p", { className: "tip", textContent: "On your phone, add this app to your Home Screen first and set it up there, so your place is saved." })
+    ];
+  }, sayKnown = () => {
+    let n = Object.keys(D.sur).length;
+    return [n ? plural(n, "surah") : "", D.juz.length ? "Juz " + runs(D.juz) : "", !n && !D.juz.length && knownPages(tmp()).length ? "Pages" : ""].filter(Boolean).join(", ") || "Nothing yet";
+  };
+  if (step === 1) {
+    let k = where1();
+    return put("Where are you now?", [nameBox(plans().length > 0), ...k], go("Next", () => setup(2, D)));
   }
   if (step === 2) {
     D.by ??= D.juz.length && !Object.keys(D.sur).length ? "juz" : "surah";
-    let next = go("Next", () => {
-      addPages?.(), setup(3, D);
+    let next = go(D.edit ? "Done" : "Next", () => {
+      addPages?.(), setup(D.edit ? "all" : 3, D);
     }), body = [], addPages, count = () => {
       let n = Object.keys(D.sur).length, pgs = knownPages(tmp()).length, t = [n ? plural(n, "surah") : "", D.juz.length ? "Juz " + runs(D.juz) : "", pgs ? plural(pgs, "page") : ""].filter(Boolean);
       sum2.textContent = t.join(" \xB7 ") || (D.page ? "Nothing yet? Press Next." : "Tick at least one."), next.disabled = !D.page && !pgs;
     };
     if (D.by === "surah") body = surahList((s) => {
       let line = el("div", { className: "sl" }), n = counts[s], open3 = !1, draw2 = () => {
-        let v = D.sur[s], part = v && (v[0] > 1 || v[1] < n), num = (label, i) => {
+        let v = D.sur[s], part = v && (v[0] > 1 || v[1] < n), num2 = (label, i) => {
           let e = el("input", { type: "number", inputMode: "numeric", min: 1, max: n, ariaLabel: label + " of " + names[s - 1][0], value: v[i], onfocus: () => e.select(), oninput: () => {
             let x = Math.min(n, Math.max(1, Math.round(+e.value) || (i ? n : 1)));
             v[i] = x, v[0] > v[1] && (v[1 - i] = x), small.textContent = said(), count();
@@ -2580,7 +2669,7 @@ function setup(step, D) {
         } }, tick, el("span", {}, el("b", { textContent: names[s - 1][0] }), small));
         line.className = "sl" + (v ? " on" : ""), line.replaceChildren(main, ...v && n > 1 ? [el("button", { className: "prt", textContent: open3 ? "All of it" : "Part of it", onclick: () => {
           open3 = !open3, open3 || (D.sur[s] = [1, n]), draw2(), count(), open3 && line.querySelector("input:last-of-type").focus({ preventScroll: !0 });
-        } })] : [], ...v && open3 ? [el("div", { className: "ptr" }, "From", num("From ayah", 0), "to", num("To ayah", 1))] : []), part && !open3 && (line.querySelector(".prt").onclick = () => {
+        } })] : [], ...v && open3 ? [el("div", { className: "ptr" }, "From", num2("From ayah", 0), "to", num2("To ayah", 1))] : []), part && !open3 && (line.querySelector(".prt").onclick = () => {
           open3 = !0, draw2();
         });
       };
@@ -2610,15 +2699,15 @@ function setup(step, D) {
         }
       }, g.append(...b), body = [g, el("p", { className: "tip", textContent: "Tap one, or slide your finger over many." })], paint1();
     } else {
-      let a = "", z = "", num = (label, fn) => el("input", { type: "number", inputMode: "numeric", min: 1, max: 604, ariaLabel: label, oninput: (e) => fn(Math.min(604, Math.max(0, Math.round(+e.target.value) || 0))) });
+      let a = "", z = "", num2 = (label, fn) => el("input", { type: "number", inputMode: "numeric", min: 1, max: 604, ariaLabel: label, oninput: (e) => fn(Math.min(604, Math.max(0, Math.round(+e.target.value) || 0))) });
       addPages = () => {
         if (!a && !z) return !1;
         let [x, y] = [a || z, z || a].sort((p, q) => p - q);
         return D.pgs.some((k) => k.from === x && k.to === y) || D.pgs.push({ name: x === y ? "Page " + x : "Pages " + x + "\u2013" + y, from: x, to: y }), a = z = "", !0;
       }, body = [
-        el("div", { className: "pages" }, el("span", { textContent: "Page" }), num("From page", (v) => {
+        el("div", { className: "pages" }, el("span", { textContent: "Page" }), num2("From page", (v) => {
           a = v;
-        }), "to", num("To page", (v) => {
+        }), "to", num2("To page", (v) => {
           z = v;
         }), el("button", { className: "more", id: "addk", textContent: "Add", onclick: () => {
           addPages() && setup(2, D);
@@ -2633,37 +2722,53 @@ function setup(step, D) {
     }
     return count(), put("What have you memorized?", [tabs([["surah", "Surah"], ["juz", "Juz"], ["page", "Pages"]], D.by, (v) => {
       addPages?.(), D.by = v, setup(2, D);
-    }), ...body], next);
+    }), ...body], next, D.edit ? () => {
+      addPages?.(), setup("all", D);
+    } : void 0);
   }
-  let all = knownPages(tmp());
-  !D.page && !all.includes(D.last) && (D.last = all.at(-1));
-  let olds = oldPages(tmp()), rec = recentPages(tmp());
-  olds.includes(D.at) || (D.at = olds.find((p) => p >= D.at) ?? olds[0] ?? 0);
-  let few = (key, list2) => (list2.includes(D[key]) || (list2 = [...list2, D[key]].sort((a, b) => a - b)), chips2(key === "old" ? "Old pages" : "Recent pages", list2.map((n) => [n, "" + n]), D[key], (n) => {
-    D[key] = n, setup(3, D);
-  })), whole = ticked(D).filter((k) => !k.s), onPage = (p) => {
+  let whole = ticked(D).filter((k) => !k.s), onPage = (p) => {
     let a = flat[pageWord[p - 1]].s, z = flat[(pageWord[p] ?? flat.length) - 1].s, l = Array.from({ length: z - a + 1 }, (_, i) => a + i), mine2 = l.filter((s) => D.sur[s] || D.learned.includes(p) || whole.some((k) => p >= k.from && p <= k.to));
     return mine2.length ? mine2 : l;
-  }, surahsOf = (list2) => [...new Set(list2.flatMap(onPage))], inS = (list2, s) => list2.filter((p) => p >= pageOf(s, 1) && p <= pageOf(s, counts[s])), nameAt = (p) => names[onPage(p)[0] - 1][0] + ", page " + p, row = (title, id2, value, fn) => el("button", { className: "fl", id: id2, onclick: fn }, el("span", {}, el("small", { textContent: title }), value), "\u25BE"), les = D.page ? lesson({ ...tmp(), part: D.page === r?.page && D.size === sizeOf(r) ? r.part : 1 }) : [], daily = les.length + rec.length + Math.min(D.old, olds.length);
-  return put("How much a day?", [
-    ask1("Recent pages", "The last ones you learned"),
-    few("recent", [3, 5, 7, 10, 20]),
-    D.page ? null : row("Last one you learned", "plast", nameAt(D.last), () => pickOne("Last surah you learned?", (s) => {
-      D.last = inS(all, s).at(-1), setup(3, D);
-    }, surahsOf(all))),
-    ask1("Old pages", "Everything before that"),
-    few("old", [2, 3, 5, 10, 20]),
-    ...olds.length ? [ask1("Start the old pages from"), chips2("Start the old pages from", [[1, "First page"], [2, D.at === olds[0] ? "Pick a surah" : nameAt(D.at)]], D.at === olds[0] ? 1 : 2, (v) => {
+  }, surahsOf = (list2) => [...new Set(list2.flatMap(onPage))], inS = (list2, s) => list2.filter((p) => p >= pageOf(s, 1) && p <= pageOf(s, counts[s])), nameAt = (p) => names[onPage(p)[0] - 1][0] + ", page " + p, row = (title, id2, value, fn, more = "\u25BE") => el("button", { className: "fl", id: id2, onclick: fn }, el("span", {}, el("small", { textContent: title }), value), el("span", { className: "mo", textContent: more })), num = (key, title, small, min) => {
+    let e = el("input", { type: "number", inputMode: "numeric", min, max: 99, ariaLabel: title + " pages a day", value: D[key], onfocus: () => e.select(), oninput: () => {
+      D[key] = Math.min(99, Math.max(min, Math.round(+e.value) || min)), redo();
+    }, onchange: () => {
+      e.value = D[key];
+    } });
+    return el("label", {}, el("b", { textContent: title }), ...small ? [el("small", { textContent: small })] : [], e, ...small ? [el("p", { textContent: "pages a day" })] : []);
+  }, first = el("div"), plan = el("div", { className: "pl" });
+  redo = () => {
+    let all = knownPages(tmp());
+    !D.page && !all.includes(D.last) && (D.last = all.at(-1));
+    let olds = oldPages(tmp()), rec = recentPages(tmp());
+    olds.includes(D.at) || (D.at = olds.find((p) => p >= D.at) ?? olds[0] ?? 0);
+    let pick2 = () => pickOne("Start from which surah?", (s) => {
+      D.at = inS(olds, s)[0], setup(step, D);
+    }, surahsOf(olds)), les = D.page ? lesson({ ...tmp(), part: r?.set && D.edit && D.page === r.page && D.size === sizeOf(r) ? r.part : 1 }) : [], daily = les.length + rec.length + Math.min(D.old, olds.length);
+    first.replaceChildren(...D.page ? [] : all.length ? [row("Last one you learned", "plast", nameAt(D.last), () => pickOne("Last surah you learned?", (s) => {
+      D.last = inS(all, s).at(-1), setup(step, D);
+    }, surahsOf(all)))] : [], ...olds.length ? all1 ? [ask1("Old pages start from"), row("Page " + D.at, "pold", names[onPage(D.at)[0] - 1][0], pick2)] : [ask1("Start the old pages from"), chips2("Start the old pages from", [[1, "First page"], [2, D.at === olds[0] ? "Pick a surah" : nameAt(D.at)]], D.at === olds[0] ? 1 : 2, (v) => {
       if (v === 1)
-        return D.at = olds[0], setup(3, D);
-      pickOne("Start from which surah?", (s) => {
-        D.at = inS(olds, s)[0], setup(3, D);
-      }, surahsOf(olds));
-    })] : [],
-    el("div", { className: "pl" }, ...[D.page ? "New: " + lessonName(les) : "", rec.length ? "Recent: " + runs(rec) : "", olds.length ? plural(daily, "page") + " a day, all old pages in " + plural(daysAround(tmp()), "day") : plural(daily, "page") + " a day, no old pages yet"].filter(Boolean).map((t) => el("div", { textContent: t })))
-  ], go(r?.set ? "Save" : "Start revising", () => {
-    let n = db.rev ??= { need: [], stuck: 0, same: "", ready: null, paused: !1, day: null };
-    n.page !== D.page && Object.assign(n, { part: 1, ready: null, paused: !1 }), n.day && n.page !== D.page && (n.day.newDone = !1), n.set && sizeOf(n) !== D.size && (n.part = 1), Object.assign(n, { set: !0, page: D.page, size: D.size, half: D.size === 0.5, known: ticked(D), learned: D.learned, recent: D.recent, old: D.old, at: D.at, last: D.last }), n.day?.date === day() && refreshDay(n), oldPlan = null, save(), shutList(), enterRev();
+        return D.at = olds[0], redo();
+      pick2();
+    })] : []), plan.replaceChildren(...[D.page ? "New: " + lessonName(les).replace(/^P/, "p") : "", rec.length ? "Recent: " + (rec.length > 1 ? "pages " : "page ") + runs(rec) : D.recent ? "Recent: none yet" : "", olds.length ? plural(daily, "page") + " a day, all old pages in " + plural(Math.ceil(olds.length / D.old), "day") : plural(daily, "page") + " a day, no old pages yet"].filter(Boolean).map((t) => el("div", { textContent: t })));
+    let b = $("sgo");
+    b && (all1 || step === 3) && (b.disabled = !D.page && !all.length);
+  };
+  let done = () => {
+    let n = D.edit ? db.rev : null;
+    if (!n) {
+      let no = Math.max(0, ...plans().map((p) => p.no || 0)) + 1;
+      n = { need: [], stuck: 0, same: "", ready: null, paused: !1, day: null, no }, RV && leaveRev(), putBack(), db.rev?.set && (db.plans = [db.rev, ...db.plans || []]), db.rev = n;
+    }
+    n.page !== D.page && Object.assign(n, { part: 1, ready: null, paused: !1 }), n.day && n.page !== D.page && (n.day.newDone = !1), n.set && sizeOf(n) !== D.size && (n.part = 1), Object.assign(n, { set: !0, name: D.name.trim() || "My hifz", page: D.page, start: tmp().start, size: D.size, half: D.size === 0.5, known: ticked(D), learned: D.learned, recent: D.recent, old: D.old, at: D.at, last: D.last }), n.day?.date === day() && refreshDay(n), oldPlan = null, save(), RV && D.edit && leaveRev(), revision();
+  };
+  if (all1) {
+    let k = where1();
+    return redo(), put("My plan", [nameBox(!0), ask1("Where you are now"), ...k, ask1("What you memorized"), row(plural(knownPages(tmp()).length, "page"), "pknown", sayKnown(), () => setup(2, D), "Change"), ask1("Pages a day"), el("div", { className: "zn two" }, num("recent", "Recent", "", 0), num("old", "Old", "", 1)), first, plan], go("Save", done));
+  }
+  return redo(), put("How much a day?", [el("div", { className: "zn" }, num("recent", "Recent", "Last ones you learned", 0), num("old", "Old", "Everything before", 1)), first, plan], go("Start revising", () => {
+    done(), shutList(), enterRev();
   }));
 }
 var asked = 0;
@@ -2672,7 +2777,7 @@ async function newest() {
     asked = Date.now();
     try {
       let { v } = await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json();
-      if (!v || +v <= 54) return;
+      if (!v || +v <= 55) return;
       let free = () => resting() && !playing && !picked && $("golist").hidden && $("veil").hidden && $("tour").hidden && !dropFor;
       if (!free() || sessionStorage.getItem("went") === v) return;
       sessionStorage.setItem("went", v), await fetch(location.pathname, { cache: "reload" }), free() && location.reload();
