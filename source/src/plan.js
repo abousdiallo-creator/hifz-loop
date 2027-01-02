@@ -44,6 +44,8 @@ export function remark(rev, which, page, bad) {
   const p = rev.day[which]; if (bad) { p.marks[page] = 1; delete p.fixed[page]; p.state = "fix"; } else { delete p.marks[page]; if (!p.list.some((x) => p.marks[x] && !p.fixed[x])) p.state = "done"; }
   if (which === "old") { rev.need = rev.need.filter((x) => x !== page); if (bad) rev.need.unshift(page); }
 }
+/** The n old pages that come after today's. */
+export const extraOld = (rev, n) => fromBookmark(rev, n, [...rev.day.old.list, ...rev.need]);
 /** More old pages on a day with more time. They join today's pile and one check covers them all. */
 export const canAdd = (rev) => fromBookmark(rev, 1, [...rev.day.old.list, ...rev.need]).length > 0;
 export function addMore(rev) { const p = rev.day.old, more = fromBookmark(rev, rev.old, [...p.list, ...rev.need]); p.list.push(...more); p.fresh = more; p.state = "go"; return more[0]; }

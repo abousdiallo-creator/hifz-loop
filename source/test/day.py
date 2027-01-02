@@ -12,15 +12,20 @@ try:
     g.click("#sgo"); g.fill("[aria-label^='Recent']","3"); g.fill("[aria-label^='Old']","3"); g.click("#sgo"); g.wait_for_timeout(500); g.click("text=Exit"); g.wait_for_timeout(300); g.click("#revision"); g.wait_for_timeout(300)
     card=lambda:g.inner_text(".grp.plan").replace("\n"," | "); print(card()); g.click("#daydone"); g.wait_for_timeout(200); g.click(".dg >> nth=1 >> text=2"); g.click(".dg >> nth=1 >> text=3"); shot("day")
     g.click(".dayc >> text=Cancel"); g.wait_for_timeout(150); ok("Cancel changes nothing",J("__t.db.rev.need.length")==0 and "1 to 3" in card())
-    g.click("#daydone"); g.click(".dg >> nth=1 >> text=2"); g.click(".dg >> nth=1 >> text=3"); g.click("#dayok"); g.wait_for_timeout(300); print(card(), J("JSON.stringify([__t.db.rev.need,__t.db.rev.at,__t.db.rev.page,__t.db.rev.part])")); ok("next is 2 to 4","2 to 4" in card()); shot("day2")
-    g.click("#daydone"); g.click("#daypass"); g.click("#dayok"); g.wait_for_timeout(300); print(card(), J("JSON.stringify([__t.db.rev.need,__t.db.rev.at,__t.db.rev.page,__t.db.rev.part,__t.db.rev.day.recent.list])")); ok("5 to 7, page 108 top","5 to 7" in card() and J("__t.db.rev.page")==108)
-    for k in range(3): 
-      g.click("#daydone"); 
+    st=lambda:J("JSON.stringify([__t.db.rev.need,__t.db.rev.at,__t.db.rev.page,__t.db.rev.part])")
+    tomorrow=lambda:(J("__t.db.rev.day.date='2020-01-01'"),g.click(".tb >> text=Saved"),g.click(".tb >> text=Revision"),g.wait_for_timeout(200))
+    g.click("#daydone"); g.click(".dg >> nth=1 >> text=2"); g.click(".dg >> nth=1 >> text=3"); g.click("#dayok"); g.wait_for_timeout(300); print(card(),st()); ok("done for today, no next day",("All done" in card()) and not g.locator("#daydone").count() and "next day" not in card() and "2 to 4" in card()); shot("day2")
+    g.click("#dayundo"); g.wait_for_timeout(200); print(card(),st()); ok("Undo","1 to 3" in card() and g.locator("#daydone").count()==1)
+    g.click("#daydone"); ok("minus stops at today's",g.is_disabled("#oldless"))
+    for _ in range(7): g.click("#oldmore")
+    for n in ("2","9"): g.locator(".dg").nth(1).locator(f"button:text-is('{n}')").click()
+    shot("day10"); g.click("#daypass"); g.click("#dayok"); g.wait_for_timeout(300); print(card(),st()); ok("2, 9, then 11","2, 9, 11" in card() or "2, 9 and 11" in card()); tomorrow(); print("TOMORROW",card(),st()); ok("new lesson is page 108",J("__t.db.rev.page")==108 and "New 1" in card())
+    for k in range(3):
+      g.click("#daydone")
       for n in range(3): g.locator(".dg").nth(1).locator("button").nth(n).click()
-      g.click("#dayok"); g.wait_for_timeout(300)
-    print("3 bad days:",g.inner_text("#card").replace("\n"," ") if g.is_visible("#card") else "no ask"); g.click("#card >> text=Keep going"); print(card())
-    # finish inside the app, then Start next day
-    g.click("#plan"); g.wait_for_timeout(400); J("(()=>{const d=__t.db.rev.day;d.newDone=true;d.recent.state='done';d.old.state='done'})()"); g.click("text=Exit"); g.wait_for_timeout(300); g.click("#revision"); g.wait_for_timeout(200); print(card()); ok("says Start next day","Start next day" in card()); g.click("#daydone"); g.wait_for_timeout(200); print(card()); ok("new batch","Mark today done" in card())
+      g.click("#dayok"); g.wait_for_timeout(200)
+      if k<2: tomorrow()
+    ok("3 bad days asks",g.is_visible("#card >> text=Keep going")); g.click("#card >> text=Keep going"); g.click("#plan"); g.wait_for_timeout(500); print("open:",g.inner_text("#pop").replace("\n"," ")); ok("All done inside too","All done" in g.inner_text("#pop")); g.click("#pop >> text=Finish"); g.wait_for_timeout(300); g.click("#revision"); g.wait_for_timeout(200)
     # mistake boxes
     g.click("#golist .x"); g.add_script_tag(url="synth.js"); J("window.__mute=1;window.__bars=1;__t.P.hide='1';__t.setFocus({from:{surah:67,ayah:1},to:{surah:67,ayah:5}})"); g.wait_for_timeout(300); g.click("#start"); g.wait_for_function("__t.S?.session"); g.wait_for_timeout(300)
     J(SAY,[[67,1,1],[67,2,11],[["sub",[67,2,5]]]]); J(SAY,[[67,3,1],[67,3,6],[["sub",[67,3,3]]]]); g.wait_for_timeout(300); g.click(".stop"); g.wait_for_timeout(900); print(g.inner_text("#dock").replace("\n"," "),"| pop-up",g.is_visible("#slip"))

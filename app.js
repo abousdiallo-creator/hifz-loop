@@ -12,7 +12,7 @@ import {
   rangeName,
   rangeWords,
   wordAt
-} from "./chunk-T3LQU34C.js";
+} from "./chunk-AZ2GUQEX.js";
 
 // src/store.js
 var KEY = "hifzloop.v1", GAPS = [1, 1, 3, 7, 14, 30], db = { prefs: { page: 1, hide: "0", first: "0", reciter: "Husary_64kbps" }, ranges: {} };
@@ -364,7 +364,7 @@ function remark(rev2, which, page, bad) {
   let p = rev2.day[which];
   bad ? (p.marks[page] = 1, delete p.fixed[page], p.state = "fix") : (delete p.marks[page], p.list.some((x) => p.marks[x] && !p.fixed[x]) || (p.state = "done")), which === "old" && (rev2.need = rev2.need.filter((x) => x !== page), bad && rev2.need.unshift(page));
 }
-var canAdd = (rev2) => fromBookmark(rev2, 1, [...rev2.day.old.list, ...rev2.need]).length > 0;
+var extraOld = (rev2, n) => fromBookmark(rev2, n, [...rev2.day.old.list, ...rev2.need]), canAdd = (rev2) => fromBookmark(rev2, 1, [...rev2.day.old.list, ...rev2.need]).length > 0;
 function addMore(rev2) {
   let p = rev2.day.old, more = fromBookmark(rev2, rev2.old, [...p.list, ...rev2.need]);
   return p.list.push(...more), p.fresh = more, p.state = "go", more[0];
@@ -1006,7 +1006,7 @@ function swipeDel(row, fn) {
     e.target.matches(".del:focus-visible") && put(-92, !0);
   });
 }
-var about = () => ask("About the app", "Version 61. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
+var about = () => ask("About the app", "Version 62. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
 function reciterMenu(at) {
   let names5 = () => RECITERS.map(([v, t]) => opt(t, v === P.reciter ? "\u2713" : "", () => {
     if (playing?.full) {
@@ -1201,7 +1201,7 @@ async function begin() {
     newRound();
   }
 }
-var L = null, lib = import("./listen-ZZ2RH7TZ.js").then((m) => L = m, () => {
+var L = null, lib = import("./listen-HDYMTPSE.js").then((m) => L = m, () => {
 }), await0 = () => {
   if (!L) throw new Error("loading");
   return L;
@@ -1845,7 +1845,7 @@ function report(r, g) {
     let i = r.idx(e.location);
     return (i === void 0 ? "outside" : e.location.ayah + ":" + e.location.word + " " + r.words[i].text) + " " + e.errorClass.replace("_", " ") + " (" + e.state + (e.confidence ? " " + Math.round(e.confidence * 100) + "%" : "") + ")";
   });
-  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 61.";
+  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 62.";
 }
 var heard = (r) => ib("list", "Mistakes", () => mistakes(r), { id: "mistakes" });
 function mistakes(r) {
@@ -1936,7 +1936,7 @@ function stopAudio(keep) {
 }
 var clock = {};
 function times(who = P.reciter) {
-  return clock[who] ??= fetch("data/times/" + who + ".json?v=61").then((r) => {
+  return clock[who] ??= fetch("data/times/" + who + ".json?v=62").then((r) => {
     if (!r.ok) throw new Error(r.status);
     return r.json();
   }).then(([gap, len]) => {
@@ -2548,8 +2548,13 @@ function planCard(p) {
     e.stopPropagation(), usePlan(p), setup("all");
   } });
   start.insertAdjacentHTML("beforeend", svg("right")), pen.innerHTML = svg("pen") + "Change";
-  let part = (x, k) => (k ? TITLE[PILES[k]] : "New") + " " + (!k && p.paused ? "paused" : x[0] ? (k ? x[2] === "done" : x[1] === x[0]) ? "\u2713" : x[0] : "\u2013"), say = over ? "All done for today" : p.ready && p.ready !== day() ? "Did your teacher pass it?" : did ? did + " of " + plural(all, "page") + " done" : all ? plural(all, "page") + " today" : "Nothing to revise yet", row = el("div", { className: "sv" }, el("div", { className: "nm", onclick: go }, el("div", { className: "pln" }, el("span", {}, el("strong", { textContent: planName(p) }), small("", say)), start), el("div", { className: "pgb" }, bar), el("div", { className: "pln low" }, el("span", {}, small("pp3", t.map(part).join(" \xB7 ")), ...p.day.old.state === "go" && p.day.old.list.length ? [small("tm now", "Old today: " + (p.day.old.list.length > 1 ? "pages " : "page ") + runs(p.day.old.list))] : [], ...next.length ? [small("tm", "Tomorrow: " + (next.length > 1 ? "pages " : "page ") + runs(next))] : []), pen), ...all ? [el("button", { className: "mk", id: now ? "daydone" : "", textContent: over ? "Start next day" : "Mark today done", onclick: (e) => {
-    e.stopPropagation(), usePlan(p), over ? nextDay() : dayCard();
+  let part = (x, k) => (k ? TITLE[PILES[k]] : "New") + " " + (!k && p.paused ? "paused" : x[0] ? (k ? x[2] === "done" : x[1] === x[0]) ? "\u2713" : x[0] : "\u2013"), say = over ? "All done for today" : p.ready && p.ready !== day() ? "Did your teacher pass it?" : did ? did + " of " + plural(all, "page") + " done" : all ? plural(all, "page") + " today" : "Nothing to revise yet", row = el("div", { className: "sv" }, el("div", { className: "nm", onclick: go }, el("div", { className: "pln" }, el("span", {}, el("strong", { textContent: planName(p) }), small("", say)), start), el("div", { className: "pgb" }, bar), el("div", { className: "pln low" }, el("span", {}, small("pp3", t.map(part).join(" \xB7 ")), ...p.day.old.state === "go" && p.day.old.list.length ? [small("tm now", "Old today: " + (p.day.old.list.length > 1 ? "pages " : "page ") + runs(p.day.old.list))] : [], ...next.length ? [small("tm", "Tomorrow: " + (next.length > 1 ? "pages " : "page ") + runs(next))] : []), pen), ...all && !over ? [el("button", { className: "mk", id: now ? "daydone" : "", textContent: "Mark today done", onclick: (e) => {
+    e.stopPropagation(), usePlan(p), dayCard();
+  } })] : over && p.undo?.date === day() ? [el("button", { className: "mk quiet", id: "dayundo", textContent: "Undo", onclick: (e) => {
+    e.stopPropagation(), usePlan(p);
+    let was = JSON.parse(p.undo.was);
+    for (let k of Object.keys(p)) delete p[k];
+    Object.assign(p, was), save(), revision();
   } })] : []), el("button", { className: "del", ariaLabel: "Delete " + planName(p) }));
   now && (start.id = "plan", pen.id = "planedit"), swipeDel(row, () => {
     now ? (RV && leaveRev(), putBack(), delete db.rev, db.plans?.length && (db.rev = db.plans.shift())) : db.plans = db.plans.filter((x) => x !== p), oldPlan = p, save(), revision();
@@ -2558,14 +2563,24 @@ function planCard(p) {
   return g.classList.add("plan"), g;
 }
 function dayCard() {
-  let r = rev(), d = r.day, ks = ["recent", "old"].filter((k) => d[k].state === "go" && d[k].list.length), bad = {}, c = $("card"), nw = r.page && !r.paused, passed = !1, chips2 = (k) => (bad[k] = new Set(d[k].list.filter((p) => d[k].marks[p])), el("div", { className: "dg" }, ...d[k].list.map((p) => {
-    let b = el("button", { textContent: p, onclick: () => {
-      bad[k].has(p) ? bad[k].delete(p) : bad[k].add(p), paint3();
-    } }), paint3 = () => {
-      b.className = bad[k].has(p) ? "on" : "", b.setAttribute("aria-pressed", bad[k].has(p));
+  let r = rev(), d = r.day, ks = ["recent", "old"].filter((k) => d[k].state === "go" && d[k].list.length), bad = {}, c = $("card"), nw = r.page && !r.paused, more = extraOld(r, 604), passed = !1, x = 0, pagesIn = (k) => k === "old" ? [...d.old.list, ...more.slice(0, x)] : d[k].list, chips2 = (k) => {
+    bad[k] = new Set(d[k].list.filter((p) => d[k].marks[p]));
+    let box = el("div", { className: "dg" });
+    return box.fill = () => box.replaceChildren(...pagesIn(k).map((p) => {
+      let b = el("button", { textContent: p, onclick: () => {
+        bad[k].has(p) ? bad[k].delete(p) : bad[k].add(p), paint3();
+      } }), paint3 = () => {
+        b.className = bad[k].has(p) ? "on" : "", b.setAttribute("aria-pressed", bad[k].has(p));
+      };
+      return paint3(), b;
+    })), box.fill(), box;
+  }, head = (k, box) => {
+    if (k !== "old" || !more.length) return lab2(TITLE[k]);
+    let n = el("b"), less = el("button", { textContent: "\u2212", ariaLabel: "One page less", id: "oldless", onclick: () => go(-1) }), plus = el("button", { textContent: "+", ariaLabel: "One more page", id: "oldmore", onclick: () => go(1) }), go = (s) => {
+      s < 0 && bad.old.delete(more[x - 1]), x = Math.max(0, Math.min(more.length, x + s)), n.textContent = d.old.list.length + x, less.disabled = !x, plus.disabled = x >= more.length, box.fill(), s > 0 && (box.scrollTop = box.scrollHeight);
     };
-    return paint3(), b;
-  }))), no = btn2("Not yet", () => {
+    return go(0), el("div", { className: "dh2" }, lab2("Old"), el("span", { textContent: "Pages you did" }), el("div", { className: "num3" }, less, n, plus));
+  }, no = btn2("Not yet", () => {
     passed = !1, paint2();
   }), yes = btn2("Passed", () => {
     passed = !0, paint2();
@@ -2574,23 +2589,27 @@ function dayCard() {
   };
   paint2();
   let done = () => {
-    shut();
+    shut(), delete r.undo;
+    let was = JSON.stringify(r);
+    if (ks.includes("old") && x) {
+      let e = more.slice(0, x);
+      d.old.list.push(...e), d.old.fresh = [...d.old.fresh, ...e];
+    }
     for (let k of ks)
       d[k].marks = Object.fromEntries([...bad[k]].map((p) => [p, 1])), d[k].fixed = {}, check(r, k);
-    passed && pass(r);
-    let stuck = r.stuck >= 3 && r.page && !r.paused, l = d.old.list;
-    nextDay(), stuck && ask("Pause new pages for now?", "Pages " + sayList(l) + " needed work 3 days in a row.", [["Pause", () => {
+    passed && pass(r), d.newDone = !0;
+    for (let k of ["recent", "old"])
+      d[k].state = "done", d[k].fixed = { ...d[k].marks };
+    r.undo = { date: day(), was }, save(), RV && leaveRev(), revision(), r.stuck >= 3 && r.page && !r.paused && ask("Pause new pages for now?", "Pages " + sayList(d.old.list) + " needed work 3 days in a row.", [["Pause", () => {
       r.stuck = 0, r.paused = !0, save(), revision();
     }, 1], ["Keep going", () => {
       r.stuck = 0, save();
     }]]);
   };
-  c.replaceChildren(el("div", { className: "dayc" }, el("h2", { textContent: "How did today go?" }), ...ks.length ? [el("p", { textContent: "Tap any page that needs work" })] : [], ...ks.flatMap((k) => [lab2(TITLE[k]), chips2(k)]), ...nw ? [lab2("New: " + newName().replace(/^P/, "p").replace(/^T/, "t")), two(no, yes)] : [], el("hr"), two(btn2("Cancel", shut), btn2("Done", done, 1, "dayok")))), $("veil").hidden = !1, c.scrollTop = 0;
-}
-function nextDay() {
-  RV && leaveRev();
-  let r = rev();
-  r.day = null, startDay(r, day()), save(), revision(), toast("Here is your next batch");
+  c.replaceChildren(el("div", { className: "dayc" }, el("h2", { textContent: "How did today go?" }), ...ks.length ? [el("p", { textContent: "Tap any page that needs work" })] : [], ...ks.flatMap((k) => {
+    let box = chips2(k);
+    return [head(k, box), box];
+  }), ...nw ? [lab2("New: " + newName().replace(/^P/, "p").replace(/^T/, "t")), two(no, yes)] : [], el("hr"), two(btn2("Cancel", shut), btn2("Done", done, 1, "dayok")))), $("veil").hidden = !1, c.scrollTop = 0;
 }
 var undoPlan = () => grp(el("div", { className: "sv" }, el("span", { className: "nm", textContent: "Plan deleted" }), el("button", { className: "undo", textContent: "Undo", onclick: () => {
   db.rev?.set ? db.plans = [...db.plans || [], oldPlan] : db.rev = oldPlan, oldPlan = null, save(), revision();
@@ -2598,7 +2617,7 @@ var undoPlan = () => grp(el("div", { className: "sv" }, el("span", { className: 
 function enterRev(k) {
   stopAll(), aim(!1), clean(!1);
   let r = rev();
-  if (r.back ??= { page: P.page, focus: P.focus || null, hide: P.hide, first: P.first }, P.first = "0", RV = { pile: "new", i: 0 }, document.body.classList.add("rev"), document.body.classList.remove("scrolly"), startDay(r, day()), save(), k === "new" && r.paused)
+  if (delete r.undo, r.back ??= { page: P.page, focus: P.focus || null, hide: P.hide, first: P.first }, P.first = "0", RV = { pile: "new", i: 0 }, document.body.classList.add("rev"), document.body.classList.remove("scrolly"), startDay(r, day()), save(), k === "new" && r.paused)
     return nextPile(), unpausePop();
   k ? openPile(k) : nextPile();
 }
@@ -3039,7 +3058,7 @@ async function newest() {
     asked = Date.now();
     try {
       let { v } = await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json();
-      if (!v || +v <= 61) return;
+      if (!v || +v <= 62) return;
       let free = () => resting() && !playing && !picked && $("golist").hidden && $("veil").hidden && $("tour").hidden && !dropFor;
       if (!free() || sessionStorage.getItem("went") === v) return;
       sessionStorage.setItem("went", v), await fetch(location.pathname, { cache: "reload" }), free() && location.reload();

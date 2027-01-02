@@ -308,3 +308,4 @@ html,body{overscroll-behavior:none}
 #sheet .acts:not(.duo){grid-template-columns:repeat(4,1fr)!important}
 .w.boxr,.w.boxo{border-radius:6px;background-color:light-dark(#c8102e30,#ffa0a040);box-shadow:0 0 0 1.5px light-dark(#c8102e99,#ffa0a0b0)}.w.boxo{background-color:light-dark(#d9790030,#ffbd8040);box-shadow:0 0 0 1.5px light-dark(#c46a00a8,#ffbd80b0)}
 .picking #toast{display:none}
+.mk.quiet{border-color:var(--edge);font-weight:500}.dh2{display:flex;align-items:center;gap:10px;margin:14px 0 6px}#card .dayc .dh2 .lab2{margin:0;flex:1}.dh2>span{font-size:14px;color:var(--soft)}.dh2 .num3{border:1px solid var(--edge);border-radius:10px}.dh2 .num3 button{width:42px;height:42px}.dh2 .num3 b{font-size:17px}
