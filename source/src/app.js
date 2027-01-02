@@ -979,7 +979,7 @@ function drawPick() {
   }
   sh.replaceChildren(el("div", { className: "dh" }, el("span", {}, rangeName(r), el("small", { textContent: "Tap another ayah to " + (one ? "select a range" : "change it") })), el("button", { className: "x", ariaLabel: "Close", textContent: "✕", onclick: shutPick })),
     el("div", { className: "acts" }, tile("hear", "Listen", one ? "from here on" : "only these", () => listen(), "pickhear"),
-      tile("focus", "Focus", one ? "stay on this" : "stay on these", () => setFocus(r), "pickfocus"), tile("parts", "Parts", "learn in pieces", () => { shutPick(); partStart(r); }, "pickparts")));
+      tile("parts", "Parts", "learn in pieces", () => { shutPick(); partStart(r); }, "pickparts"), tile("focus", "Focus", one ? "stay on this" : "stay on these", () => setFocus(r), "pickfocus")));
   sh.hidden = false; document.body.classList.add("picking");
 }
 document.addEventListener("pointerdown", (e) => { if (aiming && e.target.closest("#start,#listen,#bMenu,#rounds")) aim(false); });
@@ -1088,9 +1088,10 @@ let oldPlan = null;
 function planCard(p) {
   const now = p === db.rev, t = today(p), all = t.reduce((n, x) => n + x[0], 0), did = t.reduce((n, x) => n + x[1], 0), over = all > 0 && t.every((x, k) => !x[0] || (k ? x[2] === "done" : x[1] === x[0]));
   const after = structuredClone(p); if (after.day.old.state === "go") check(after, "old"); const [first, then] = tomorrow(after), next = [...first, ...then], small = (c, s) => el("small", { className: c, textContent: s }), bar = el("i"); bar.style.width = (all ? Math.round(did / all * 100) : 0) + "%";
-  const pen = el("button", { className: "pen", ariaLabel: "Change " + planName(p), onclick: () => { usePlan(p); setup("all"); } }), cell = (x, k) => { const b = el("b", { textContent: x[0] || "–" }), ok = x[0] && (k ? x[2] === "done" : x[1] === x[0]); if (ok) b.innerHTML = svg("ok"); return el("span", {}, b, k ? TITLE[PILES[k]] : p.paused ? "New, paused" : "New"); };
-  const say = over ? "All done for today" : p.ready && p.ready !== day() ? "Did your teacher pass your new page?" : did ? "Today: " + did + " of " + plural(all, "page") + " done" : all ? "Today: " + plural(all, "page") + ", not started" : "Nothing to revise yet";
-  const row = el("div", { className: "sv" }, el("button", { className: "nm", onclick: () => { usePlan(p); shutList(); enterRev(); } }, el("strong", { textContent: planName(p) }), small("", say), el("div", { className: "pgb" }, bar), el("div", { className: "p3" }, ...t.map(cell)), ...(next.length ? [small("tm", "Tomorrow: " + (next.length > 1 ? "pages " : "page ") + runs(next))] : [])), pen, el("button", { className: "del", ariaLabel: "Delete " + planName(p) })); if (now) { row.querySelector(".nm").id = "plan"; pen.id = "planedit"; } pen.innerHTML = svg("pen");
+  const go = () => { usePlan(p); shutList(); enterRev(); }, start = el("button", { className: "pgo", ariaLabel: (did && !over ? "Continue " : "Start ") + planName(p), onclick: (e) => { e.stopPropagation(); go(); } }, over ? "Open" : did ? "Continue" : "Start"), pen = el("button", { className: "pch", ariaLabel: "Change " + planName(p), onclick: (e) => { e.stopPropagation(); usePlan(p); setup("all"); } }); start.insertAdjacentHTML("beforeend", svg("right")); pen.innerHTML = svg("pen") + "Change";
+  const part = (x, k) => (k ? TITLE[PILES[k]] : "New") + " " + (!k && p.paused ? "paused" : !x[0] ? "–" : (k ? x[2] === "done" : x[1] === x[0]) ? "✓" : x[0]);
+  const say = over ? "All done for today" : p.ready && p.ready !== day() ? "Did your teacher pass it?" : did ? did + " of " + plural(all, "page") + " done" : all ? plural(all, "page") + " today" : "Nothing to revise yet";
+  const row = el("div", { className: "sv" }, el("div", { className: "nm", onclick: go }, el("div", { className: "pln" }, el("span", {}, el("strong", { textContent: planName(p) }), small("", say)), start), el("div", { className: "pgb" }, bar), el("div", { className: "pln low" }, el("span", {}, small("pp3", t.map(part).join(" · ")), ...(next.length ? [small("tm", "Tomorrow: " + (next.length > 1 ? "pages " : "page ") + runs(next))] : [])), pen)), el("button", { className: "del", ariaLabel: "Delete " + planName(p) })); if (now) { start.id = "plan"; pen.id = "planedit"; }
   swipeDel(row, () => { if (now) { if (RV) leaveRev(); putBack(); delete db.rev; if (db.plans?.length) db.rev = db.plans.shift(); } else db.plans = db.plans.filter((x) => x !== p); oldPlan = p; save(); revision(); }); const g = grp(row); g.classList.add("plan"); return g;
 }
 const undoPlan = () => grp(el("div", { className: "sv" }, el("span", { className: "nm", textContent: "Plan deleted" }), el("button", { className: "undo", textContent: "Undo", onclick: () => { if (db.rev?.set) db.plans = [...(db.plans || []), oldPlan]; else db.rev = oldPlan; oldPlan = null; save(); revision(); } })));
@@ -1102,7 +1103,10 @@ function putBack() { const b = db.rev?.back; if (!b) return; Object.assign(P, b)
 function leaveRev() { RV = null; shutPop(); document.body.classList.remove("rev"); document.body.classList.toggle("scrolly", P.scroll === "1"); putBack(); document.body.classList.toggle("scrolly", scrolly()); clean(false); home(); }
 /** The first pile that is not finished, or the end of the day. */
 function nextPile() { startDay(rev(), day()); const k = PILES.find((x) => !doneWith(x)); if (k) openPile(k); else allDone(); }
+/** Learned it from a paper mushaf? A new page that was not recited in the app goes to the end of today's recent pages, so it is said once here too. */
+function joinRecent() { const d = rev().day, l = listOf("new").filter((p) => !d.said?.[p] && !d.recent.list.includes(p)); if (!l.length || d.recent.state !== "go") return; d.recent.list.push(...l); save(); }
 function openPile(k, i) {
+  if (k === "recent" && RV.pile === "new" && !doneWith("new")) joinRecent();
   startDay(rev(), day()); shutPop(); const d = rev().day[k], list = listOf(k); RV.pile = k; RV.fix = null; RV.over = false;
   if (k === "new") { if (!list.length) return; showRev(0); if (rev().ready && rev().ready !== day()) passPop(); return; }
   if (d.state === "fix" && i === undefined) return fixNext(); showRev(i ?? Math.max(0, d.state === "go" ? list.findIndex((p) => !d.seen[p]) : 0));
@@ -1115,7 +1119,7 @@ function knownPart(p, r) {
 }
 /** The ayahs of a page, or of the half being learned: cut at the ayah closest to the middle. */
 function revRange(p) {
-  const r = pageRange(p); if (RV.pile !== "new") return knownPart(p, r); const h = lesson(rev()).find((x) => x.p === p)?.h; if (!h) return r; const a = pageWord[p - 1], z = pageWord[p] ?? flat.length, mid = (a + z) / 2; let cut1 = null;
+  const r = pageRange(p); const h = lesson(rev()).find((x) => x.p === p)?.h; if (RV.pile !== "new" && h === undefined) return knownPart(p, r); if (!h) return r; const a = pageWord[p - 1], z = pageWord[p] ?? flat.length, mid = (a + z) / 2; let cut1 = null;
   for (let i = a; i < z - 1; i++) if (flat[i].end && (cut1 === null || Math.abs(i + 1 - mid) < Math.abs(cut1 + 1 - mid))) cut1 = i; if (cut1 === null) return r;
   return h === 2 ? { from: ayahOf(flat[cut1 + 1]), to: r.to } : { from: r.from, to: ayahOf(flat[cut1]) };
 }
@@ -1139,7 +1143,7 @@ function paintRow() {
 /** The bottom row: the arrow to the next pile, Recite, and the way back to the mushaf. New also has Listen and Parts. A swipe turns the pages. */
 function revBar() {
   paintRow(); NAV.next.disabled = false; NAV.prev.disabled = RV.i <= 0; const to = RV.over ? null : stageAfter(), done = ib(to ? "right" : "ok", to ? TITLE[to] : "Done", revDone, { id: "rdone", className: "main" }), say = ib("mic", "Recite", revStart, { id: "recite" }), mushaf = ib("x", "Exit", leaveRev, { id: "back1" }); if (RV.pile !== "new") return bi(mushaf, say, done);
-  return bi(mushaf, listenBtn(), say, ib("parts", "Parts", partsPick, { id: "rparts" }), done);
+  return bi(mushaf, listenBtn(), ib("parts", "Parts", partsPick, { id: "rparts" }), say, done); // in the order they are used: hear it, take it in pieces, say it all
 }
 /** The pile that comes after this one, or nothing when this is the last one left. */
 const stageAfter = () => PILES.find((k) => k !== RV.pile && !doneWith(k));
@@ -1155,13 +1159,13 @@ function revStep(dir) {
 }
 /** After reciting: what was heard. It only helps them decide, so it never marks a page. */
 function revReview(r) {
-  seeIt(); dock(verdict(r, r.stopped ? "You stopped early." : r.clean && !r.maybe.size ? "" : r.miss.size ? "Tap a red word to see what was heard." : "Tap an orange word if you said it right."), revBar()); if (RV.fix && !r.stopped) goodPop();
+  seeIt(); if (RV.pile === "new" && !r.stopped) { (rev().day.said ??= {})[pg1()] = 1; save(); } dock(verdict(r, r.stopped ? "You stopped early." : r.clean && !r.maybe.size ? "" : r.miss.size ? "Tap a red word to see what was heard." : "Tap an orange word if you said it right."), revBar()); if (RV.fix && !r.stopped) goodPop();
 }
 /* the small cards above the bottom row */
 function pop(title, small, ...kids) { const b = $("pop"); b.replaceChildren(el("p", { textContent: title }), ...(small ? [el("small", { textContent: small })] : []), ...kids.filter(Boolean)); b.hidden = false; clean(false); }
 function shutPop() { $("pop").hidden = true; }
 const btn2 = (label, fn, fill, id) => el("button", { className: fill ? "fill" : "", textContent: label, onclick: fn, id: id || "" }), two = (...b) => el("div", { className: "b2" }, ...b);
-function readyPop() { const end = (yes) => { rev().ready = yes ? day() : null; rev().day.newDone = true; save(); nextPile(); }; pop("Ready for class?", newName(), two(btn2("Yes", () => end(true), 1), btn2("Not yet", () => end(false)))); }
+function readyPop() { const end = (yes) => { rev().ready = yes ? day() : null; joinRecent(); rev().day.newDone = true; save(); nextPile(); }; pop("Ready for class?", newName(), two(btn2("Yes", () => end(true), 1), btn2("Not yet", () => end(false)))); }
 function passPop() { pop("Did your teacher pass it?", newName(), two(btn2("Passed", () => { pass(rev()); save(); if (!rev().page) return nextPile(); openPile("new"); toast("Next lesson: " + newName()); }, 1), btn2("Not yet", () => { rev().ready = null; save(); shutPop(); }))); }
 function checkPop() {
   const k = RV.pile, d = rev().day[k]; pop("How did these go?", "Tap any page that needs work", el("div", { className: "g" }, ...d.list.map((p) => { const b = el("button", { className: d.marks[p] ? "k" : "", textContent: p, ariaPressed: String(!!d.marks[p]), onclick: () => { if (d.marks[p]) delete d.marks[p]; else { d.marks[p] = 1; delete d.fixed[p]; } b.className = d.marks[p] ? "k" : ""; b.setAttribute("aria-pressed", !!d.marks[p]); save(); } }); return b; })),

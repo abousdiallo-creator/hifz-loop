@@ -11,7 +11,7 @@ try:
     def s(n=None): N[0]+=1; g.wait_for_timeout(330); g.screenshot(path=f"/home/claude/work/r_{N[0]:02d}.png")
     def P(t): g.wait_for_timeout(120); print(t,"|",(g.inner_text("#goto").replace("\n"," / ") if g.is_visible("#goto") else "-"),"| dock:",g.inner_text("#dock").replace("\n"," ")[:70],"| pop:",g.inner_text("#pop").replace("\n"," ") if g.is_visible("#pop") else "-","| hid",g.locator(".w.hid").count(),"/",g.locator(".w").count(),"p",g.evaluate("__t.P.page"))
     T=lambda t:g.click(f"#pop >> text='{t}'")
-    nx=lambda:(g.keyboard.press("ArrowLeft"),g.wait_for_timeout(60))
+    nx=lambda:(g.evaluate("(()=>{const d=__t.db.rev?.day;if(d){d.said={};for(let i=1;i<605;i++)d.said[i]=1}})()"),g.keyboard.press("ArrowLeft"),g.wait_for_timeout(60))
     g.click("#revision"); s(); g.click("#revgo"); g.click("#psur"); g.fill(".sfind","nisa"); g.click("#golist .li:visible"); g.fill("[aria-label=Ayah]","176"); s(); g.click("#sgo")
     g.click("#golist .tabs >> text=Pages"); g.fill("[aria-label='From page']","1"); g.fill("[aria-label='To page']","105"); g.click("#addk"); g.click("#golist .tabs >> text=Surah"); s(); g.click("#sgo"); print(g.inner_text(".pl").replace("\n"," / ")); s(); g.click("#sgo")
     P("New"); s(); g.click("#rparts"); P("aiming"); s(); g.locator("#mushaf .w").nth(30).click(); print("parts",g.inner_text("#status")); g.click("#dock >> text=Close"); P("back from parts"); g.click("#tHide"); P("hide on in New"); s(); print("hide colors",g.evaluate("(()=>{const c=getComputedStyle(document.getElementById('tHide'));return [c.color,c.backgroundColor]})()")); g.click("#tHide"); g.click(".ln.sname"); g.wait_for_timeout(500); print("line on the page",g.inner_text(".ph").replace("\n"," | ")); s(); g.click(".ln.sname")

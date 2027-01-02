@@ -12,7 +12,7 @@ import {
   rangeName,
   rangeWords,
   wordAt
-} from "./chunk-KFTTBVIK.js";
+} from "./chunk-MZGDNV4F.js";
 
 // src/store.js
 var KEY = "hifzloop.v1", GAPS = [1, 1, 3, 7, 14, 30], db = { prefs: { page: 1, hide: "0", first: "0", reciter: "Husary_64kbps" }, ranges: {} };
@@ -885,7 +885,7 @@ function swipeDel(row, fn) {
     e.target.matches(".del:focus-visible") && put(-92, !0);
   });
 }
-var about = () => ask("About the app", "Version 57. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
+var about = () => ask("About the app", "Version 58. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
 function reciterMenu(at) {
   let names5 = () => RECITERS.map(([v, t]) => opt(t, v === P.reciter ? "\u2713" : "", () => {
     if (playing?.full) {
@@ -1076,7 +1076,7 @@ async function begin() {
     newRound();
   }
 }
-var L = null, lib = import("./listen-22UCVLDD.js").then((m) => L = m, () => {
+var L = null, lib = import("./listen-5Y3WBUR7.js").then((m) => L = m, () => {
 }), await0 = () => {
   if (!L) throw new Error("loading");
   return L;
@@ -1716,7 +1716,7 @@ function report(r, g) {
     let i = r.idx(e.location);
     return (i === void 0 ? "outside" : e.location.ayah + ":" + e.location.word + " " + r.words[i].text) + " " + e.errorClass.replace("_", " ") + " (" + e.state + (e.confidence ? " " + Math.round(e.confidence * 100) + "%" : "") + ")";
   });
-  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 57.";
+  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 58.";
 }
 var heard = (r) => ib("list", "Mistakes", () => mistakes(r), { id: "mistakes" });
 function mistakes(r) {
@@ -1807,7 +1807,7 @@ function stopAudio(keep) {
 }
 var clock = {};
 function times(who = P.reciter) {
-  return clock[who] ??= fetch("data/times/" + who + ".json?v=57").then((r) => {
+  return clock[who] ??= fetch("data/times/" + who + ".json?v=58").then((r) => {
     if (!r.ok) throw new Error(r.status);
     return r.json();
   }).then(([gap, len]) => {
@@ -2182,10 +2182,10 @@ function drawPick() {
       "div",
       { className: "acts" },
       tile("hear", "Listen", one ? "from here on" : "only these", () => listen(), "pickhear"),
-      tile("focus", "Focus", one ? "stay on this" : "stay on these", () => setFocus(r), "pickfocus"),
       tile("parts", "Parts", "learn in pieces", () => {
         shutPick(), partStart(r);
-      }, "pickparts")
+      }, "pickparts"),
+      tile("focus", "Focus", one ? "stay on this" : "stay on these", () => setFocus(r), "pickfocus")
     )
   ), sh.hidden = !1, document.body.classList.add("picking");
 }
@@ -2396,15 +2396,16 @@ function planCard(p) {
   after.day.old.state === "go" && check(after, "old");
   let [first, then] = tomorrow(after), next = [...first, ...then], small = (c, s) => el("small", { className: c, textContent: s }), bar = el("i");
   bar.style.width = (all ? Math.round(did / all * 100) : 0) + "%";
-  let pen = el("button", { className: "pen", ariaLabel: "Change " + planName(p), onclick: () => {
-    usePlan(p), setup("all");
-  } }), cell = (x, k) => {
-    let b = el("b", { textContent: x[0] || "\u2013" });
-    return x[0] && (k ? x[2] === "done" : x[1] === x[0]) && (b.innerHTML = svg("ok")), el("span", {}, b, k ? TITLE[PILES[k]] : p.paused ? "New, paused" : "New");
-  }, say = over ? "All done for today" : p.ready && p.ready !== day() ? "Did your teacher pass your new page?" : did ? "Today: " + did + " of " + plural(all, "page") + " done" : all ? "Today: " + plural(all, "page") + ", not started" : "Nothing to revise yet", row = el("div", { className: "sv" }, el("button", { className: "nm", onclick: () => {
+  let go = () => {
     usePlan(p), shutList(), enterRev();
-  } }, el("strong", { textContent: planName(p) }), small("", say), el("div", { className: "pgb" }, bar), el("div", { className: "p3" }, ...t.map(cell)), ...next.length ? [small("tm", "Tomorrow: " + (next.length > 1 ? "pages " : "page ") + runs(next))] : []), pen, el("button", { className: "del", ariaLabel: "Delete " + planName(p) }));
-  now && (row.querySelector(".nm").id = "plan", pen.id = "planedit"), pen.innerHTML = svg("pen"), swipeDel(row, () => {
+  }, start = el("button", { className: "pgo", ariaLabel: (did && !over ? "Continue " : "Start ") + planName(p), onclick: (e) => {
+    e.stopPropagation(), go();
+  } }, over ? "Open" : did ? "Continue" : "Start"), pen = el("button", { className: "pch", ariaLabel: "Change " + planName(p), onclick: (e) => {
+    e.stopPropagation(), usePlan(p), setup("all");
+  } });
+  start.insertAdjacentHTML("beforeend", svg("right")), pen.innerHTML = svg("pen") + "Change";
+  let part = (x, k) => (k ? TITLE[PILES[k]] : "New") + " " + (!k && p.paused ? "paused" : x[0] ? (k ? x[2] === "done" : x[1] === x[0]) ? "\u2713" : x[0] : "\u2013"), say = over ? "All done for today" : p.ready && p.ready !== day() ? "Did your teacher pass it?" : did ? did + " of " + plural(all, "page") + " done" : all ? plural(all, "page") + " today" : "Nothing to revise yet", row = el("div", { className: "sv" }, el("div", { className: "nm", onclick: go }, el("div", { className: "pln" }, el("span", {}, el("strong", { textContent: planName(p) }), small("", say)), start), el("div", { className: "pgb" }, bar), el("div", { className: "pln low" }, el("span", {}, small("pp3", t.map(part).join(" \xB7 ")), ...next.length ? [small("tm", "Tomorrow: " + (next.length > 1 ? "pages " : "page ") + runs(next))] : []), pen)), el("button", { className: "del", ariaLabel: "Delete " + planName(p) }));
+  now && (start.id = "plan", pen.id = "planedit"), swipeDel(row, () => {
     now ? (RV && leaveRev(), putBack(), delete db.rev, db.plans?.length && (db.rev = db.plans.shift())) : db.plans = db.plans.filter((x) => x !== p), oldPlan = p, save(), revision();
   });
   let g = grp(row);
@@ -2432,8 +2433,12 @@ function nextPile() {
   let k = PILES.find((x) => !doneWith(x));
   k ? openPile(k) : allDone();
 }
+function joinRecent() {
+  let d = rev().day, l = listOf("new").filter((p) => !d.said?.[p] && !d.recent.list.includes(p));
+  !l.length || d.recent.state !== "go" || (d.recent.list.push(...l), save());
+}
 function openPile(k, i) {
-  startDay(rev(), day()), shutPop();
+  k === "recent" && RV.pile === "new" && !doneWith("new") && joinRecent(), startDay(rev(), day()), shutPop();
   let d = rev().day[k], list2 = listOf(k);
   if (RV.pile = k, RV.fix = null, RV.over = !1, k === "new") {
     if (!list2.length) return;
@@ -2450,9 +2455,8 @@ function knownPart(p, r) {
   return lo <= hi ? { from: ayahOf(flat[lo]), to: ayahOf(flat[hi]) } : r;
 }
 function revRange(p) {
-  let r = pageRange(p);
-  if (RV.pile !== "new") return knownPart(p, r);
-  let h = lesson(rev()).find((x) => x.p === p)?.h;
+  let r = pageRange(p), h = lesson(rev()).find((x) => x.p === p)?.h;
+  if (RV.pile !== "new" && h === void 0) return knownPart(p, r);
   if (!h) return r;
   let a = pageWord[p - 1], z = pageWord[p] ?? flat.length, mid = (a + z) / 2, cut1 = null;
   for (let i = a; i < z - 1; i++) flat[i].end && (cut1 === null || Math.abs(i + 1 - mid) < Math.abs(cut1 + 1 - mid)) && (cut1 = i);
@@ -2491,7 +2495,7 @@ function paintRow() {
 function revBar() {
   paintRow(), NAV.next.disabled = !1, NAV.prev.disabled = RV.i <= 0;
   let to = RV.over ? null : stageAfter(), done = ib(to ? "right" : "ok", to ? TITLE[to] : "Done", revDone, { id: "rdone", className: "main" }), say = ib("mic", "Recite", revStart, { id: "recite" }), mushaf = ib("x", "Exit", leaveRev, { id: "back1" });
-  return RV.pile !== "new" ? bi(mushaf, say, done) : bi(mushaf, listenBtn(), say, ib("parts", "Parts", partsPick, { id: "rparts" }), done);
+  return RV.pile !== "new" ? bi(mushaf, say, done) : bi(mushaf, listenBtn(), ib("parts", "Parts", partsPick, { id: "rparts" }), say, done);
 }
 var stageAfter = () => PILES.find((k) => k !== RV.pile && !doneWith(k));
 function revDone() {
@@ -2524,7 +2528,7 @@ function revStep(dir) {
   }
 }
 function revReview(r) {
-  seeIt(), dock(verdict(r, r.stopped ? "You stopped early." : r.clean && !r.maybe.size ? "" : r.miss.size ? "Tap a red word to see what was heard." : "Tap an orange word if you said it right."), revBar()), RV.fix && !r.stopped && goodPop();
+  seeIt(), RV.pile === "new" && !r.stopped && ((rev().day.said ??= {})[pg1()] = 1, save()), dock(verdict(r, r.stopped ? "You stopped early." : r.clean && !r.maybe.size ? "" : r.miss.size ? "Tap a red word to see what was heard." : "Tap an orange word if you said it right."), revBar()), RV.fix && !r.stopped && goodPop();
 }
 function pop(title, small, ...kids) {
   let b = $("pop");
@@ -2536,7 +2540,7 @@ function shutPop() {
 var btn2 = (label, fn, fill2, id2) => el("button", { className: fill2 ? "fill" : "", textContent: label, onclick: fn, id: id2 || "" }), two = (...b) => el("div", { className: "b2" }, ...b);
 function readyPop() {
   let end = (yes) => {
-    rev().ready = yes ? day() : null, rev().day.newDone = !0, save(), nextPile();
+    rev().ready = yes ? day() : null, joinRecent(), rev().day.newDone = !0, save(), nextPile();
   };
   pop("Ready for class?", newName(), two(btn2("Yes", () => end(!0), 1), btn2("Not yet", () => end(!1))));
 }
@@ -2827,7 +2831,7 @@ async function newest() {
     asked = Date.now();
     try {
       let { v } = await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json();
-      if (!v || +v <= 57) return;
+      if (!v || +v <= 58) return;
       let free = () => resting() && !playing && !picked && $("golist").hidden && $("veil").hidden && $("tour").hidden && !dropFor;
       if (!free() || sessionStorage.getItem("went") === v) return;
       sessionStorage.setItem("went", v), await fetch(location.pathname, { cache: "reload" }), free() && location.reload();
