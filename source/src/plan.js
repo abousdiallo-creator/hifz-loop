@@ -12,9 +12,9 @@ function walk(rev) {
 export const lesson = (rev) => rev.page ? walk(rev).out : [];
 /** Every page they know, in page order. The page being learned is not one of them yet. */
 export const knownPages = (rev) => uniq([...rev.known.flatMap((k) => Array.from({ length: k.to - k.from + 1 }, (_, i) => k.from + i)), ...(rev.learned || [])]).filter((p) => p !== rev.page);
-/** The pages right before the new one. In the surah they are in, those always count, ticked or not: they just learned them. Further back only what they know. Not learning: the last ones they learned. */
+/** The pages right before the new one, always as many as they asked for, ticked or not: whoever is on this page has done those. Only someone who knows nothing before it (a beginner at Juz 30) gets none from another surah. Not learning: the last ones they learned. */
 export function recentPages(rev) {
-  const all = new Set(knownPages(rev)), out = [], from = rev.page && rev.start ? rev.start : Infinity; for (let p = rev.page ? rev.page - 1 : rev.last; p > 0 && out.length < rev.recent && (p >= from || all.has(p)); p--) out.unshift(p); return out;
+  const known = knownPages(rev), all = new Set(known), out = [], any = rev.page && known.some((p) => p < rev.page), from = rev.page && rev.start ? rev.start : Infinity; for (let p = rev.page ? rev.page - 1 : rev.last; p > 0 && out.length < rev.recent && (any || p >= from || all.has(p)); p--) out.unshift(p); return out;
 }
 export const oldPages = (rev) => { const r = new Set(recentPages(rev)); return knownPages(rev).filter((p) => !r.has(p)); };
 export const daysAround = (rev) => Math.ceil(oldPages(rev).length / rev.old);

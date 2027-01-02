@@ -26,16 +26,16 @@ function pagePart(n) {
   return { from: ayahOf(flat[a]), to: ayahOf(flat[b]) };
 }
 const ayahOf = (w) => ({ surah: w.s, ayah: w.a }), looping = () => !!P.focus?.repeat;
-function setFocus(r, name = rangeName(r), repeat = false, by) { P.focus = { from: r.from, to: r.to, name, repeat, by: by || (r.from.surah === r.to.surah ? "ayah" : "page") }; P.page = pageOf(r.from.surah, r.from.ayah); home(); }
+function setFocus(r, name = rangeName(r), repeat = false, by) { P.focus = { from: r.from, to: r.to, name, repeat, by: by || (r.from.surah === r.to.surah ? "ayah" : "page") }; shutPick(); P.page = pageOf(r.from.surah, r.from.ayah); home(); }
 function clearFocus() { P.focus = null; home(); }
 /** Next and Back sit in the bottom row; the page and juz sit just above the text. */
 const NAV = { pg: 1, juz: 1, next: ib("left", "Next", () => turn(1), { id: "next", ariaLabel: "Next page" }), prev: ib("right", "Back", () => turn(-1), { id: "prev", ariaLabel: "Page before" }), mid: el("button", { id: "goto", ariaLabel: "Go to a page or juz", onclick: (e) => { if (RV) return pilesDrop(); if (!P.focus) return goCard(); if (!e.target.closest("i")) return focusCard(); shutDrop(); clearFocus(); toast("Focus is off"); } }) };
 /** The list for jumping around: surahs, juz or pages, with a strip of numbers on the side to slide on. */
 function goCard(by = "Surah") {
-  shutPick(); if (playing) stopAudio(); const pageAt = (w) => pageWord.findLastIndex((x) => x <= w) + 1, end = (pageWord[P.page] ?? flat.length) - 1;
+  if (playing) stopAudio(); const pageAt = (w) => pageWord.findLastIndex((x) => x <= w) + 1, end = (pageWord[P.page] ?? flat.length) - 1;
   const surah = flat.slice(pageWord[P.page - 1], end + 1).find((w) => w.a === 1)?.s ?? flat[pageWord[P.page - 1]].s;
   const all = by === "Surah" ? names.map((n, k) => [k + 1, n[0], counts[k + 1] + " ayahs", pageOf(k + 1, 1)]) : by === "Juz" ? juz.map((w, k) => [k + 1, "Juz " + (k + 1), "Starts at " + names[flat[w].s - 1][0] + " " + flat[w].a, pageAt(w)]) : pageWord.slice(0, 604).map((w, k) => [k + 1, "Page " + (k + 1), names[flat[w].s - 1][0] + " " + flat[w].a, ""]);
-  const now = (by === "Surah" ? surah : by === "Juz" ? NAV.juz : P.page) - 1, go = (n) => { shutList(); clean(true); if (P.focus) { P.focus = null; toast("Focus is off"); } goPage(n); };
+  const now = (by === "Surah" ? surah : by === "Juz" ? NAV.juz : P.page) - 1, go = (n) => { shutList(); if (!picked) clean(true); if (P.focus) { P.focus = null; toast("Focus is off"); } goPage(n); };
   const only = (n) => { const a = by === "Juz" ? flat[juz[n - 1]] : null, z = a && flat[(juz[n] ?? flat.length) - 1]; return by === "Surah" ? [{ from: { surah: n, ayah: 1 }, to: { surah: n, ayah: counts[n] } }, names[n - 1][0], "surah"] : a ? [{ from: ayahOf(a), to: ayahOf(z) }, "Juz " + n, "juz"] : [(({ from, to }) => ({ from, to }))(pageRange(n)), "Page " + n, "page"]; };
   const mark = (n, name) => { const b = el("button", { className: "fo", ariaLabel: "Focus on " + name, title: "Focus on " + name, onclick: () => { const [x, nm, kind] = only(n); shutList(); setFocus(x, nm, false, kind); toast("Focus is on " + nm); } }); b.innerHTML = svg("focus"); return b; };
   const rows = all.map(([n, name, small, pg], k) => el("div", { className: "gr" + (k === now ? " on" : "") }, el("button", { className: "gm", onclick: () => go(pg || n) }, el("i", { textContent: n }), el("span", {}, name, el("small", { textContent: small })), el("u", { textContent: pg })), mark(n, name)));
@@ -77,25 +77,25 @@ function player() {
   return el("div", { className: "pp", id: "player" }, el("div", { className: "pp1" }, who, el("button", { className: "x", id: "pstop", ariaLabel: "Stop listening", textContent: "✕", onclick: () => { stopAudio(); clean(false); } })), el("div", { className: "pgb" }, el("i", { id: "pbar" })), el("div", { className: "pp2" }, ib("back1", "Ayah back", () => hop(-1), { id: "pback" }), ib("pause", "Pause", () => hold(!playing?.held), { id: "pz", className: "main" }), ib("next1", "Next ayah", () => hop(1), { id: "pnext" }), more));
 }
 audio.addEventListener("timeupdate", () => { const b = $("pbar"); if (b && playing?.full && audio.duration > 0) b.style.width = Math.min(100, audio.currentTime / audio.duration * 100) + "%"; });
-function playerAt() { const q = playing; if (!q?.full || !$("player")) return; const w = q.g && flat[q.g.at]; $("whoat").textContent = (w ? names[w.s - 1][0] + ", ayah " + w.a : "") + (REP.n ? " · " + REP.c + " of " + REP.n : "") + (q.held ? " · paused" : ""); face($("pz"), q.held ? "go" : "pause", q.held ? "Play" : "Pause"); face($("prep"), "loop", REP.n ? REP.n + " times" : "Repeat"); $("prep").classList.toggle("lit", !!REP.n); }
+function playerAt() { const q = playing; if (!q?.full || !$("player")) return; const w = q.g && flat[q.g.at]; $("whoat").textContent = (w ? names[w.s - 1][0] + ", ayah " + w.a : "") + (REP.n ? " · " + REP.c + " of " + REP.n : "") + (q.held ? " · paused" : ""); lockCard(w); face($("pz"), q.held ? "go" : "pause", q.held ? "Play" : "Pause"); face($("prep"), "loop", REP.n ? REP.n + " times" : "Repeat"); $("prep").classList.toggle("lit", !!REP.n); }
 /** One ayah back or on. Repeat is for one ayah, so it ends here. */
 function hop(d) {
-  const q = playing, w = q?.full && q.g && flat[q.g.at]; if (!w) return; const k = d < 0 ? q.g.at - 1 : wordAt(w.s, w.a) + q.g.list.length, f = P.focus, to = flat[k], id = to && to.s + ":" + to.a; if (!to) return;
+  const q = playing, w = q?.full && q.g && flat[q.g.at]; if (!w) return; const k = d < 0 ? q.g.at - 1 : wordAt(w.s, w.a) + q.g.list.length, only = q.full !== true && q.full, f = only || P.focus, to = flat[k], id = to && to.s + ":" + to.a; if (!to) return;
   if (f) { const n = (x) => x.surah * 1000 + x.ayah, v = to.s * 1000 + to.a; if (v < n(f.from) || v > n(f.to)) return; }
-  REP.n = 0; REP.c = 1; if (q.held) { q.held = false; awake(); } const l = q.list.findIndex((x) => x[1] === groups.get(id)); if (groups.has(id) && l >= 0) return q.jump(l);
-  stopAudio(true); if (!groups.has(id)) { const p = pageOf(to.s, to.a); PK = null; if (p !== P.page) goPage(p, d); } listen({ surah: to.s, ayah: to.a });
+  if (!only) { REP.n = 0; REP.c = 1; } const keep = { ...REP }; if (q.held) { q.held = false; awake(); } const l = q.list.findIndex((x) => x[1] === groups.get(id)); if (groups.has(id) && l >= 0) return q.jump(l);
+  stopAudio(true); if (!groups.has(id)) { const p = pageOf(to.s, to.a); PK = null; if (p !== P.page) goPage(p, d); } listen({ surah: to.s, ayah: to.a, only }); if (only) { Object.assign(REP, keep); playerAt(); }
 }
 function hold(on) {
-  const q = playing; if (!q || !!q.held === on) return; q.held = on; if (on) { audio.pause(); asleep(); } else { awake(); const f = q.after; q.after = null; f ? f() : audio.play().catch(() => stopAudio()); } playerAt();
+  const q = playing; if (!q || !!q.held === on) return; q.held = on; if (on) { audio.pause(); } else { awake(); const f = q.after; q.after = null; f ? f() : audio.play().catch(() => stopAudio()); } playerAt();
 }
 /** Another reciter, from the same word. The first one keeps going until the new one is ready. */
 async function swap(v) {
   const q = playing, w0 = q?.g && flat[q.g.at]; P.reciter = v; save(); playerAt(); if ($("who")) $("who").querySelector("b").textContent = RECITERS.find(([x]) => x === v)[1].replace(/ \(.*/, "") + " ▾"; if (!q?.full || !w0) return void times();
   await Promise.race([Promise.all([times(v), fetchAhead(url(w0.s, w0.a))]), new Promise((ok) => setTimeout(ok, 4000))]); if (playing !== q || P.reciter !== v) return;
-  const w = flat[q.g.at], k = clock[v]?.now && q.box ? Math.max(0, q.g.list.indexOf(q.box)) : 0; const keep = { ...REP }; stopAudio(true); listen({ ...ayahOf(w), word: k }); Object.assign(REP, keep); playerAt();
+  const w = flat[q.g.at], k = clock[v]?.now && q.box ? Math.max(0, q.g.list.indexOf(q.box)) : 0; const keep = { ...REP }; stopAudio(true); listen({ ...ayahOf(w), word: k, only: q.full !== true && q.full }); Object.assign(REP, keep); playerAt();
 }
 function corner() {
-  if (resting() && !ranging) {
+  if (resting()) {
     const on = !!playing?.full, has = !!$("player"); if (on && !has) $("dock").replaceChildren(player()); if (!on) document.body.classList.remove("hear"); if (!on && has) $("dock").replaceChildren(...(RV ? [revBar()] : restBar())); if (on) playerAt();
     if (!playing && PK !== null) return unpeek(); if (!playing && scrolly()) rolled();
   } if (RV?.fix && RV.heard && !playing && resting()) { RV.heard = false; clean(false); fixPop(); } face($("quick"), playing ? "stop" : "mic", playing ? "Stop" : "Start"); }
@@ -115,12 +115,12 @@ function sidePage(n) {
   if (n < 1 || n > 604) return null; const key = JSON.stringify(P.focus || 0) + P.hide; if (key !== sideKey) { sides.clear(); sideKey = key; }
   let pg = sides.get(n); if (!pg) { const r = pagePart(n), a = r ? wordAt(r.from.surah, r.from.ayah) : 0; pg = pageEl(n, a, r ? lastWord(r.to) + 1 : 0, false); sides.set(n, pg); for (const k of sides.keys()) if (Math.abs(k - onScreen()) > 2) sides.delete(k); } return pg;
 }
-function goPage(n, dir = 0, from = 0, v = 0) { shutPick();
+function goPage(n, dir = 0, from = 0, v = 0) {
   if (busy()) return toast("Finish or stop this round first");
   if (scrolly()) return rollTo(n, dir);
   const m = $("mushaf"), old = m.querySelector(".pg"), up = scrollY, one = m.querySelectorAll(".pg").length === 1; m.getAnimations().forEach((a) => a.cancel());
   P.page = Math.min(604, Math.max(1, Math.round(n) || 1)); home(); scrollTo(0, 0);
-  if (dir && one && old) { const g = el("div", { className: "ghost" }, old), W = innerWidth; g.style.top = -up + "px"; g.style.left = dir * W + "px"; m.append(g); glide(m, from - dir * W, () => g.remove(), v); }
+  if (dir && one && old) { const g = ghost(old), W = innerWidth; g.style.top = -up + "px"; g.style.left = dir * W + "px"; m.append(g); glide(m, from - dir * W, () => g.remove(), v); }
 }
 /* Looking ahead while he recites: another page is laid over the one he is on (PK). His page stays underneath (.under), so the sound and the box go on. */
 let PK = null; const onScreen = () => PK ?? P.page;
@@ -129,18 +129,20 @@ function peek(n, dir = 0, from = 0, v = 0) {
   const copy = dir && old ? old.cloneNode(true) : null, up = scrollY; m.querySelectorAll(":scope > .pk").forEach((x) => { x.remove(); x.classList.remove("pk", "nb"); });
   if (n === P.page) { PK = null; live.classList.remove("under"); } else { PK = n; live.classList.add("under"); const pg = sidePage(n); pg.classList.add("pk", "nb"); pg.querySelectorAll(".hid").forEach((w) => w.classList.remove("hid")); m.append(pg); }
   paintBar(); if (!dir) return; scrollTo(0, 0); strayed = false;
-  if (copy) { const g = el("div", { className: "ghost" }, copy), W = innerWidth; g.style.top = -up + "px"; g.style.left = dir * W + "px"; m.append(g); glide(m, from - dir * W, () => g.remove(), v); } setTimeout(() => { if (PK === n) { sidePage(n + 1); sidePage(n - 1); } }, 300);
+  if (copy) { const g = ghost(copy), W = innerWidth; g.style.top = -up + "px"; g.style.left = dir * W + "px"; m.append(g); glide(m, from - dir * W, () => g.remove(), v); } setTimeout(() => { if (PK === n) { sidePage(n + 1); sidePage(n - 1); } }, 300);
 }
 /** He stopped while another page was showing: that page becomes the one in use. */
 function unpeek() { if (PK === null) return; P.page = PK; PK = null; sides.clear(); home(); }
 let strayed = false; // they scrolled away from his word: leave them there until it is back on screen
 for (const k of ["touchmove", "wheel"]) addEventListener(k, (e) => { if (playing && resting() && e.target.closest?.("#mushaf")) strayed = true; }, { passive: true });
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
+/** A page that is only passing by. It sits exactly as high as the real one, so a swipe never moves up or down. */
+function ghost(x) { const g = el("div", { className: "ghost" }, x); g.style.paddingTop = getComputedStyle($("mushaf")).paddingTop; return g; }
 /** Slide the page to rest from x. */
 function glide(m, x, then, v = 0) { // v: how fast the finger left, so the page carries on at that speed
   const ms = Math.max(140, Math.min(260, v > .2 ? Math.abs(x) / v * 1.6 : 260)), a = m.animate([{ transform: "translateX(" + x + "px)" }, { transform: "none" }], { duration: calm.matches ? 1 : ms, easing: "cubic-bezier(.2,.75,.25,1)" }); a.onfinish = a.oncancel = then; }
 const busy = () => S?.mic || (S?.round && !S.round.done) || (S?.test && !S.test.over) || S?.part;
-const turn = (d, from, v) => { if (RV) return revStep(d); if (playing && resting() && !scrolly() && !ranging) return peek(onScreen() + d, d, from, v); const p = P.page + d; if (p >= 1 && p <= 604) goPage(p, d, from, v); };
+const turn = (d, from, v) => { if (RV) return revStep(d); if (playing && resting() && !scrolly()) return peek(onScreen() + d, d, from, v); const p = P.page + d; if (p >= 1 && p <= 604) goPage(p, d, from, v); };
 /* Scroll up and down: the whole mushaf is one long strip with a place (.slot) for every page, all the same height, so a fast
    flick never runs into an end. Pages are drawn as they come near (.nb, only there to look at). Once the scrolling
    rests on one, it becomes the page in use, without moving anything on screen. */
@@ -178,8 +180,8 @@ let rest1, touching = false;
 addEventListener("touchstart", () => { touching = true; }, { passive: true }); for (const k of ["touchend", "touchcancel"]) addEventListener(k, (e) => { touching = e.touches.length > 0; rolled(); }, { passive: true });
 function rolled() {
   if (!scrolly()) return; if (resting()) fill(); clearTimeout(rest1); rest1 = setTimeout(() => {
-    if (touching || !resting() || playing || picked || !$("tour").hidden) return; const mid = innerHeight / 2;
-    const on = [...$("mushaf").querySelectorAll(".nb")].find((x) => { const b = x.getBoundingClientRect(); return b.top <= mid && b.bottom > mid; }); if (on) { rollTo(+on.dataset.p); clean(true); }
+    if (touching || !resting() || playing || !$("tour").hidden) return; const mid = innerHeight / 2;
+    const on = [...$("mushaf").querySelectorAll(".nb")].find((x) => { const b = x.getBoundingClientRect(); return b.top <= mid && b.bottom > mid; }); if (on) { rollTo(+on.dataset.p); if (!picked) clean(true); }
   }, 160);
 }
 addEventListener("scroll", rolled, { passive: true });
@@ -193,20 +195,21 @@ function listenBtn() {
 }
 const restBar = () => [bi(listenBtn(), ib("mic", "Start", begin, { id: "start", className: "main" }), ib("cal", "Revision", revision, { id: "revision" }), ib("test", "Test me", testCard, { id: "testme" }))];
 /** Resting: the text is showing, nothing is running. */
-function home() { PK = null; shutPick(); shutSlip(); if (RV) { shutPop(); P.hide = RV.cover ?? (RV.pile === "new" || RV.look ? "0" : "1"); }
+function home() { PK = null; shutSlip(); if (RV) { shutPop(); P.hide = RV.cover ?? (RV.pile === "new" || RV.look ? "0" : "1"); }
   const r = pagePart(P.page); open("mic", r || pageRange(P.page), !r); paintBar(); status("");
   dues();
   dock(...(RV ? [revBar()] : restBar())); corner();
   clearTimeout(soon); soon = setTimeout(() => { if (resting() && !playing) readyPage(); }, 150); if (!RV && !scrolly()) { clearTimeout(soon2); soon2 = setTimeout(() => { if (resting() && !scrolly()) { sidePage(P.page + 1); setTimeout(() => { if (resting()) sidePage(P.page - 1); }, 30); } }, 60); } // ready for Listen once they settle on a page
-  document.body.classList.add("rest"); restCover(); if (scrolly()) near(); if (P.focus && spans.length && !still) requestAnimationFrame(() => resting() && follow(0, { base: 0 }));
+  document.body.classList.add("rest"); restCover(); if (scrolly()) near(); if (P.focus && spans.length && !still) requestAnimationFrame(() => resting() && follow(0, { base: 0 })); if (picked) drawPick();
 }
 /** Ranges whose day has come, above the page. */
 function dues() { if (RV) return $("rounds").replaceChildren(); if (S?.round || S?.test || S?.part) return; const due = Object.values(db.ranges).filter((e) => e.due <= day()); $("rounds").replaceChildren(...(P.focus ? [] : due).map((e) => el("button", { textContent: "Today: " + rangeName(e.range), onclick: () => setFocus(e.range) }))); }
 /** The reciter goes on page after page. With a focus he stays inside it. */
 function listen(at) {
-  if (playing) return stopAudio(); const f = P.focus, first = f ? pageOf(f.from.surah, f.from.ayah) : 1, last = f ? pageOf(f.to.surah, f.to.ayah) : 604; if (!spans.length) goPage(first);
+  if (playing) return stopAudio(); if (!at && picked && picked.a === picked.b) { at = ayahOf(picked.a); shutPick(); if (P.focus && !groups.has(at.surah + ":" + at.ayah)) P.focus = null; } // one ayah: he starts there and keeps going
+  const only = at ? at.only : picked && pickedRange(), f = only || P.focus; if (only && !at) at = only.from; REP.n = 0; REP.c = 1; if (at?.surah && !groups.has(at.surah + ":" + at.ayah)) goPage(pageOf(at.surah, at.ayah)); const first = f ? pageOf(f.from.surah, f.from.ayah) : 1, last = f ? pageOf(f.to.surah, f.to.ayah) : 604; if (!spans.length) goPage(first);
   if (!(TEST && window.__bars)) { clean(true); document.body.classList.add("hear"); } let skip = at?.surah ? Math.max(0, [...groups.keys()].indexOf(at.surah + ":" + at.ayah)) : 0; // at: the ayah to start on, only for the first page
-  let word = at?.word; const go = () => { const l = ayahUrls().slice(skip); if (word && l[0]) l[0].push(word); word = 0; play(l, $("listen"), () => { if (!resting()) return; skip = 0; const to = P.page < last ? P.page + 1 : f && looping() ? first : 0; if (!to) return; const k = PK, y = scrollY; goPage(to, k === null && to > first ? 1 : 0); if (k !== null) { if (k !== to) peek(k); scrollTo(0, y); } go(); }, (i) => { if (i + skip >= groups.size - 2 && P.page < last) { const w = flat[pageWord[P.page]]; if (w) fetchAhead(url(w.s, w.a)); } }, true); }; go();
+  let word = at?.word; const go = () => { const l = (only ? ayahUrls().filter(([, g]) => g.at <= wordAt(only.to.surah, only.to.ayah)) : ayahUrls()).slice(skip); if (word && l[0]) l[0].push(word); word = 0; play(l, $("listen"), () => { if (!resting()) return; skip = 0; let to = P.page < last ? P.page + 1 : !only && f && looping() ? first : 0; if (!to && only) { if (REP.c >= REP.n) { REP.n = 0; REP.c = 1; return clean(false); } REP.c++; if (P.page !== first) goPage(first); skip = Math.max(0, [...groups.keys()].indexOf(only.from.surah + ":" + only.from.ayah)); return go(); } if (!to) return; const k = PK, y = scrollY; goPage(to, k === null && to > first ? 1 : 0); if (k !== null) { if (k !== to) peek(k); scrollTo(0, y); } go(); }, (i) => { if (i + skip >= groups.size - 2 && P.page < last) { const w = flat[pageWord[P.page]]; if (w) fetchAhead(url(w.s, w.a)); } }, only || true); }; go();
 }
 /** Resting with Hide on: the words are covered right away, so the switch does what it says. */
 const resting = () => document.body.classList.contains("rest");
@@ -219,7 +222,7 @@ const sl = (() => {
   const move = (e) => { const b = bar.getBoundingClientRect(), fine = Math.min(1, Math.max(.12, 1 - (b.top - e.clientY - 40) / 160)); n0 = Math.max(1, Math.min(604, n0 - (e.clientX - x0) * 603 / (b.width - 26) * fine)); x0 = e.clientX; paint(Math.round(n0)); say(th.getBoundingClientRect().left + 13); }; // the finger further up: smaller steps
   bar.onpointerdown = (e) => { const t = th.getBoundingClientRect(), b = bar.getBoundingClientRect(); on = true; try { bar.setPointerCapture(e.pointerId); } catch {} n0 = onScreen(); if (Math.abs(e.clientX - t.left - 13) > 26) n0 = Math.max(1, Math.min(604, 1 + (b.right - 13 - e.clientX) / (b.width - 26) * 603)); x0 = e.clientX; bb.hidden = false; bar.classList.add("on"); move(e); e.preventDefault(); };
   bar.onpointermove = (e) => { if (on) move(e); };
-  const end = (go) => { if (!on) return; on = false; bb.hidden = true; bar.classList.remove("on"); const k = n; if (!go || k === onScreen()) return paint(); if (!playing) { goPage(k); clean(true); } else if (!scrolly()) { peek(k); scrollTo(0, 0); } else { strayed = true; slots[k - 1].scrollIntoView({ block: "start", behavior: "instant" }); fill(9); } paint(k); };
+  const end = (go) => { if (!on) return; on = false; bb.hidden = true; bar.classList.remove("on"); const k = n; if (!go || k === onScreen()) return paint(); if (!playing) { goPage(k); if (!picked) clean(true); } else if (!scrolly()) { peek(k); scrollTo(0, 0); } else { strayed = true; slots[k - 1].scrollIntoView({ block: "start", behavior: "instant" }); fill(9); } paint(k); };
   bar.onpointerup = () => end(true); bar.onpointercancel = () => end(false); document.body.append(bar, bb); return { paint };
 })();
 /** A short message above the bottom row. */
@@ -289,7 +292,7 @@ const TOUR = [["", "As-salamu alaykum", "Recite the Quran out loud, and the app 
   ["tHide", "Hide", "Covers the words. They show up as you say them, so you can test your memory."],
   ["listen", "Listen", "The reciter recites the page, and a box follows his voice."],
   ["revision", "Revision", "Keeps what you memorized. It gives you a few pages to go over every day."],
-  ["ayah", "Tap an ayah", "Listen to it, stay on it, or learn it in parts. Tap a second ayah to pick a range."],
+  ["ayah", "Hold an ayah", "Listen to it, stay on it, or learn it in parts. Then tap another ayah to select a range."],
   ["bMenu", "Menu", "Find a surah, a juz or a page. Test me, your saved ranges and the settings are here too."],
   ["", "Your turn", "Your phone will ask to use the mic. Say yes, so the app can hear you. Your voice stays on your phone."]];
 let tourAt = -1;
@@ -376,7 +379,7 @@ function open(input, r, none) {
   draw(); scrollTo(0, 0);
 }
 async function begin() {
-  shutPop();
+  shutPop(); if (picked) setFocus(pickedRange()); // the picked ayahs become the focus, so the top shows what it listens for
   if (PREVIEW) return ask("Listening is off in this preview", "This preview page can't use the microphone. You can still see how everything looks.", [["Close"]]);
   let mic; try { mic = (await0()).openMic(P.mic); } catch (e) { return micFail(e); } shutDrop();
   const f = P.focus, step = P.first === "1"; if (f) P.page = pageOf(f.from.surah, f.from.ayah);
@@ -391,13 +394,12 @@ let L = null; const lib = PREVIEW ? null : import("./listen.js").then((m) => (L 
 const await0 = () => { if (!L) throw new Error("loading"); return L; };
 async function getReady(me) {
   if (covers()) spans.forEach((s) => s.classList.add("hid")); live(run(el("p", { textContent: "Getting ready…" }), bigStop(home)));
-  const bar = el("progress", { max: 1, value: 0 }); let shown = false;
-  const box = setTimeout(() => { shown = true; ask("Getting the listener ready", "First time only: about 55 MB, so use Wi-Fi. After that it stays on your phone.", [["Cancel", home]], bar); }, 600);
+  let part = 0; const line = $("dock").querySelector("p"), t0 = Date.now(), tell = setInterval(() => { if (S !== me) return clearInterval(tell); if (line && part > 0 && part < 1 && Date.now() - t0 > 2500) line.textContent = "Getting ready… " + Math.round(part * 100) + "%"; }, 300); // only slow the very first time: the listener is being loaded
   try {
     await me.mic.ready;
-    S === me && (me.engine = await L.loadEngine((p) => { if (Number.isFinite(p.fraction)) bar.value = p.fraction; }));
-  } catch (e) { clearTimeout(box); if (S === me) { home(); micFail(e); } return false; }
-  clearTimeout(box); if (shown) $("veil").hidden = true;
+    S === me && (me.engine = await L.loadEngine((p) => { if (Number.isFinite(p.fraction)) part = p.fraction; }));
+  } catch (e) { clearInterval(tell); if (S === me) { home(); micFail(e); } return false; }
+  clearInterval(tell);
   if (S !== me) return false;
   me.mic.onCut = cutOff; awake(); if (P.heard !== 1) { P.heard = 1; save(); }
   return true;
@@ -427,11 +429,11 @@ function newRound() {
       me.floor = Math.min(v, (me.floor ?? v) * 1.003 + 1e-6); if (v > Math.max(0.003, me.floor * 3)) { me.loudAt = Date.now(); me.talk = (me.talk || 0) + 1; } }; // louder than the room means a voice
     me.talk = 0; me.floor = undefined;
     S.timer = setInterval(() => {
-      if (me.hold) return; const now = Date.now(); const still = now - me.loudAt > 500; if (r.atEnd && now - r.atEnd > (r.goal === r.last ? 1400 : 2200) + me.wait && (still || now - r.atEnd > 6000)) return finish();
+      if (me.hold) return; const now = Date.now(); if (!(TEST && window.__mute) && !r.done && (now - me.loudAt > QUIET || now - me.lastWord > QUIET * 4)) { toast("Stopped. It was quiet for a while."); return S.test ? endTest() : halt(); } const still = now - me.loudAt > 500; if (r.atEnd && now - r.atEnd > (r.goal === r.last ? 1400 : 2200) + me.wait && (still || now - r.atEnd > 6000)) return finish();
       if (me.free && r.cur < 12 && r.away !== null && r.where && (me.again0 || 0) < 2) { me.lostAt ??= now; if (now - me.lostAt > 1500) { me.lostAt = null; me.again0 = (me.again0 || 0) + 1; r.finish(); S.rounds.pop(); const w = r.strays.get(r.away) || r.where; return goTo(me, { ...w, word: w.word }, me.ring.slice()); } } else me.lostAt = null; // the wrong copy of a similar ayah: in the first words it may still look again
       if (!r.atEnd && me.talk > 100 && now - me.lastWord > 4000) unstick(me, r, part); // over 2 seconds of voice and no word
       me.dbg.lag = Math.max(me.dbg.lag, me.wait);
-      const quiet = now - me.loudAt > 4000, t = me.dbg.peak < 0.003 && quiet ? "I can't hear you." : me.wait > 2500 ? "I'm " + Math.round(me.wait / 1000) + " seconds behind. Slow down a little." : r.away !== null ? (r.where ? "You're reading " + names[r.where.surah - 1][0] + " " + r.where.ayah + ". " : "That doesn't match. ") + "Go back to the red word." : quiet ? covers() && !me.test ? "Stuck? Tap Hint." : "Waiting for you." : r.cur < 0 && now - me.t0 > 6000 ? "I hear you. Start from the first word." : now - me.lastWord > 8000 ? "I hear you, but I lost your place. Go back a few words." : "";
+      const quiet = now - me.loudAt > 4000, t = me.dbg.peak < 0.003 && quiet ? "I can't hear you." : r.away !== null ? (r.where ? "You're reading " + names[r.where.surah - 1][0] + " " + r.where.ayah + ". " : "That doesn't match. ") + "Go back to the red word." : "";
       const first = now - me.t0 < 2600 && !t && looping() && S.rounds.length > 1 ? "Round " + S.rounds.length : ""; if (t || first) { if (say.textContent !== (t || first)) say.textContent = t || first; } say.hidden = !t && !first; pickMic.hidden = !(me.dbg.peak < 0.003 && quiet);
     }, 200);
     me.heard = el("div", { className: "heard" }, say, pickMic);
@@ -439,8 +441,9 @@ function newRound() {
   slim(S.heard, ...(S.test ? [ib("test", "Don't know", finish, { id: "dunno" })] : covers() ? [ib("bulb", "Hint", giveHint, { id: "hintb" })] : []), bigStop(S.test ? endTest : halt)); document.body.classList.toggle("told", !!S.test);
 }
 /* ---------- find my place: recite from anywhere, it jumps to the page and carries on ---------- */
+const QUIET = 30000; // nobody is reciting: the mic does not stay open forever
 function finding() {
-  const me = S, say = el("p", { hidden: true }), t0 = Date.now(); let ring = [], ms = 0, found = false;
+  const me = S, t0 = Date.now(); let ring = [], ms = 0, found = false;
   $("rounds").replaceChildren(); status("Recite from anywhere");
   me.free = true; me.wait = 0; me.dbg = { sec: 0, peak: 0, lag: 0, ev: {}, think: [], late: [] };
   const ses = me.session = me.engine.startFreeRecitation(), open1 = P.page, num = (r) => wordAt(r.surah, r.ayah) + r.word - 1, long = (o) => num(o.span.end) - num(o.span.start) + 1;
@@ -453,9 +456,9 @@ function finding() {
   });
   const take = (d, rate) => { if (S !== me || found || me.hold) return; const m = d.length / rate * 1000; ring.push([d, rate, m]); ms += m; while (ms > 20000) ms -= ring.shift()[2]; ses.pushAudio(d, rate).catch(() => {}); };
   me.mic.onAudio = TEST && window.__mute ? null : take; const early = me.early || []; me.early = null; for (const [d, rate] of early) take(d, rate);
-  me.mic.onLevel = (v) => { level(Math.max(0, Math.min(1, (20 * Math.log10(v + 1e-6) + 65) / 50))); };
-  me.timer = setInterval(() => { if (Date.now() - t0 > 12000) { say.textContent = "Keep going, I'm finding the page."; say.hidden = false; } }, 1000);
-  slim(el("div", { className: "heard" }, say), bigStop(home));
+  let floor, loud = t0; me.mic.onLevel = (v) => { level(Math.max(0, Math.min(1, (20 * Math.log10(v + 1e-6) + 65) / 50))); floor = Math.min(v, (floor ?? v) * 1.003 + 1e-6); if (v > Math.max(.003, floor * 3)) loud = Date.now(); };
+  me.timer = setInterval(() => { if (me.hold || (TEST && window.__mute)) return; const now = Date.now(); if (now - loud > QUIET || now - t0 > QUIET * 4) { home(); toast(now - loud > QUIET ? "Stopped. It was quiet for a while." : "I couldn't find the place. Press Start to try again."); } }, 1000);
+  slim(null, bigStop(home));
 }
 /** The sound from just before they began to speak. */
 function fromVoice(l) {
@@ -516,9 +519,11 @@ async function finish() {
 }
 /** A phone call, the lock screen or another app: the sound and the listening both stop. What was recited so far is kept. */
 function cutOff() { const me = S; if (playing) stopAudio(); if (!me?.mic) return; if (me.free && !me.round) return home(); if (me.round && !me.round.done) finish().then(() => S === me && pause()); else if (me.engine) pause(); }
-/** The screen stays on while the reciter plays or the app listens. */
-function awake() { if (lock && !lock.released) return; navigator.wakeLock?.request("screen").then((l) => { if (lock && !lock.released) l.release(); else lock = l; if (!playing && !S?.mic) asleep(); }, () => {}); }
-function asleep() { lock?.release?.().catch(() => {}); lock = null; }
+/** The screen stays on while the app is open. Left alone for a minute and a half with nothing going on, the phone may sleep again. */
+let usedAt = Date.now(), asking = false;
+function awake() { usedAt = Date.now(); if (document.hidden || asking || (lock && !lock.released)) return; asking = true; navigator.wakeLock?.request("screen").then((l) => { asking = false; lock = l; }, () => { asking = false; }); if (!navigator.wakeLock) asking = false; }
+for (const k of ["pointerdown", "pointerup", "keydown", "scroll"]) addEventListener(k, () => { if (Date.now() - usedAt > 1000 || !lock || lock.released) awake(); }, { passive: true, capture: true }); document.addEventListener("visibilitychange", () => { if (!document.hidden) awake(); });
+setInterval(() => { if (playing && !playing.held || S?.mic) awake(); else if (Date.now() - usedAt > 90000) { lock?.release?.().catch(() => {}); lock = null; } }, 5000);
 function closeMic() { S.mic?.close(); S.mic = null; }
 async function again(then = newRound) {
   shutSlip(); if (!S) return; const me = S;
@@ -675,12 +680,12 @@ function askSpot() {
 }
 /** The reciter reads the words that are shown, then it is the student's turn. No sound (offline): their turn right away. */
 async function lead() {
-  const me = S, t = S.test, q = t.qs[t.i], i0 = t.i; clearInterval(S.timer); stopAudio(); if (S.mic) S.mic.onAudio = null; S.round = S.view = null; chips(); spans.forEach((s, i) => { s.className = i < q.given ? "w" : "w hid"; }); follow(0, { base: 0 });
-  const here = () => S === me && me.test === t && t.i === i0 && !t.over && !me.round, turn = () => { clearInterval(me.timer); stopAudio(); if (here()) newRound(); };
+  const me = S, t = S.test, q = t.qs[t.i], i0 = t.i; clearInterval(S.timer); stopAudio(); closeMic(); S.round = S.view = null; chips(); spans.forEach((s, i) => { s.className = i < q.given ? "w" : "w hid"; }); follow(0, { base: 0 });
+  const here = () => S === me && me.test === t && t.i === i0 && !t.over && !me.round, turn = () => { clearInterval(me.timer); stopAudio(); if (!here() || gone) return; gone = true; again(() => { if (here()) newRound(); }); }; let gone = false; // an iPhone plays nothing out loud while the mic is open, so it is off until their turn
   status(testName()); live(run(el("p", { textContent: "The reciter starts. Then it's your turn." }), ib("mic", "My turn", turn, { id: "myturn" }), bigStop(endTest)));
   const ok = clock[P.reciter]?.now || await times(); if (!here()) return; if (!ok) return turn();
   const list = []; for (let i = 0; i < q.given; i++) { const w = q.words[i], l = list.at(-1), id = w.s + ":" + w.a; if (l?.id === id) l[3] = w.w - 1; else list.push(Object.assign([url(w.s, w.a), groups.get(id), w.w - 1, w.w - 1], { id })); }
-  play(list); me.timer = setInterval(() => { if (!here()) return clearInterval(me.timer); if (!playing && !me.hold) turn(); }, 250);
+  await new Promise((ok) => setTimeout(ok, 350)); if (!here() || gone) return; play(list); me.timer = setInterval(() => { if (!here()) return clearInterval(me.timer); if (!playing && !me.hold) turn(); }, 250);
 }
 const spotOk = (r) => r.clean && !r.stopped;
 function testReview(r) {
@@ -801,9 +806,13 @@ let playing = null;
 /** Stop for good: with the recording unloaded, a car, Bluetooth or the lock screen has nothing left to start again. */
 function hush() { audio.pause(); audio.removeAttribute("src"); audio.load(); }
 audio.addEventListener("play", () => { if (!playing && !audio.src.startsWith("data:")) hush(); });
-if (navigator.mediaSession) for (const [k, f] of [["play", () => { if (playing) audio.play().catch(() => {}); }], ["pause", () => stopAudio()], ["stop", () => stopAudio()]]) try { navigator.mediaSession.setActionHandler(k, f); } catch { /* not on this browser */ }
+if (navigator.mediaSession) for (const [k, f] of [["play", () => { if (playing?.full) hold(false); else if (playing) audio.play().catch(() => {}); }], ["pause", () => { playing?.full ? hold(true) : stopAudio(); }], ["stop", () => stopAudio()], ["nexttrack", () => hop(1)], ["previoustrack", () => hop(-1)]]) try { navigator.mediaSession.setActionHandler(k, f); } catch { /* not on this browser */ }
+/* A phone call pauses him from outside: show Play, so one tap goes on from there. */
+audio.addEventListener("pause", () => setTimeout(() => { const q = playing; if (q?.full && !q.held && !q.cut && audio.paused && !audio.ended && audio.currentTime > 0) { q.held = true; playerAt(); } }, 400));
+/** What the lock screen shows. */
+function lockCard(w) { const m = navigator.mediaSession; if (!m || !window.MediaMetadata || !w) return; try { m.metadata = new MediaMetadata({ title: names[w.s - 1][0] + ", ayah " + w.a, artist: RECITERS.find(([v]) => v === P.reciter)[1], album: "Hifz Loop" }); m.playbackState = playing?.held ? "paused" : "playing"; } catch { /* not on this browser */ } }
 /** keep: the next page is about to play, so leave the sound open. */
-function stopAudio(keep) { if (!playing) return; const q = playing; playing = null; setTimeout(() => { corner(); if (!playing && !S?.mic) asleep(); }, 0); clearInterval(q.tick); audio.onended = audio.onerror = audio.onloadedmetadata = audio.onseeked = null; audio.muted = false; audio.volume = 1; keep === true ? audio.pause() : hush(); q.g?.classList.remove("playing"); q.box?.classList.remove("say"); if (q.b) { q.b.innerHTML = q.face; q.b.classList.remove("lit"); } restCover(); }
+function stopAudio(keep) { if (!playing) return; const q = playing; playing = null; setTimeout(() => { corner(); }, 0); clearInterval(q.tick); audio.onended = audio.onerror = audio.onloadedmetadata = audio.onseeked = null; audio.muted = false; audio.volume = 1; keep === true ? audio.pause() : hush(); q.g?.classList.remove("playing"); q.box?.classList.remove("say"); if (q.b) { q.b.innerHTML = q.face; q.b.classList.remove("lit"); } restCover(); }
 /** When each word is said: [gap, length] per word, in 10 ms steps. One file per reciter, loaded the first time it is needed. */
 const clock = {};
 function times(who = P.reciter) {
@@ -869,15 +878,15 @@ function fetchAhead(src) {
 function play(list, b, done, each, full) {
   const same = b && playing && playing.b === b; stopAudio(); if (same) return;
   if (resting()) spans.forEach((s) => s.classList.remove("hid")); // listening: read along
-  strayed = strayed && !!full && scrolly(); let i = 0; const q = playing = { b, face: b?.innerHTML, full, list, jump: (n) => { i = n; go(true); } }; if (full) { REP.n = 0; REP.c = 1; } awake(); corner(); if (b?.classList.contains("ib")) { face(b, "stop", "Stop"); b.classList.add("lit"); } const who = P.reciter; times(who);
+  strayed = strayed && !!full && scrolly(); let i = 0; const q = playing = { b, face: b?.innerHTML, full, list, jump: (n) => { i = n; go(true); } }; if (full === true) { REP.n = 0; REP.c = 1; } awake(); corner(); if (b?.classList.contains("ib")) { face(b, "stop", "Stop"); b.classList.add("lit"); } const who = P.reciter; times(who);
   const go = async (hopped) => {
-    if (playing !== q) return; const turn = q.turn = (q.turn || 0) + 1; if (q.held) { q.after = () => go(hopped); return; } q.on = q.cut = false; audio.volume = 1; clearInterval(q.tick); q.g?.classList.remove("playing"); q.box?.classList.remove("say"); q.box = null; if (full && hopped !== true && i > 0 && REP.n) { if (REP.c < REP.n) { REP.c++; i--; list[i] = list[i].slice(0, 2); } else { REP.n = 0; REP.c = 1; } } if (i >= list.length) { stopAudio(true); done?.(); if (!playing) hush(); return; }
+    if (playing !== q) return; const turn = q.turn = (q.turn || 0) + 1; if (q.held) { q.after = () => go(hopped); return; } q.on = q.cut = false; audio.volume = 1; clearInterval(q.tick); q.g?.classList.remove("playing"); q.box?.classList.remove("say"); q.box = null; if (full === true && hopped !== true && i > 0 && REP.n) { if (REP.c < REP.n) { REP.c++; i--; list[i] = list[i].slice(0, 2); } else { REP.n = 0; REP.c = 1; } } if (i >= list.length) { stopAudio(true); done?.(); if (!playing) hush(); return; }
     const [src, g, a, z] = list[i]; each?.(i); i++; const next = list.slice(i, i + 2), more = () => { for (const x of next) if (x[2] === undefined) fetchAhead(x[0]); }; if (ahead.get(src)?.u) more(); else audio.addEventListener("playing", more, { once: true }); q.g = g; playerAt(); /* not loaded yet: this ayah gets the whole connection */ const T = () => clock[who]?.now, at = g?.at, n = g?.list.length;
     if (g && !T()) g.classList.add("playing"); if (g) keepInView(g.list[a ?? 0]);
     const from = a ? Math.max(a ? T().to[at + a - 1] : 0, T().from[at + a] - 60) : 0, to = z !== undefined && z < n - 1 ? Math.min(T().to[at + z] + 140, Math.max(T().to[at + z], T().from[at + z + 1] - 20)) : Infinity;
     audio.onloadedmetadata = audio.onseeked = null; let ready = !from, off = 0, u = null;
     if (g && (from || to !== Infinity)) { if (i === 1 && !noClip) { audio.onended = null; unlock(); } u = await clip(src, from, to); if (playing !== q || q.turn !== turn) return; }
-    if (u) { ready = true; off = from; q.src = null; audio.muted = false; audio.onended = () => { clearInterval(q.tick); q.box?.classList.remove("say"); setTimeout(() => q.turn === turn && go(), 450); }; audio.src = u; }
+    if (u) { ready = true; off = from; q.src = null; audio.muted = false; audio.onended = () => { clearInterval(q.tick); q.box?.classList.remove("say"); setTimeout(() => q.turn === turn && go(), document.hidden ? 0 : 450); }; audio.src = u; }
     else {
       audio.onended = () => go(); const seek = () => { audio.onseeked = () => { audio.onseeked = null; audio.muted = false; ready = true; }; audio.currentTime = Math.max(0, from - off) / 1000; };
       audio.muted = !!from; if (q.src === src && audio.readyState >= 1) { off = q.off; if (from) seek(); else audio.currentTime = 0; } else {
@@ -886,7 +895,7 @@ function play(list, b, done, each, full) {
     }
     if (q.held) q.after = () => audio.play().catch(() => {}); else audio.play().catch((e) => { if (e.name !== "AbortError") fail(); });
     if (g) q.tick = setInterval(() => {
-      const t = audio.currentTime * 1000 + off, c = T(); if (playing !== q || !c || !ready) return; if (!u && to - t < FADE) audio.volume = Math.max(0, Math.min(1, (to - t) / FADE)); if (!u && t >= to) { clearInterval(q.tick); q.cut = true; audio.pause(); q.box?.classList.remove("say"); setTimeout(() => q.turn === turn && go(), 450); return; }
+      const t = audio.currentTime * 1000 + off, c = T(); if (playing !== q || !c || !ready) return; if (!u && to - t < FADE) audio.volume = Math.max(0, Math.min(1, (to - t) / FADE)); if (!u && t >= to) { clearInterval(q.tick); q.cut = true; audio.pause(); q.box?.classList.remove("say"); setTimeout(() => q.turn === turn && go(), document.hidden ? 0 : 450); return; }
       let k = a ?? 0; while (k + 1 < n && c.from[at + k + 1] <= t + 40) k++; const box = t + 40 < c.from[at + (a ?? 0)] ? null : g.list[k]; if (box === q.box) return;
       g.classList.remove("playing"); q.box?.classList.remove("say"); q.box = box; if (box) { box.classList.add("say"); keepInView(box); }
     }, 45);
@@ -899,8 +908,8 @@ function play(list, b, done, each, full) {
 const REPS = [1, 2, 3, 5, 10];
 /** r: one ayah, from the Focus menu. It is cut at the stop signs; tapping two words makes a part of your own. */
 function partStart(r) {
-  const p = pageRange(pageOf(r.from.surah, r.from.ayah)); open("mic", p); times(); const at = S.words.findIndex((w) => w.s === r.from.surah && w.a === r.from.ayah), [lo, hi] = ayahSpan(at, at);
-  S.part = { list: cut(lo, hi), x: 0, y: 0, tip: null }; partDock(); follow(lo, { base: 0 });
+  const pg = pageOf(r.from.surah, r.from.ayah); if (P.page !== pg) P.page = pg; const p = pageRange(pg); open("mic", p); paintBar(); times(); const find = (x) => S.words.findIndex((w) => w.s === x.surah && w.a === x.ayah), lo = find(r.from), z = find(r.to), hi = z < 0 ? S.words.length - 1 : ayahSpan(z, z)[1];
+  S.part = { list: cut(lo, hi), x: 0, y: 0, tip: null, all: [lo, hi], rest: z < 0 ? { from: ayahOf(flat[pageWord[pg]]), to: r.to } : null }; partDock(); follow(lo, { base: 0 }); // a range that goes over the page: the next page comes after the last piece
 }
 function partTap(i) {
   const p = S.part; S.round = S.view = null;
@@ -909,7 +918,7 @@ function partTap(i) {
   if (p.tip === null) { p.list = [[lo, hi]]; p.picked = false; partDock(); spans.forEach((s, k) => { if (k >= lo && k <= hi) s.className = "w mid"; }); p.tip = i; spans[i].className = "w tip"; $("psay").textContent = "Now tap the last word."; ["hear", "reps", "myturn"].forEach((k) => { $(k).disabled = true; }); return; }
   p.list = [[p.tip, i].sort((x, y) => x - y)]; p.tip = null; p.picked = true; partDock();
 }
-function partMode(own) { const p = S.part, [lo, hi] = ayahSpan(p.list[0][0], p.list[0][0]); stopAudio(); S.round = S.view = null; Object.assign(p, { own, picked: false, tip: null, x: 0, y: 0, list: own ? [[lo, hi]] : cut(lo, hi) }); partDock(); follow(lo, { base: 0 }); }
+function partMode(own) { const p = S.part, c = p.list[p.x][0], [lo, hi] = own ? ayahSpan(c, c) : p.all, l = own ? [[lo, hi]] : cut(lo, hi), k = own ? 0 : Math.max(0, l.findIndex(([x, y]) => c >= x && c <= y)); stopAudio(); S.round = S.view = null; Object.assign(p, { own, picked: false, tip: null, x: k, y: k, list: l }); partDock(); follow(l[k][0], { base: 0 }); }
 /** The whole ayahs around words a to b. */
 const ayahSpan = (a, b) => { while (a > 0 && S.words[a].w !== 1) a--; while (b + 1 < S.words.length && S.words[b + 1].w !== 1) b++; return [a, b]; };
 /** Cut words lo to hi at the stop signs. Long stretches are halved, and tiny ones join the one before. */
@@ -926,7 +935,7 @@ function partDock(r) {
   const b = ib("hear", "Listen", () => partHear(b), { id: "hear" }), rep = el("button", { className: "ib rep", id: "reps", ariaLabel: "How many times the reciter repeats", onclick: () => { P.reps = REPS[(REPS.indexOf(P.reps) + 1) % REPS.length]; save(); rep.firstChild.textContent = P.reps + "×"; } }, el("b", { textContent: P.reps + "×" }), el("small", { textContent: "Repeat" }));
   live(...(r ? [verdict(r, r.maybe.size ? "Tap an orange word if you said it right." : r.clean && !r.stopped ? p.y < n - 1 ? "Press Next when you're ready." : "" : r.stopped && r.clean ? "Say this piece to the end." : "Tap a red word to hear yourself.")] : []), el("div", { className: "tabs seg" }, ...[["At the stop signs", false], ["My own piece", true]].map(([t, own]) => el("button", { className: !!p.own === own ? "on" : "", textContent: t, onclick: () => partMode(own) }))),
     ...(r ? [] : [el("p", { id: "psay", textContent: p.own ? p.picked ? "That's your piece. Tap a new first word to change it." : "Tap the first word of your piece." : n > 1 ? "Tap another piece to move to it." : "This ayah is one piece." })]),
-    bi(ib("x", "Close", home), b, rep, ib("mic", "My turn", partTurn, { className: "main", id: "myturn" }), ...(p.own || n < 2 ? [] : [ib("right", "Next", () => partGo(p.y + 1, p.y + 1), { id: "nextpart", disabled: p.y >= n - 1 })])));
+    bi(ib("x", "Close", home), b, rep, ib("mic", "My turn", partTurn, { className: "main", id: "myturn" }), ...(p.own || (n < 2 && !p.rest) ? [] : [ib("right", p.y >= n - 1 && p.rest ? "Next page" : "Next", () => p.y >= n - 1 ? partStart(p.rest) : partGo(p.y + 1, p.y + 1), { id: "nextpart", disabled: p.y >= n - 1 && !p.rest })])));
 }
 async function partHear(b) {
   const me = S, p = S.part; if (playing) return stopAudio(); if (!clock[P.reciter]?.now) { unlock(); status("Getting the reciter ready…"); const ok = await times(); if (S !== me || !p.list || S.mic) return; status(partName()); if (!ok) return status("Couldn't load the reciter's timing. Check your internet."); }
@@ -949,36 +958,31 @@ let picked = null, aiming = false;
 function aim(on) { if (aiming === on) return; aiming = on; document.body.classList.toggle("aiming", on); paintBar(); }
 function partsPick() { if (picked && picked.a === picked.b) { const o = ayahOf(picked.a); shutPick(); return partStart({ from: o, to: o }); } shutPick(); shutDrop(); if (aiming) return aim(false); if (!resting() || playing) { stopAudio(); home(); } aim(true); }
 const akey = (w) => w.s * 1000 + w.a;
-/** Listen on a picked ayah or range: the card closes so nothing covers the page, the ayahs stay lit, and the bottom bar holds Close, Listen and Repeat. */
-let ranging = false;
-function rangeHear(l, name) {
-  let reps = 1, n = 1; ranging = true; document.body.classList.add("ranging"); $("sheet").hidden = true;
-  const b = ib("hear", "Listen", () => { if (playing) { stopAudio(); return status(name); } n = 1; go(); }, { id: "rlisten", className: "main" }), tell = () => status(name + (reps > 1 || n > 1 ? ". Playing " + n + " of " + Math.max(n, reps) : ""));
-  const go = () => { tell(); play(l, b, () => { if (!ranging) return; if (n < reps) { n++; go(); } else status(name); }, (i) => { if (i === l.length - 1 && n < reps) fetchAhead(l[0][0]); }); };
-  const rep = el("button", { className: "ib rep", id: "rreps", ariaLabel: "How many times the reciter repeats", onclick: () => { reps = REPS[(REPS.indexOf(reps) + 1) % REPS.length]; rep.firstChild.textContent = reps + "×"; if (playing) tell(); } }, el("b", { textContent: "1×" }), el("small", { textContent: "Repeat" }));
-  const row = bi(ib("x", "Close", shutPick), b, rep); row.classList.add("few"); $("dock").replaceChildren(row); go();
+const pickedRange = () => ({ from: ayahOf(picked.a), to: ayahOf(picked.b) });
+/** Lets the range go. Turning the page does not: only its X, or using it. */
+function shutPick() { if (!picked) return; picked = null; document.body.classList.remove("picking"); stopAudio(); $("sheet").hidden = true; document.querySelectorAll("#mushaf .sel").forEach((s) => s.classList.remove("sel")); }
+/** t: the word under the finger. fresh: a long press, so a new range starts here. */
+function pick(t, fresh) {
+  const wordsIn = (x) => [...x.querySelectorAll(".w,.o")]; let sp = t.closest(".w,.o"); if (!sp) return;
+  const side = sp.closest(".nb"); if (side) { const k = wordsIn(side).indexOf(sp); if (playing) stopAudio(); rollTo(+side.dataset.p, 0); sp = wordsIn(inUse())[k]; } // on the page above or below
+  const w = flat[pageWord[P.page - 1] + wordsIn(inUse()).indexOf(sp)]; if (!w) return; stopAudio(); shutDrop(); if (aiming) { aim(false); return partStart({ from: ayahOf(w), to: ayahOf(w) }); }
+  const k = flat[wordAt(w.s, w.a)]; picked = !picked || fresh ? { a: k, b: k } : akey(k) < akey(picked.a) ? { a: k, b: picked.b } : { a: picked.a, b: k }; fetchAhead(url(picked.a.s, picked.a.a)); drawPick();
+  const d = $("sheet").getBoundingClientRect().top - 12, y = sp.getBoundingClientRect(); if (y.bottom > d && sp.isConnected) scrollBy({ top: y.bottom - d, behavior: calm.matches ? "instant" : "smooth" }); // the card never covers what they just touched
 }
-function endRange() { if (!ranging) return; ranging = false; $("dock").replaceChildren(...(RV ? [revBar()] : restBar())); status(""); document.body.classList.remove("ranging"); }
-function shutPick() { if (!picked) return; picked = null; document.body.classList.remove("picking"); stopAudio(); endRange(); $("sheet").hidden = true; document.querySelectorAll("#mushaf .away").forEach((s) => s.classList.remove("away")); }
-function pick(t) {
-  const wordsIn = (x) => [...x.querySelectorAll(".w,.o")]; let sp = t.closest(".w,.o"); if (!sp) return aiming ? undefined : shutPick();
-  const side = sp.closest(".nb"); if (side) { const k = wordsIn(side).indexOf(sp); rollTo(+side.dataset.p); sp = wordsIn(inUse())[k]; } // a tap on the page above or below
-  const all = wordsIn(inUse());
-  const at = pageWord[P.page - 1], w = flat[at + all.indexOf(sp)]; if (!w) return; stopAudio(); endRange(); shutDrop(); if (aiming) { aim(false); return partStart({ from: ayahOf(w), to: ayahOf(w) }); }
-  if (!picked || picked.b !== picked.a || picked.a.s !== w.s || picked.a === flat[wordAt(w.s, w.a)]) picked = { a: flat[wordAt(w.s, w.a)] }, picked.b = picked.a; else { const q = flat[wordAt(w.s, w.a)]; picked = akey(q) < akey(picked.a) ? { a: q, b: picked.a } : { a: picked.a, b: q }; }
-  const { a, b } = picked, one = a === b, r = { from: ayahOf(a), to: ayahOf(b) };
-  all.forEach((s, k) => { const x = akey(flat[at + k]); s.classList.toggle("away", x < akey(a) || x > akey(b)); });
-  fetchAhead(url(a.s, a.a));
-  const name = a.a + (one ? "" : " to " + b.a), tile = (icon, label, note, fn, id) => { const x = el("button", { id, onclick: fn }); x.innerHTML = svg(icon) + "<span><b></b><small></small></span>"; x.querySelector("b").textContent = label; x.querySelector("small").textContent = note; return x; };
-  const hear = tile("hear", "Listen", one ? "Only this ayah" : "Only " + name, () => { const l = []; for (let y = a.a; y <= b.a; y++) l.push([url(a.s, y), groups.get(a.s + ":" + y)]); rangeHear(l, rangeName(r)); }, "pickhear"), sh = $("sheet");
-  sh.replaceChildren(el("div", { className: "dh" }, rangeName(r), el("button", { ariaLabel: "Close", textContent: "✕", onclick: shutPick })), el("p", { textContent: one ? "Want more? Tap another ayah." : "Tap any ayah to start over." }),
-    el("div", { className: "acts" }, hear,
-      tile("go", "Play from here", one ? "Then keeps going" : "From " + a.a + ", keeps on", () => { shutPick(); if (P.focus && !groups.has(a.s + ":" + a.a)) clearFocus(); listen(r.from); }, "pickon"),
-      tile("focus", "Focus", one ? "Stay on this ayah" : "Stay on " + name, () => { shutPick(); setFocus(r); }, "pickfocus"),
-      ...(one ? [tile("parts", "Parts", "Learn it in pieces", () => { shutPick(); partStart(r); }, "pickparts")] : [])));
-  sh.hidden = false; document.body.classList.add("picking"); const d = $("dock").getBoundingClientRect().top, y = sp.getBoundingClientRect(); sh.style.cssText = y.bottom > d - sh.offsetHeight - 16 && y.top > innerHeight / 2 ? "top:10px" : "bottom:" + (innerHeight - d + 10) + "px";
+/** The picked ayahs are marked on every page, and the card says what you can do with them. */
+function drawPick() {
+  const { a, b } = picked, one = a === b, r = pickedRange(), at = pageWord[P.page - 1], sh = $("sheet"), tile = (icon, label, note, fn, id) => { const x = el("button", { id, onclick: fn }); x.innerHTML = svg(icon) + "<b></b><small></small>"; x.querySelector("b").textContent = label; x.querySelector("small").textContent = note; return x; };
+  const on = new Set(); inUse()?.querySelectorAll(".w,.o").forEach((s, k) => { const x = akey(flat[at + k]); if (x >= akey(a) && x <= akey(b)) on.add(s); });
+  for (const ln of inUse()?.querySelectorAll(".ln") || []) { // one soft band per line, kept in % so it follows the text size
+    const L = ln.getBoundingClientRect(), r = [...ln.children].filter((x) => on.has(x) || (x.classList.contains("n") && on.has(x.previousElementSibling))).map((x) => x.getBoundingClientRect()); ln.classList.toggle("sel", r.length > 0); if (!r.length) continue;
+    ln.style.setProperty("--a", ((Math.min(...r.map((x) => x.left)) - L.left) / L.width * 100).toFixed(2) + "%"); ln.style.setProperty("--b", ((L.right - Math.max(...r.map((x) => x.right))) / L.width * 100).toFixed(2) + "%");
+  }
+  sh.replaceChildren(el("div", { className: "dh" }, el("span", {}, rangeName(r), el("small", { textContent: "Tap another ayah to " + (one ? "select a range" : "change it") })), el("button", { className: "x", ariaLabel: "Close", textContent: "✕", onclick: shutPick })),
+    el("div", { className: "acts" }, tile("hear", "Listen", one ? "from here on" : "only these", () => listen(), "pickhear"),
+      tile("focus", "Focus", one ? "stay on this" : "stay on these", () => setFocus(r), "pickfocus"), tile("parts", "Parts", "learn in pieces", () => { shutPick(); partStart(r); }, "pickparts")));
+  sh.hidden = false; document.body.classList.add("picking"); sh.style.cssText = "bottom:" + (innerHeight - $("dock").getBoundingClientRect().top + 8) + "px";
 }
-document.addEventListener("pointerdown", (e) => { if (picked && !e.target.closest("#sheet,#mushaf" + (ranging ? ",#dock" : ""))) shutPick(); if (aiming && e.target.closest("#start,#listen,#bMenu,#rounds")) aim(false); });
+document.addEventListener("pointerdown", (e) => { if (aiming && e.target.closest("#start,#listen,#bMenu,#rounds")) aim(false); });
 
 /* ---------- taps on the page ---------- */
 let lastTap = 0, foldTap = false; document.addEventListener("pointerdown", () => { foldTap = !!dropFor; }, true); // a tap that closes a menu does only that
@@ -987,16 +991,21 @@ function nearWord(e) {
   const t = e.target.closest(".w,.o"); if (t) return t; const ln = e.target.closest(".ln"); if (!ln) return null; let best = null, d = 9;
   for (const w of ln.querySelectorAll(".w,.o:not(.n)")) { const b = w.getBoundingClientRect(), x = Math.max(b.left - e.clientX, e.clientX - b.right, 0); if (x < d) { d = x; best = w; } } return best;
 }
+/* Hold an ayah to pick it. The finger has to stay still, so a swipe or a scroll never picks. */
+let held = false; {
+  const m = $("mushaf"); let t = 0, x = 0, y = 0; const off = () => { clearTimeout(t); t = 0; };
+  m.addEventListener("pointerdown", (e) => { off(); held = false; if (!e.isPrimary || e.button || !resting() || RV || busy() || S?.round || aiming) return; x = e.clientX; y = e.clientY; const w = nearWord(e); if (w) t = setTimeout(() => { t = 0; if (!resting() || busy() || !w.isConnected) return; held = true; stopSwipe(); if (isBare()) clean(false); pick(w, true); try { navigator.vibrate?.(15); } catch {} }, 450); });
+  m.addEventListener("pointermove", (e) => { if (t && Math.hypot(e.clientX - x, e.clientY - y) > 9) off(); }); for (const k of ["pointerup", "pointercancel", "pointerleave"]) m.addEventListener(k, off); addEventListener("scroll", off, { passive: true }); m.addEventListener("contextmenu", (e) => e.preventDefault());
+}
+let stopSwipe = () => {};
 $("mushaf").addEventListener("click", (e) => {
+  if (held) { held = false; return; }
   if (S?.part && !S.mic) { const t = e.target.closest(".w"), i = t ? +t.dataset.i : -1, p = S.part; if (!S.round || (S.round.done && t && (i < p.list[p.x][0] || i > p.list[p.y][1]))) { if (t) partTap(i); return; } }
-  if (playing && resting()) { if (ranging) return; if (document.body.classList.contains("hear")) return document.body.classList.remove("hear"); return clean(!isBare()); } // listening: a tap only shows or hides the buttons, he keeps reciting
+  if (playing && resting()) { if (document.body.classList.contains("hear")) return document.body.classList.remove("hear"); return clean(!isBare()); } // listening: a tap only shows or hides the buttons, he keeps reciting
   if (!S?.round && resting() && !busy()) {
     if (RV && !aiming) { if (foldTap) return; if (!$("pop").hidden) return shutPop(); return clean(!isBare()); }
-    if (e.target.closest(".pn b")) return goCard(); if (isBare()) { // the first tap brings the buttons back; on a line they would cover, it opens the card too
-      const t = nearWord(e), b = t?.getBoundingClientRect(); clean(false); if (b && (b.top < $("bar").offsetHeight + 12 || b.bottom > innerHeight - $("dock").offsetHeight - 12)) pick(t); return;
-    }
-    if (foldTap) return;
-    const t = nearWord(e); if (!t && !picked && !aiming) return clean(true); return pick(t || e.target);
+    if (foldTap) return; const t = nearWord(e); if (picked || aiming) return t ? pick(t) : undefined; // a range is being made: a tap picks where it ends
+    return clean(!isBare()); // any other tap only shows or hides the buttons
   }
   if (!S?.round) return;
   if (!S.round.done) { const now = Date.now(); if (now - lastTap < 380) { lastTap = 0; giveHint(); } else lastTap = now; return; }
@@ -1057,7 +1066,7 @@ const plans = () => [...(db.rev?.set ? [db.rev] : []), ...(db.plans || [])].sort
 function usePlan(p) { if (p === db.rev) return; if (RV) leaveRev(); putBack(); db.plans = [...(db.rev?.set ? [db.rev] : []), ...(db.plans || [])].filter((x) => x !== p); db.rev = p; save(); }
 /** What one plan asks for today: [new, recent, old] as [pages, done]. */
 function today(p) {
-  if (p.page && !p.start) { p.start = startOf(p.page); if (p.day?.date === day()) refreshDay(p); } startDay(p, day()); const n = p.page && !p.paused ? lesson(p).length : 0;
+  if (p.page && !p.start) { p.start = startOf(p.page); if (p.day?.date === day()) refreshDay(p); } startDay(p, day()); { const d = p.day.recent, l = recentPages(p).filter((q) => !p.need?.includes(q)); if (d.state === "go" && !Object.keys(d.seen).length && l.some((q) => !d.list.includes(q))) refreshDay(p); } const n = p.page && !p.paused ? lesson(p).length : 0;
   return [[n, p.day.newDone ? n : 0], ...["recent", "old"].map((k) => { const d = p.day[k], l = d.list.length; return [l, d.state === "go" ? d.list.filter((x) => d.seen[x]).length : l - d.list.filter((x) => d.marks[x] && !d.fixed[x]).length, d.state]; })];
 }
 const listOf = (k) => k === "new" ? (rev().page && !rev().paused ? lesson(rev()).map((x) => x.p) : []) : rev().day[k].list, doneWith = (k) => k === "new" ? rev().day.newDone || !listOf("new").length : rev().day[k].state === "done" || !listOf(k).length;
@@ -1213,7 +1222,11 @@ function setup(step, D) {
       ask1(all1 ? "One lesson, in pages" : "How much is one lesson?"), chips("How much is one lesson?", [[.5, "½", "Half a page"], [1, "1", "One page"], [1.5, "1½", "Page and a half"], [2, "2", "Two pages"], [3, "3", "Three pages"], [5, "5", "Five pages"]].map((x) => all1 ? x.slice(0, 2) : x), D.size, (v) => { D.size = v; setup(step, D); }, all1 ? 6 : 3)] : []),
       el("button", { className: "ad" + (all1 ? " mini" : "") + (D.page ? "" : " on"), textContent: "I'm not learning new pages", onclick: () => { D.page = D.page ? (D.was = D.page, null) : D.was || P.page; setup(step, D); } }), all1 || home1 || !matchMedia("(pointer: coarse)").matches ? null : el("p", { className: "tip", textContent: "On your phone, add this app to your Home Screen first and set it up there, so your place is saved." })];
   };
-  const sayKnown = () => { const n = Object.keys(D.sur).length; return [n ? plural(n, "surah") : "", D.juz.length ? "Juz " + runs(D.juz) : "", !n && !D.juz.length && knownPages(tmp()).length ? "Pages" : ""].filter(Boolean).join(", ") || "Nothing yet"; };
+  // Says what is ticked, by name, so a wrong number is easy to track down: "Al-Faatiha to An-Nisaa, Al-Maaida 1 to 2, Juz 30"
+  const sayKnown = () => {
+    const full = Object.keys(D.sur).map(Number).filter((s) => D.sur[s][0] === 1 && D.sur[s][1] === counts[s]).sort((x, y) => x - y), out = []; for (let i = 0; i < full.length;) { let k = i; while (full[k + 1] === full[k] + 1) k++; out.push(names[full[i] - 1][0] + (k > i ? (k > i + 1 ? " to " : " and ") + names[full[k] - 1][0] : "")); i = k + 1; }
+    for (const [s, [x, y]] of Object.entries(D.sur)) if (!full.includes(+s)) out.push(names[s - 1][0] + " " + x + " to " + y); if (D.juz.length) out.push("Juz " + runs(D.juz)); out.push(...D.pgs.map((k) => k.name)); if (D.learned.length) out.push(plural(D.learned.length, "page") + " passed here"); return out.join(", ") || "Nothing yet";
+  };
   if (step === 1) { const k = where1(); return put("Where are you now?", [nameBox(plans().length > 0), ...k], go("Next", () => setup(2, D))); }
   if (step === 2) {
     D.by ??= D.juz.length && !Object.keys(D.sur).length ? "juz" : "surah"; const next = go(D.edit ? "Done" : "Next", () => { addPages?.(); setup(D.edit ? "all" : 3, D); }); let body = [], addPages;
@@ -1279,7 +1292,7 @@ async function boot() {
   try { await loadData(); } catch (e) { console.error(e); $("status").textContent = "The Quran text didn't load. Check your internet and reload."; return; }
   // Turn pages like a real mushaf: the page follows the finger from the very first move. Dragging to the right brings the next page. Never while reciting.
   // The pages on both sides are drawn ahead of time, so a swipe has nothing left to build. A new swipe can start while the last one is still gliding.
-  const m = $("mushaf"); let g = null;
+  const m = $("mushaf"); let g = null; stopSwipe = () => { g = null; };
   m.addEventListener("touchstart", (e) => {
     const t = e.touches[0]; g = null; if ((RV && (playing || RV.over || !$("pop").hidden)) || e.touches.length !== 1 || t.clientX < 16 || t.clientX > innerWidth - 16 || busy() || scrolly() || m.querySelectorAll(":scope > .pg:not(.under)").length !== 1) return;
     g = { x: t.clientX, y: t.clientY, last: [], dx: 0, go: false };
@@ -1288,25 +1301,26 @@ async function boot() {
     if (!g) return; const t = e.touches[0], mx = t.clientX - g.x, my = t.clientY - g.y; if (e.touches.length > 1) return letGo(false);
     if (!g.go) { if (Math.abs(my) > 8 && Math.abs(my) > Math.abs(mx) * 1.3) { g = null; return; } if (Math.abs(mx) < 4) return; g.go = true; m.getAnimations().forEach((a) => a.cancel()); m.querySelectorAll(".ghost").forEach((x) => x.remove()); // the last page is still gliding in? it lands at once
       document.body.classList.add("drag"); }
+    if (e.cancelable) e.preventDefault(); // sideways only: the page may not scroll up or down under the same finger
     const x = t.clientX - g.x, dir = x > 0 ? 1 : -1; g.last.push([e.timeStamp, x]); while (g.last.length > 2 && e.timeStamp - g.last[0][0] > 90) g.last.shift();
-    if (dir !== g.dir) { g.side?.remove(); g.dir = dir; const n = RV ? listOf(RV.pile)[RV.i + dir] : onScreen() + dir, pg = RV ? n && (() => { const x = pageEl(n, pageWord[n - 1], pageWord[n] ?? flat.length, false); if (RV.pile !== "new") x.querySelectorAll(".w").forEach((w) => w.classList.add("hid")); return x; })() : n === P.page ? inUse().cloneNode(true) : sidePage(n); pg?.classList.remove("under"); g.side = pg ? el("div", { className: "ghost" }, pg) : null; if (g.side) { g.side.style.top = scrollY + "px"; g.side.style.left = -dir * innerWidth + "px"; m.append(g.side); } }
+    if (dir !== g.dir) { g.side?.remove(); g.dir = dir; const n = RV ? listOf(RV.pile)[RV.i + dir] : onScreen() + dir, pg = RV ? n && (() => { const x = pageEl(n, pageWord[n - 1], pageWord[n] ?? flat.length, false); if (RV.pile !== "new") x.querySelectorAll(".w").forEach((w) => w.classList.add("hid")); return x; })() : n === P.page ? inUse().cloneNode(true) : sidePage(n); pg?.classList.remove("under"); g.side = pg ? ghost(pg) : null; if (g.side) { g.side.style.top = scrollY + "px"; g.side.style.left = -dir * innerWidth + "px"; m.append(g.side); } }
     g.dx = g.side ? x : x * .25; m.style.transform = "translateX(" + g.dx + "px)";
-  }, { passive: true });
+  }, { passive: false });
   const letGo = (may) => {
     const d = g; g = null; if (!d) return; if (!d.go) return; document.body.classList.remove("drag"); m.style.transform = "";
     const [a, z] = [d.last[0], d.last.at(-1)], v = a && z[0] > a[0] ? (z[1] - a[1]) / (z[0] - a[0]) : 0; // how fast the finger was going at the end, in px per ms
     const flick = v * d.dir > .18 && Math.abs(d.dx) > 12, far = Math.abs(d.dx) > innerWidth * .3 && v * d.dir > -.15; // a short quick flick is enough
-    if (may && RV && (flick || Math.abs(d.dx) > innerWidth * (d.side ? .3 : .12))) { d.side?.remove(); const was = P.page, old = inUse().cloneNode(true), up = scrollY; revStep(d.dir); if (P.page === was) return d.side ? undefined : glide(m, d.dx, () => {}); scrollTo(0, 0); const o = el("div", { className: "ghost" }, old); o.style.top = -up + "px"; o.style.left = d.dir * innerWidth + "px"; m.append(o); return glide(m, d.dx - d.dir * innerWidth, () => o.remove(), Math.abs(v)); }
-    if (may && d.side && (flick || far)) { d.side.remove(); clean(true); return turn(d.dir, d.dx, Math.abs(v)); } glide(m, d.dx, () => d.side?.remove());
+    if (may && RV && (flick || Math.abs(d.dx) > innerWidth * (d.side ? .3 : .12))) { d.side?.remove(); const was = P.page, old = inUse().cloneNode(true), up = scrollY; revStep(d.dir); if (P.page === was) return d.side ? undefined : glide(m, d.dx, () => {}); scrollTo(0, 0); const o = ghost(old); o.style.top = -up + "px"; o.style.left = d.dir * innerWidth + "px"; m.append(o); return glide(m, d.dx - d.dir * innerWidth, () => o.remove(), Math.abs(v)); }
+    if (may && d.side && (flick || far)) { d.side.remove(); if (!picked) clean(true); return turn(d.dir, d.dx, Math.abs(v)); } glide(m, d.dx, () => d.side?.remove());
   };
   m.addEventListener("touchend", () => letGo(true), { passive: true }); m.addEventListener("touchcancel", () => letGo(false), { passive: true });
   document.addEventListener("keydown", (e) => { if (/^(INPUT|SELECT)$/.test(e.target.tagName) || e.altKey || e.metaKey || e.ctrlKey || !$("veil").hidden || !$("golist").hidden || dropFor || busy()) return; if (e.key === "ArrowLeft") turn(1); if (e.key === "ArrowRight") turn(-1); });
   for (const [id, icon, label, fn] of [["tHide", "hide", "Hide", flipHide], ["bMenu", "menu", "Menu", () => goCard()], ["bPlan", "cal", "Plan", revision]]) { face($(id), icon, label); $(id).onclick = fn; }
   // On a phone, leaving the page ends the round. On a computer another window may just be on top, so keep listening.
   document.addEventListener("visibilitychange", () => { if (!document.hidden) newest(); }); addEventListener("pageshow", (e) => { if (e.persisted) newest(); }); setTimeout(newest, 1500); if (P.heard === 1 && !TEST) setTimeout(() => lib?.then(() => L?.loadEngine().catch(() => {})), 2500); // they have used Start before: have the listener ready for it
-  document.addEventListener("visibilitychange", () => { if (document.hidden && matchMedia("(pointer: coarse)").matches) cutOff(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden && matchMedia("(pointer: coarse)").matches && !(playing?.full && !S?.mic)) cutOff(); }); // Listen carries on behind other apps and the lock screen; the mic never does
   // The phone paused the sound itself (a call, headphones pulled out): the button must not go on saying Stop.
-  audio.addEventListener("playing", () => { if (playing) playing.on = true; }); audio.addEventListener("pause", () => { const q = playing; if (q?.on && !q.cut && !q.held && audio.paused && !audio.ended) stopAudio(); });
+  audio.addEventListener("playing", () => { if (playing) playing.on = true; }); audio.addEventListener("pause", () => { const q = playing; if (q?.on && !q.full && !q.cut && !q.held && audio.paused && !audio.ended) stopAudio(); });
   if (P.v !== 25) { P.v = 25; P.hide = P.first = "0"; if (P.by === "ayah" && P.surah) P.page = pageOf(P.surah, P.from || 1); for (const k of ["vowels", "loop", "mode", "by", "surah", "from", "to"]) delete P[k]; } // from here on the app opens as a free page
   if (!RECITERS.some(([v]) => v === P.reciter)) P.reciter = { Abdul_Basit_Murattal_192kbps: "Abdul_Basit_Murattal_64kbps" }[P.reciter] || "Husary_64kbps"; theme(); putBack(); document.body.classList.toggle("scrolly", scrolly()); home(); if (!P.toured && !PREVIEW) document.fonts.ready.then(() => tour(0)); if (TEST) window.__t = { get S() { return S; }, get RV() { return RV; }, startDay, pr: (a, z) => ({ from: pageRange(a).from, to: pageRange(z).to }), draw, cut, clock, home, goPage, setFocus, clearFocus, P, db, spots, rangeWords, flat, juz, counts };
 }
