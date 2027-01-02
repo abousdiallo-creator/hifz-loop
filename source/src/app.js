@@ -69,12 +69,27 @@ function clean(on) { if (on === isBare()) return; if (on) { shutDrop(); aim(fals
   const spare = parseFloat(getComputedStyle($("mushaf")).paddingBottom) - (scrolly() ? 60 : 6), top = Math.max(0, document.documentElement.scrollHeight - innerHeight - spare); if (scrollY > top && !scrolly()) scrollTo({ top, behavior: calm.matches ? "instant" : "smooth" });
   tightT = setTimeout(() => { if (isBare()) c.add("tight"); }, 420);
 }
-function corner() { if (RV?.fix && RV.heard && !playing && resting()) { RV.heard = false; clean(false); fixPop(); } face($("quick"), playing ? "stop" : "mic", playing ? "Stop" : "Start"); }
+/** While he recites the page, the bottom row is his: his name (tap to change him), Pause and Stop. */
+function player() {
+  const who = el("button", { className: "who", id: "who", onclick: () => reciterMenu(who) }, el("b", { textContent: RECITERS.find(([v]) => v === P.reciter)[1].replace(/ \(.*/, "") + " ▾" }), el("small", { id: "whoat" }));
+  return el("div", { className: "pp", id: "player" }, who, ib("pause", "Pause", () => hold(!playing?.held), { id: "pz", className: "main" }), ib("stop", "Stop", () => stopAudio(), { id: "pstop" }));
+}
+function playerAt() { const q = playing; if (!q?.full || !$("player")) return; const w = q.g && flat[q.g.at]; $("whoat").textContent = (w ? names[w.s - 1][0] + " " + w.a : "") + (q.held ? ", paused" : ""); face($("pz"), q.held ? "go" : "pause", q.held ? "Play" : "Pause"); }
+function hold(on) {
+  const q = playing; if (!q || !!q.held === on) return; q.held = on; if (on) { audio.pause(); asleep(); } else { awake(); const f = q.after; q.after = null; f ? f() : audio.play().catch(() => stopAudio()); } playerAt();
+}
+/** Another reciter, from the same ayah. */
+function swap(v) { const q = playing, w = q?.g && flat[q.g.at]; P.reciter = v; save(); times(); if (!q?.full || !w) return; stopAudio(true); listen(ayahOf(w)); }
+function corner() {
+  if (resting() && !ranging) {
+    const on = !!playing?.full, has = !!$("player"); if (on && !has) $("dock").replaceChildren(player()); if (!on && has) $("dock").replaceChildren(...(RV ? [revBar()] : restBar())); if (on) playerAt();
+    if (!playing && PK !== null) return unpeek(); if (!playing && scrolly()) rolled();
+  } if (RV?.fix && RV.heard && !playing && resting()) { RV.heard = false; clean(false); fixPop(); } face($("quick"), playing ? "stop" : "mic", playing ? "Stop" : "Start"); }
 /** The part of the screen that nothing covers: [top, bottom]. */
 function open2() { const c = document.body.classList; if (c.contains("rest") && c.contains("bare")) return [4, innerHeight - 20]; if (c.contains("slim")) return [0, innerHeight - 36]; return [c.contains("live") ? 4 : $("bar").getBoundingClientRect().bottom, $("dock").getBoundingClientRect().top]; }
 const theme = () => { const d = P.dark === "1"; document.documentElement.dataset.theme = d ? "dark" : "light"; document.querySelector("meta[name=theme-color]").content = d ? "#3a2923" : "#F6EEDD"; };
 function paintBar() {
-  const pg = P.page, last = pageWord[pg] ?? flat.length, f = P.focus; NAV.juz = juz.filter((x) => x < last).length; NAV.next.disabled = pg >= 604; NAV.prev.disabled = pg <= 1;
+  const pg = onScreen(), last = pageWord[pg] ?? flat.length, f = P.focus; sl.paint(); NAV.juz = juz.filter((x) => x < last).length; NAV.next.disabled = pg >= 604; NAV.prev.disabled = pg <= 1;
   NAV.mid.textContent = names[flat[pageWord[pg - 1]].s - 1][0] + " · Page " + pg + " · Juz " + NAV.juz; save(); if (f) NAV.mid.replaceChildren(el("b", { textContent: f.name }), f.repeat ? " · repeating" : "", el("i", { textContent: "✕" })); NAV.mid.classList.toggle("on", !!f); if (RV) { const [a, b] = whereRev(); NAV.mid.replaceChildren(el("b", { textContent: a + " ▾" }), el("small", { textContent: b })); }
   for (const [id, on] of [["tHide", P.hide === "1"]]) $(id).setAttribute("aria-pressed", on);
   $("fbar").hidden = !aiming; if (aiming) $("fbar").replaceChildren(el("span", { id: "aimtext" }, el("b", { textContent: "Tap the ayah" }), " you want in parts"), el("button", { className: "x", ariaLabel: "Never mind", textContent: "✕", onclick: () => aim(false) }));
@@ -84,7 +99,7 @@ function paintBar() {
 const sides = new Map(); let sideKey = "";
 function sidePage(n) {
   if (n < 1 || n > 604) return null; const key = JSON.stringify(P.focus || 0) + P.hide; if (key !== sideKey) { sides.clear(); sideKey = key; }
-  let pg = sides.get(n); if (!pg) { const r = pagePart(n), a = r ? wordAt(r.from.surah, r.from.ayah) : 0; pg = pageEl(n, a, r ? lastWord(r.to) + 1 : 0, false); sides.set(n, pg); for (const k of sides.keys()) if (Math.abs(k - P.page) > 2) sides.delete(k); } return pg;
+  let pg = sides.get(n); if (!pg) { const r = pagePart(n), a = r ? wordAt(r.from.surah, r.from.ayah) : 0; pg = pageEl(n, a, r ? lastWord(r.to) + 1 : 0, false); sides.set(n, pg); for (const k of sides.keys()) if (Math.abs(k - onScreen()) > 2) sides.delete(k); } return pg;
 }
 function goPage(n, dir = 0, from = 0, v = 0) { shutPick();
   if (busy()) return toast("Finish or stop this round first");
@@ -93,16 +108,29 @@ function goPage(n, dir = 0, from = 0, v = 0) { shutPick();
   P.page = Math.min(604, Math.max(1, Math.round(n) || 1)); home(); scrollTo(0, 0);
   if (dir && one && old) { const g = el("div", { className: "ghost" }, old), W = innerWidth; g.style.top = -up + "px"; g.style.left = dir * W + "px"; m.append(g); glide(m, from - dir * W, () => g.remove(), v); }
 }
+/* Looking ahead while he recites: another page is laid over the one he is on (PK). His page stays underneath (.under), so the sound and the box go on. */
+let PK = null; const onScreen = () => PK ?? P.page;
+function peek(n, dir = 0, from = 0, v = 0) {
+  const m = $("mushaf"), live = inUse(), old = m.querySelector(":scope > .pg:not(.under)"); if (!live || n < 1 || n > 604) return; m.getAnimations().forEach((a) => a.cancel()); m.querySelectorAll(":scope > .ghost").forEach((x) => x.remove());
+  const copy = dir && old ? old.cloneNode(true) : null, up = scrollY; m.querySelectorAll(":scope > .pk").forEach((x) => { x.remove(); x.classList.remove("pk", "nb"); });
+  if (n === P.page) { PK = null; live.classList.remove("under"); } else { PK = n; live.classList.add("under"); const pg = sidePage(n); pg.classList.add("pk", "nb"); pg.querySelectorAll(".hid").forEach((w) => w.classList.remove("hid")); m.append(pg); }
+  paintBar(); if (!dir) return; scrollTo(0, 0); strayed = false;
+  if (copy) { const g = el("div", { className: "ghost" }, copy), W = innerWidth; g.style.top = -up + "px"; g.style.left = dir * W + "px"; m.append(g); glide(m, from - dir * W, () => g.remove(), v); } setTimeout(() => { if (PK === n) { sidePage(n + 1); sidePage(n - 1); } }, 300);
+}
+/** He stopped while another page was showing: that page becomes the one in use. */
+function unpeek() { if (PK === null) return; P.page = PK; PK = null; sides.clear(); home(); }
+let strayed = false; // they scrolled away from his word: leave them there until it is back on screen
+for (const k of ["touchmove", "wheel"]) addEventListener(k, (e) => { if (playing && resting() && e.target.closest?.("#mushaf")) strayed = true; }, { passive: true });
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 /** Slide the page to rest from x. */
 function glide(m, x, then, v = 0) { // v: how fast the finger left, so the page carries on at that speed
   const ms = Math.max(140, Math.min(260, v > .2 ? Math.abs(x) / v * 1.6 : 260)), a = m.animate([{ transform: "translateX(" + x + "px)" }, { transform: "none" }], { duration: calm.matches ? 1 : ms, easing: "cubic-bezier(.2,.75,.25,1)" }); a.onfinish = a.oncancel = then; }
 const busy = () => S?.mic || (S?.round && !S.round.done) || (S?.test && !S.test.over) || S?.part;
-const turn = (d, from, v) => { if (RV) return revStep(d); const p = P.page + d; if (p >= 1 && p <= 604) goPage(p, d, from, v); };
+const turn = (d, from, v) => { if (RV) return revStep(d); if (playing && resting() && !scrolly() && !ranging) return peek(onScreen() + d, d, from, v); const p = P.page + d; if (p >= 1 && p <= 604) goPage(p, d, from, v); };
 /* Scroll up and down: the whole mushaf is one long strip with a place (.slot) for every page, all the same height, so a fast
    flick never runs into an end. Pages are drawn as they come near (.nb, only there to look at). Once the scrolling
    rests on one, it becomes the page in use, without moving anything on screen. */
-const scrolly = () => P.scroll === "1" && !RV, inUse = () => $("mushaf").querySelector(".pg:not(.nb)"), slots = []; let slotH = 0, slotKey = "", filling = 0;
+const scrolly = () => P.scroll === "1" && !RV, inUse = () => $("mushaf").querySelector(".pg:not(.nb):not(.ghost .pg)"), slots = []; let slotH = 0, slotKey = "", filling = 0;
 const pageTop = () => 6;
 /** y: where the top of the page in use should sit on screen. */
 function near(y = pageTop()) {
@@ -127,9 +155,10 @@ addEventListener("resize", () => { if (scrolly() && resting() && slots[0]?.paren
 let still = false;
 /** Make page n the one in use. dir: then slide to its top. */
 function rollTo(n, dir) {
-  n = Math.min(604, Math.max(1, Math.round(n) || 1)); const nb = $("mushaf").querySelector('.nb[data-p="' + n + '"]'), y = nb?.getBoundingClientRect().top; P.page = n;
-  still = true; home(); still = false; if (y === undefined || dir === 0) return; near(y);
-  if (dir) scrollBy({ top: y - pageTop(), behavior: calm.matches ? "instant" : "smooth" });
+  n = Math.min(604, Math.max(1, Math.round(n) || 1)); const nb = $("mushaf").querySelector('.nb[data-p="' + n + '"]'), y = (nb ?? (strayed && slots[0]?.parentNode === $("mushaf") ? slots[n - 1] : null))?.getBoundingClientRect().top; P.page = n;
+  const mid = strayed && slots[0]?.parentNode === $("mushaf") ? slots.find((x) => x.getBoundingClientRect().bottom > innerHeight / 2) : null, was = mid?.getBoundingClientRect().top;
+  still = true; home(); still = false; if (y === undefined || dir === 0) return; near(y); if (mid) scrollBy({ top: mid.getBoundingClientRect().top - was, behavior: "instant" }); // looking ahead: what they are reading does not move
+  if (dir && !strayed) scrollBy({ top: y - pageTop(), behavior: calm.matches ? "instant" : "smooth" });
 }
 let rest1, touching = false;
 addEventListener("touchstart", () => { touching = true; }, { passive: true }); for (const k of ["touchend", "touchcancel"]) addEventListener(k, (e) => { touching = e.touches.length > 0; rolled(); }, { passive: true });
@@ -148,9 +177,9 @@ function listenBtn() {
   const b = ib("hear", "Listen", () => { if (held) { held = false; return; } listen(); }, { id: "listen" }); let t, held = false;
   b.onpointerdown = () => { held = false; if (!playing) t = setTimeout(() => { held = true; reciterMenu(b); }, 450); }; b.onpointerup = b.onpointerleave = b.onpointercancel = () => clearTimeout(t); b.oncontextmenu = (e) => e.preventDefault(); return b;
 }
-const restBar = () => [bi(NAV.next, listenBtn(), ib("mic", "Start", begin, { id: "start", className: "main" }), ib("cal", "Revision", () => rev()?.set ? enterRev() : revision(), { id: "revision" }), NAV.prev)];
+const restBar = () => [bi(listenBtn(), ib("mic", "Start", begin, { id: "start", className: "main" }), ib("cal", "Revision", () => rev()?.set ? enterRev() : revision(), { id: "revision" }))];
 /** Resting: the text is showing, nothing is running. */
-function home() { shutPick(); if (RV) { shutPop(); P.hide = RV.cover ?? (RV.pile === "new" || RV.look ? "0" : "1"); }
+function home() { PK = null; shutPick(); shutSlip(); if (RV) { shutPop(); P.hide = RV.cover ?? (RV.pile === "new" || RV.look ? "0" : "1"); }
   const r = pagePart(P.page); open("mic", r || pageRange(P.page), !r); paintBar(); status("");
   dues();
   dock(...(RV ? [revBar()] : restBar())); corner();
@@ -163,11 +192,22 @@ function dues() { if (RV) return $("rounds").replaceChildren(); if (S?.round || 
 function listen(at) {
   if (playing) return stopAudio(); const f = P.focus, first = f ? pageOf(f.from.surah, f.from.ayah) : 1, last = f ? pageOf(f.to.surah, f.to.ayah) : 604; if (!spans.length) goPage(first);
   if (!(TEST && window.__bars)) clean(true); let skip = at?.surah ? Math.max(0, [...groups.keys()].indexOf(at.surah + ":" + at.ayah)) : 0; // at: the ayah to start on, only for the first page
-  const go = () => play(ayahUrls().slice(skip), $("listen"), () => { if (!resting()) return; skip = 0; if (P.page < last) { goPage(P.page + 1, 1); go(); } else if (f && looping()) { goPage(first); go(); } }, (i) => { if (i + skip >= groups.size - 2 && P.page < last) { const w = flat[pageWord[P.page]]; if (w) fetchAhead(url(w.s, w.a)); } }); go();
+  const go = () => play(ayahUrls().slice(skip), $("listen"), () => { if (!resting()) return; skip = 0; const to = P.page < last ? P.page + 1 : f && looping() ? first : 0; if (!to) return; const k = PK, y = scrollY; goPage(to, k === null && to > first ? 1 : 0); if (k !== null) { if (k !== to) peek(k); scrollTo(0, y); } go(); }, (i) => { if (i + skip >= groups.size - 2 && P.page < last) { const w = flat[pageWord[P.page]]; if (w) fetchAhead(url(w.s, w.a)); } }, true); go();
 }
 /** Resting with Hide on: the words are covered right away, so the switch does what it says. */
 const resting = () => document.body.classList.contains("rest");
 function restCover() { if (resting()) [...spans, ...document.querySelectorAll("#mushaf .nb .w")].forEach((s) => s.classList.toggle("hid", covers())); }
+/* The page slider: only when the buttons are away. Like the mushaf, page 1 is on the right. */
+const sl = (() => {
+  const th = el("i"), bb = el("div", { id: "slb", hidden: true }), bar = el("div", { id: "sld" }, el("span"), th); let n = 1, on = false, x0 = 0, n0 = 1; bar.setAttribute("role", "slider"); bar.setAttribute("aria-label", "Go to a page"); bar.setAttribute("aria-valuemin", 1); bar.setAttribute("aria-valuemax", 604);
+  const paint = (k = onScreen()) => { n = k; th.style.right = "calc((100% - 26px) * " + (k - 1) / 603 + ")"; bar.setAttribute("aria-valuenow", k); };
+  const say = (x) => { const w = flat[pageWord[n - 1]]; bb.replaceChildren(el("b", { textContent: names[w.s - 1][0] }), "Page " + n + " · Juz " + juz.filter((j) => j < (pageWord[n] ?? flat.length)).length); const W = bb.offsetWidth; bb.style.left = Math.max(10, Math.min(innerWidth - W - 10, x - W / 2)) + "px"; };
+  const move = (e) => { const b = bar.getBoundingClientRect(), fine = Math.min(1, Math.max(.12, 1 - (b.top - e.clientY - 40) / 160)); n0 = Math.max(1, Math.min(604, n0 - (e.clientX - x0) * 603 / (b.width - 26) * fine)); x0 = e.clientX; paint(Math.round(n0)); say(th.getBoundingClientRect().left + 13); }; // the finger further up: smaller steps
+  bar.onpointerdown = (e) => { const t = th.getBoundingClientRect(), b = bar.getBoundingClientRect(); on = true; try { bar.setPointerCapture(e.pointerId); } catch {} n0 = onScreen(); if (Math.abs(e.clientX - t.left - 13) > 26) n0 = Math.max(1, Math.min(604, 1 + (b.right - 13 - e.clientX) / (b.width - 26) * 603)); x0 = e.clientX; bb.hidden = false; bar.classList.add("on"); move(e); e.preventDefault(); };
+  bar.onpointermove = (e) => { if (on) move(e); };
+  const end = (go) => { if (!on) return; on = false; bb.hidden = true; bar.classList.remove("on"); const k = n; if (!go || k === onScreen()) return paint(); if (!playing) { goPage(k); clean(true); } else if (!scrolly()) { peek(k); scrollTo(0, 0); } else { strayed = true; slots[k - 1].scrollIntoView({ block: "start", behavior: "instant" }); fill(9); } paint(k); };
+  bar.onpointerup = () => end(true); bar.onpointercancel = () => end(false); document.body.append(bar, bb); return { paint };
+})();
 /** A short message above the bottom row. */
 let toastT; function toast(t) { const b = $("toast"); b.textContent = t; b.style.bottom = innerHeight - open2()[1] + (isBare() && resting() ? 62 : 10) + "px"; b.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => b.classList.remove("show"), 3200); }
 const bi = (...b) => el("div", { className: "bi" }, ...b), run = (left, ...b) => el("div", { className: "run" }, left, ...b);
@@ -202,7 +242,7 @@ function swipeDel(row, fn) {
 }
 const about = () => ask("About the app", "Version " + VERSION + ". Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
 function reciterMenu(at) {
-  const names5 = () => RECITERS.map(([v, t]) => opt(t, v === P.reciter ? "✓" : "", () => { if (playing) stopAudio(); P.reciter = v; save(); times(); list.replaceChildren(...names5()); })), list = el("div", {}, ...names5());
+  const names5 = () => RECITERS.map(([v, t]) => opt(t, v === P.reciter ? "✓" : "", () => { if (playing?.full) { shutDrop(); if (v !== P.reciter) swap(v); return; } if (playing) stopAudio(); P.reciter = v; save(); times(); list.replaceChildren(...names5()); })), list = el("div", {}, ...names5());
   drop(at, 290, list);
 }
 /** Focus is on: turn it off, go back to it, or make it start over after each round. */
@@ -264,7 +304,7 @@ $("veil").onclick = (e) => { if (e.target === $("veil") && !$("card").querySelec
 /* ---------- practice ---------- */
 let S = null; // the sitting: range, words, rounds, mic...
 let spans = [], groups = new Map(), lock;
-function stopAll() { stopAudio(); if (!S) return; clearInterval(S.timer); S.mic?.close(); S.session?.dispose(); if (S.rec) URL.revokeObjectURL(S.rec); lock?.release?.().catch(() => {}); lock = null; S = null; }
+function stopAll() { shutSlip(); stopAudio(); if (!S) return; clearInterval(S.timer); S.mic?.close(); S.session?.dispose(); if (S.rec) URL.revokeObjectURL(S.rec); lock?.release?.().catch(() => {}); lock = null; S = null; }
 const digits = (n) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
 /** Real mushaf pages: same words on the same 15 lines as the Madani print. Words outside the range are there, but faint. */
 function draw() {
@@ -306,7 +346,7 @@ function showPage(pg) {
   if (!pg || pg.classList.contains("cur")) return; const was = $("mushaf").querySelector(".pg.cur"), live = document.body.classList.contains("live"); was?.classList.remove("cur"); pg.classList.add("cur"); if (!live || !was) return;
   scrollTo(0, 0); const back = was.compareDocumentPosition(pg) & Node.DOCUMENT_POSITION_PRECEDING; if (!calm.matches) pg.animate([{ transform: "translateX(" + (back ? 60 : -60) + "px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 240, easing: "ease-out" });
 }
-const keepInView = (sp) => { if (!sp) return; showPage(sp.closest(".pg")); const b = sp.getBoundingClientRect(), [hi, lo] = open2(); if (b.bottom > lo - 30 || b.top < hi + 4) scrollBy({ top: b.top - innerHeight * .35, behavior: "smooth" }); };
+const keepInView = (sp) => { if (!sp) return; showPage(sp.closest(".pg")); if (PK !== null) return; const b = sp.getBoundingClientRect(), [hi, lo] = open2(); if (strayed && playing) { if (b.bottom >= hi && b.top <= lo) strayed = false; return; } if (b.bottom > lo - 30 || b.top < hi + 4) scrollBy({ top: b.top - innerHeight * .35, behavior: "smooth" }); };
 function follow(i, r = S.view || S.round) { keepInView(spans[i + (r?.base || 0)]); }
 /** Follow the voice. The page turns only once they have said their way into the next one, so its first words never show ahead of them. */
 function followVoice(i, r) {
@@ -456,7 +496,7 @@ function awake() { if (lock && !lock.released) return; navigator.wakeLock?.reque
 function asleep() { lock?.release?.().catch(() => {}); lock = null; }
 function closeMic() { S.mic?.close(); S.mic = null; }
 async function again(then = newRound) {
-  if (!S) return; const me = S;
+  shutSlip(); if (!S) return; const me = S;
   if (S.input === "mic" && !S.mic) { try { S.mic = L.openMic(P.mic); await S.mic.ready; } catch (e) { home(); return micFail(e); } if (S !== me) return; }
   then();
 }
@@ -474,7 +514,7 @@ function review(r) {
     live(run(verdict(r, small, S.streak), ib("go", "Go now", () => { clearInterval(S.timer); again(); }), ...(r.clean ? [] : [ib("hear", "Listen", () => { pause(); $("hear").click(); })]), bigStop(pause)));
     tick(); S.timer = setInterval(tick, 1000); return;
   }
-  pause();
+  pause(); slipsNow(r);
 }
 /** Review with no countdown. The mic closes here so playback comes out loud on iPhone. */
 function pause() {
@@ -762,13 +802,13 @@ function fetchAhead(src) {
   return e.p = fetch(src, { signal: e.stop.signal, cache: "force-cache" }).then((r) => { if (!r.ok) throw new Error(r.status); return load(r, e); }).then(async (x) => { const [at, off] = await quiet(x); if (ahead.get(src) === e) { e.off = off; e.u = URL.createObjectURL(new Blob([at ? x.slice(at) : x], { type: "audio/mpeg" })); } }).catch(() => { if (ahead.get(src) === e) ahead.delete(src); });
   for (const [k, o] of ahead) { if (ahead.size <= 14) break; if (k === src || (o.u && audio.src === o.u)) continue; ahead.delete(k); if (o.u) URL.revokeObjectURL(o.u); }
 }
-function play(list, b, done, each) {
+function play(list, b, done, each, full) {
   const same = b && playing && playing.b === b; stopAudio(); if (same) return;
   if (resting()) spans.forEach((s) => s.classList.remove("hid")); // listening: read along
-  const q = playing = { b, face: b?.innerHTML }; awake(); corner(); let i = 0; if (b?.classList.contains("ib")) { face(b, "stop", "Stop"); b.classList.add("lit"); } const who = P.reciter; times(who);
+  strayed = strayed && !!full && scrolly(); const q = playing = { b, face: b?.innerHTML, full }; awake(); corner(); let i = 0; if (b?.classList.contains("ib")) { face(b, "stop", "Stop"); b.classList.add("lit"); } const who = P.reciter; times(who);
   const go = async () => {
-    if (playing !== q) return; q.on = q.cut = false; audio.volume = 1; clearInterval(q.tick); q.g?.classList.remove("playing"); q.box?.classList.remove("say"); q.box = null; if (i >= list.length) { stopAudio(true); done?.(); if (!playing) hush(); return; }
-    const [src, g, a, z] = list[i]; each?.(i); i++; const next = list.slice(i, i + 2), more = () => { for (const x of next) if (x[2] === undefined) fetchAhead(x[0]); }; if (ahead.get(src)?.u) more(); else audio.addEventListener("playing", more, { once: true }); q.g = g; /* not loaded yet: this ayah gets the whole connection */ const T = () => clock[who]?.now, at = g?.at, n = g?.list.length;
+    if (playing !== q) return; if (q.held) { q.after = go; return; } q.on = q.cut = false; audio.volume = 1; clearInterval(q.tick); q.g?.classList.remove("playing"); q.box?.classList.remove("say"); q.box = null; if (i >= list.length) { stopAudio(true); done?.(); if (!playing) hush(); return; }
+    const [src, g, a, z] = list[i]; each?.(i); i++; const next = list.slice(i, i + 2), more = () => { for (const x of next) if (x[2] === undefined) fetchAhead(x[0]); }; if (ahead.get(src)?.u) more(); else audio.addEventListener("playing", more, { once: true }); q.g = g; playerAt(); /* not loaded yet: this ayah gets the whole connection */ const T = () => clock[who]?.now, at = g?.at, n = g?.list.length;
     if (g && !T()) g.classList.add("playing"); if (g) keepInView(g.list[a ?? 0]);
     const from = a ? Math.max(a ? T().to[at + a - 1] : 0, T().from[at + a] - 60) : 0, to = z !== undefined && z < n - 1 ? Math.min(T().to[at + z] + 140, Math.max(T().to[at + z], T().from[at + z + 1] - 20)) : Infinity;
     audio.onloadedmetadata = audio.onseeked = null; let ready = !from, off = 0, u = null;
@@ -780,7 +820,7 @@ function play(list, b, done, each) {
         const e = ahead.get(src); if (e && !e.u && started) { await nearly(src, e, g && T() ? T().from[at] : 0); if (playing !== q) return; }
         q.src = src; if (from) audio.onloadedmetadata = seek; const e2 = ahead.get(src); off = q.off = e2?.u ? e2.off : 0; audio.src = e2?.u || src; }
     }
-    audio.play().catch((e) => { if (e.name !== "AbortError") fail(); });
+    if (q.held) q.after = () => audio.play().catch(() => {}); else audio.play().catch((e) => { if (e.name !== "AbortError") fail(); });
     if (g) q.tick = setInterval(() => {
       const t = audio.currentTime * 1000 + off, c = T(); if (playing !== q || !c || !ready) return; if (!u && to - t < FADE) audio.volume = Math.max(0, Math.min(1, (to - t) / FADE)); if (!u && t >= to) { clearInterval(q.tick); q.cut = true; audio.pause(); q.box?.classList.remove("say"); setTimeout(go, 450); return; }
       let k = a ?? 0; while (k + 1 < n && c.from[at + k + 1] <= t + 40) k++; const box = t + 40 < c.from[at + (a ?? 0)] ? null : g.list[k]; if (box === q.box) return;
@@ -896,17 +936,53 @@ $("mushaf").addEventListener("click", (e) => {
   }
   if (!S?.round) return;
   if (!S.round.done) { const now = Date.now(); if (now - lastTap < 380) { lastTap = 0; giveHint(); } else lastTap = now; return; }
-  const sp = e.target.closest(".w"); if (!sp) return; const r = S.view || S.round, i = +sp.dataset.i - r.base, w = r.words[i]; if (!w) return; const bad = r.miss.has(i);
-  if (S.timer) pause();
-  const q = el("p", { className: "q", lang: "ar", dir: "rtl", textContent: w.text });
-  const maybe = r.maybe.has(i) && !bad;
-  const heardMe = r === S.round && S.chunks?.length && (bad || maybe || fixed(r, i)) && r.t.size;
-  ask(fixed(r, i) ? "You slipped here, then fixed it yourself." : maybe ? VOWEL.has(r.maybe.get(i)) ? vowelWhy(r, i) + " Did you say it right?" : r.maybe.get(i) === "missing_shadda" ? "Check the shadda. It sounded light. Did you say it right?" : "Not sure about this one. Did you say it right?" : bad ? (VOWEL.has(r.miss.get(i)) ? vowelWhy(r, i) : WHY[r.miss.get(i)]) || "Marked as a mistake." : r.hints.has(i) ? "You used a hint here." : "Did you miss this word?", names[w.s - 1][0] + " " + w.s + ":" + w.a, [
-    ...(heardMe ? [["Hear me say it", () => { const [a, b] = r.clip(i), all = S.chunks, out = []; let n = 0; for (const c of all) { const ms = n / 16; if (ms + c.length / 16 > a && ms < b) out.push(c); n += c.length; } if (out.length) { S.clip && URL.revokeObjectURL(S.clip); play([[S.clip = L.wav(out)]], null); } }, 1]] : []),
-    ["Hear reciter say the ayah", () => { const g = groups.get(w.s + ":" + w.a); play([[url(w.s, w.a), g]], null); }, heardMe ? 0 : 1],
-    ...(maybe ? [["I said it right", () => { r.clear(i); fix(r, i); }]] : []), bad ? ["I said it right, clear it", () => { r.clear(i); fix(r, i); }] : ["Mark it as a mistake", () => { r.st[i] === "hid" && (r.st[i] = "show"); r.mark(i, "self"); fix(r, i); }], ["Close"]], q);
+  const sp = nearWord(e); if (!sp?.classList.contains("w")) return; const r = S.view || S.round, i = +sp.dataset.i - r.base; if (!r.words[i] || (SP && !r.miss.has(i) && !r.maybe.has(i))) return; // with the pop-up open, only another red or orange word moves it
+  if (S.timer) pause(); slip(r, i);
 });
 function fix(r, i) { paint(r, i); if (!RV && !S.test && !S.part && covers() && !S.step && !S.free && !r.base && r === S.round && !r.stopped) S.log = logRound(S.range, r.clean, r.miss.size + r.hints.size); S.view = r; refresh(r); if (r === S.round) pause(); }
+
+/* ---------- the mistake pop-up: what was heard, what is right, and two answers ---------- */
+const MARK = { a: "\u064e", i: "\u0650", u: "\u064f" }, LONG = { "ā": "\u064e\u0627", "ī": "\u0650\u064a", "ū": "\u064f\u0648" }, SAME = { "ɫ": "ل", "ʀ": "ر", "ŋ": "ن", "ɱ": "م", Q: "ق", T: "ط", B: "ب", J: "ج", D: "د" };
+/** The sounds that were heard, as Arabic letters. Sounds, not spelling. */
+function spell(t) {
+  let out = ""; const c = [...(t || "")].filter((x) => x !== "§"), vowel = (x) => MARK[x] || LONG[x];
+  for (let k = 0; k < c.length; k++) { const x = c[k]; if (vowel(x)) { out += vowel(x); continue; } const l = SAME[x] || x, n = c[k + 1]; out += l; if (n && !vowel(n) && (SAME[n] || n) === l) { out += "\u0651"; k++; } else if (n && !vowel(n)) out += "\u0652"; }
+  return out;
+}
+/** The right word with only the wrong short vowel changed, so it looks like the page. Null if that can't be done for sure. */
+function nearSpell(word, a, b) {
+  const x = [...(a || "")], y = [...(b || "")]; if (!x.length || x.length !== y.length) return null; const d = x.map((_, k) => k).filter((k) => x[k] !== y[k]); if (d.length !== 1 || !MARK[x[d[0]]] || !MARK[y[d[0]]]) return null;
+  const v = x[d[0]], nth = x.slice(0, d[0] + 1).filter((c) => c === v).length; let n = 0, out = ""; for (const c of word) out += c === MARK[v] && ++n === nth ? MARK[y[d[0]]] : c;
+  return n === x.filter((c) => c === v).length ? out : null;
+}
+let SP = null; // { r, i }: the word the pop-up is about
+const slipsOf = (r) => [...new Set([...r.miss.keys(), ...r.maybe.keys()])].filter((i) => !r.ok?.has(i)).sort((a, b) => a - b);
+function shutSlip() { if (!SP) return; SP = null; $("slip").hidden = true; document.body.classList.remove("slipping"); document.querySelectorAll("#mushaf .asked").forEach((x) => x.classList.remove("asked")); }
+function slip(r, i) {
+  const w = r.words[i], why = r.miss.get(i) ?? r.maybe.get(i), sure = r.miss.has(i), all = slipsOf(r), k = all.indexOf(i), red = (t, c = "r") => el("span", { className: c, textContent: t }), side = (j) => (r.words[j]?.s === w.s && r.words[j]?.a === w.a ? r.words[j].text : "");
+  const e = [...r.events.values()].filter((x) => r.idx(x.location) === i && x.errorClass === why).at(-1); let said = null, title = "Did you miss this word?";
+  if (fixed(r, i)) title = "You slipped, then fixed it";
+  else if (why === "self") title = "You marked this one";
+  else if (why === "omitted_word" || why === "skipped_passage") { title = "Missed word"; said = [red("left out", "gone")]; }
+  else if (why === "off") { title = "Different words"; said = [red("something else", "gone")]; }
+  else if (why === "added_word") { title = "Extra word"; said = [e?.observed ? red(spell(e.observed)) : red("extra word", "gone"), " " + w.text]; }
+  else if (why === "missing_shadda") { title = "Light shadda"; said = [red(w.text.replace("\u0651", ""))]; }
+  else if (why === "unclear") { title = "Not clear"; said = [red("not clear", "gone")]; }
+  else if (why) { const t = nearSpell(w.text, e?.expected, e?.observed) || spell(e?.observed); title = VOWEL.has(why) ? "Wrong vowel" : "Wrong word"; said = [t ? red(t) : red("not clear", "gone")]; }
+  if (why && !sure) title += "?"; const line = (mid) => el("div", { className: "ar", lang: "ar", dir: "rtl" }, side(i - 1) + " ", ...mid, " " + side(i + 1));
+  const mine = r === S.round && S.chunks?.length && r.t.size ? ib("go", "You", () => { const [a, b] = r.clip(i), out = []; let n = 0; for (const c of S.chunks) { const ms = n / 16; if (ms + c.length / 16 > a && ms < b) out.push(c); n += c.length; } if (out.length) { S.clip && URL.revokeObjectURL(S.clip); play([[S.clip = L.wav(out)]], mine); } }, { id: "spme" }) : null;
+  const his = ib("go", "Reciter", () => { const g = groups.get(w.s + ":" + w.a), u = url(w.s, w.a); play([clock[P.reciter]?.now && g ? [u, g, Math.max(0, w.w - 2), Math.min(g.list.length - 1, w.w)] : [u, g]], his); }, { id: "sphis" });
+  const go = (d) => { const n = all[k + d]; stopAudio(); if (n !== undefined) slip(r, n); };
+  const answer = (ok) => { stopAudio(); const next = k < 0 ? undefined : all[k + 1] ?? all.find((x) => x !== i); (r.ok ??= new Set()).add(i); if (ok) r.clear(i); else if (!sure) { if (r.st[i] === "hid") r.st[i] = "show"; r.maybe.delete(i); r.mark(i, "self"); } fix(r, i); next === undefined ? shutSlip() : slip(r, next); };
+  $("slip").replaceChildren(el("div", { className: "hd" }, el("span", {}, el("b", { textContent: title }), el("small", { textContent: names[w.s - 1][0] + " " + w.a + (k >= 0 && all.length > 1 ? " · " + (k + 1) + " of " + all.length : "") })), ib("x", "Close", () => { stopAudio(); shutSlip(); }, { className: "cl", id: "spx" })),
+    ...(said || mine ? [el("div", { className: "rw2" }, el("div", {}, el("small", { textContent: "You said" }), line(said || [w.text])), mine || "")] : []),
+    el("div", { className: "rw2" }, el("div", {}, el("small", { textContent: "Correct" }), line([red(w.text, "gw")])), his),
+    el("div", { className: "two" }, ib("left", "Next", () => go(1), { className: "ar2", id: "spnext", disabled: k < 0 || k >= all.length - 1 }), el("button", { id: "spok", textContent: "I said it right", onclick: () => answer(true) }), el("button", { className: "m", id: "spno", textContent: "My mistake", onclick: () => answer(false) }), ib("right", "Back", () => go(-1), { className: "ar2", id: "spback", disabled: k <= 0 })));
+  SP = { r, i }; times(); fetchAhead(url(w.s, w.a)); $("slip").hidden = false; document.body.classList.add("slipping"); document.querySelectorAll("#mushaf .asked").forEach((x) => x.classList.remove("asked")); const sp = spans[i + r.base]; sp?.classList.add("asked"); showPage(sp?.closest(".pg"));
+  document.documentElement.style.setProperty("--sp", $("slip").offsetHeight + "px"); requestAnimationFrame(() => { if (!SP || !sp) return; const b = sp.getBoundingClientRect(), lo = $("slip").getBoundingClientRect().top, hi = $("bar").getBoundingClientRect().bottom; if (b.bottom > lo - 14 || b.top < hi + 8) scrollBy({ top: b.top - (hi + (lo - hi) * .45), behavior: calm.matches ? "instant" : "smooth" }); });
+}
+/** When a recitation is over and something was off, the pop-up opens by itself on the first one. */
+function slipsNow(r) { if (S?.round !== r || S.test || S.part || S.step || RV?.fix || !$("veil").hidden) return; const a = slipsOf(r); if (a.length) slip(r, a[0]); }
 
 /* ---------- start up ---------- */
 /* ---------- Revision: three piles a day (New, Recent, Old). Optional, from the Menu. The rules are in plan.js. ---------- */
@@ -1062,7 +1138,7 @@ async function boot() {
   // The pages on both sides are drawn ahead of time, so a swipe has nothing left to build. A new swipe can start while the last one is still gliding.
   const m = $("mushaf"); let g = null;
   m.addEventListener("touchstart", (e) => {
-    const t = e.touches[0]; g = null; if (RV || e.touches.length !== 1 || t.clientX < 16 || t.clientX > innerWidth - 16 || busy() || scrolly() || m.querySelectorAll(".pg:not(.ghost .pg)").length !== 1) return;
+    const t = e.touches[0]; g = null; if (RV || e.touches.length !== 1 || t.clientX < 16 || t.clientX > innerWidth - 16 || busy() || scrolly() || m.querySelectorAll(":scope > .pg:not(.under)").length !== 1) return;
     g = { x: t.clientX, y: t.clientY, last: [], dx: 0, go: false };
   }, { passive: true });
   m.addEventListener("touchmove", (e) => {
@@ -1070,7 +1146,7 @@ async function boot() {
     if (!g.go) { if (Math.abs(my) > 8 && Math.abs(my) > Math.abs(mx) * 1.3) { g = null; return; } if (Math.abs(mx) < 4) return; g.go = true; m.getAnimations().forEach((a) => a.cancel()); m.querySelectorAll(".ghost").forEach((x) => x.remove()); // the last page is still gliding in? it lands at once
       document.body.classList.add("drag"); }
     const x = t.clientX - g.x, dir = x > 0 ? 1 : -1; g.last.push([e.timeStamp, x]); while (g.last.length > 2 && e.timeStamp - g.last[0][0] > 90) g.last.shift();
-    if (dir !== g.dir) { g.side?.remove(); g.dir = dir; const pg = sidePage(P.page + dir); g.side = pg ? el("div", { className: "ghost" }, pg) : null; if (g.side) { g.side.style.top = scrollY + "px"; g.side.style.left = -dir * innerWidth + "px"; m.append(g.side); } }
+    if (dir !== g.dir) { g.side?.remove(); g.dir = dir; const n = onScreen() + dir, pg = n === P.page ? inUse().cloneNode(true) : sidePage(n); pg?.classList.remove("under"); g.side = pg ? el("div", { className: "ghost" }, pg) : null; if (g.side) { g.side.style.top = scrollY + "px"; g.side.style.left = -dir * innerWidth + "px"; m.append(g.side); } }
     g.dx = g.side ? x : x * .25; m.style.transform = "translateX(" + g.dx + "px)";
   }, { passive: true });
   const letGo = (may) => {
@@ -1086,7 +1162,7 @@ async function boot() {
   document.addEventListener("visibilitychange", () => { if (!document.hidden) newest(); }); addEventListener("pageshow", (e) => { if (e.persisted) newest(); }); setTimeout(newest, 1500);
   document.addEventListener("visibilitychange", () => { if (document.hidden && matchMedia("(pointer: coarse)").matches) cutOff(); });
   // The phone paused the sound itself (a call, headphones pulled out): the button must not go on saying Stop.
-  audio.addEventListener("playing", () => { if (playing) playing.on = true; }); audio.addEventListener("pause", () => { const q = playing; if (q?.on && !q.cut && audio.paused && !audio.ended) stopAudio(); });
+  audio.addEventListener("playing", () => { if (playing) playing.on = true; }); audio.addEventListener("pause", () => { const q = playing; if (q?.on && !q.cut && !q.held && audio.paused && !audio.ended) stopAudio(); });
   if (P.v !== 25) { P.v = 25; P.hide = P.first = "0"; if (P.by === "ayah" && P.surah) P.page = pageOf(P.surah, P.from || 1); for (const k of ["vowels", "loop", "mode", "by", "surah", "from", "to"]) delete P[k]; } // from here on the app opens as a free page
   if (!RECITERS.some(([v]) => v === P.reciter)) P.reciter = { Abdul_Basit_Murattal_192kbps: "Abdul_Basit_Murattal_64kbps" }[P.reciter] || "Husary_64kbps"; theme(); putBack(); document.body.classList.toggle("scrolly", scrolly()); home(); if (!P.toured && !PREVIEW) document.fonts.ready.then(() => tour(0)); if (TEST) window.__t = { get S() { return S; }, get RV() { return RV; }, startDay, pr: (a, z) => ({ from: pageRange(a).from, to: pageRange(z).to }), draw, cut, clock, home, goPage, setFocus, clearFocus, P, db, spots, rangeWords, flat, juz, counts };
 }
