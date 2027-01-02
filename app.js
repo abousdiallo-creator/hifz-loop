@@ -12,7 +12,7 @@ import {
   rangeName,
   rangeWords,
   wordAt
-} from "./chunk-FP4UKQIB.js";
+} from "./chunk-6BIS76PT.js";
 
 // src/store.js
 var KEY = "hifzloop.v1", GAPS = [1, 1, 3, 7, 14, 30], db = { prefs: { page: 1, hide: "0", first: "0", reciter: "Husary_64kbps" }, ranges: {} };
@@ -58,6 +58,7 @@ var I = {
   bulb: '<path d="M3 12h1m8 -9v1m8 8h1m-15.4 -6.4l.7 .7m12.1 -.7l-.7 .7"/><path d="M9 16a5 5 0 1 1 6 0a3.500 3.500 0 0 0 -1 3a2 2 0 0 1 -4 0a3.500 3.500 0 0 0 -1 -3"/><path d="M9.700 17l4.600 0"/>',
   stage: '<path d="M11 7l-5 5l5 5"/><path d="M17 7l-5 5l5 5"/>',
   pause: '<path d="M8 5v14M16 5v14" stroke-width="3"/>',
+  pen: '<path d="M4 20h4l10.500 -10.500a2.800 2.800 0 1 0 -4 -4l-10.500 10.500v4"/><path d="M13.500 6.500l4 4"/>',
   test: '<path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M12 17l0 .01"/><path d="M12 13.5a1.5 1.5 0 0 1 1 -1.5a2.6 2.6 0 1 0 -3 -4"/>',
   mic: '<path d="M9 2m0 3a3 3 0 0 1 3 -3h0a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3h0a3 3 0 0 1 -3 -3z"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M8 21l8 0"/><path d="M12 17l0 4"/>',
   any: '<circle cx="10.500" cy="10.500" r="7"/><path d="M15.700 15.700L21 21M8 9.500v2M10.500 7.500v6M13 9.500v2"/>',
@@ -429,7 +430,9 @@ function sheetPage(tab, ...k) {
   shutDrop();
   let box = $("golist"), tabs = [["List", "list", () => goCard()], ["Revision", "cal", revision], ["Test me", "test", testCard], ["Saved", "saved", savedPage], ["Settings", "gear", settings]];
   box.replaceChildren(...k, ...tab ? [el("div", { className: "tb" }, ...tabs.map(([t, icon, fn]) => {
-    let b = ib(icon, t, fn, { className: t === tab ? "on" : "" });
+    let b = ib(icon, t, () => {
+      RV && t !== "Revision" && leaveRev(), fn();
+    }, { className: t === tab ? "on" : "" });
     return t === tab && b.setAttribute("aria-current", "page"), b;
   }))] : []), box.className = tab ? "tabbed" : "", box.hidden = !1;
 }
@@ -674,7 +677,7 @@ function listenBtn() {
     }, 450));
   }, b.onpointerup = b.onpointerleave = b.onpointercancel = () => clearTimeout(t), b.oncontextmenu = (e) => e.preventDefault(), b;
 }
-var restBar = () => [bi(listenBtn(), ib("mic", "Start", begin, { id: "start", className: "main" }), ib("cal", "Revision", () => rev()?.set ? enterRev() : revision(), { id: "revision" }))];
+var restBar = () => [bi(listenBtn(), ib("mic", "Start", begin, { id: "start", className: "main" }), ib("cal", "Revision", () => rev()?.set ? enterRev() : revision(), { id: "revision" }), ib("test", "Test me", testCard, { id: "testme" }))];
 function home() {
   PK = null, shutPick(), shutSlip(), RV && (shutPop(), P.hide = RV.cover ?? (RV.pile === "new" || RV.look ? "0" : "1"));
   let r = pagePart(P.page);
@@ -825,7 +828,7 @@ function swipeDel(row, fn) {
     e.target.matches(".del:focus-visible") && put(-92, !0);
   });
 }
-var about = () => ask("About the app", "Version 52. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
+var about = () => ask("About the app", "Version 53. Quran text: Tanzil Project (tanzil.net) and King Fahd Complex, Hafs. Listening: Tilawa, on your phone, so your voice is never sent anywhere. Reciters: everyayah.com, word timings: quran-align. The app checks words, vowels and shadda. Not tajweed. It can miss a mistake or mark a wrong one.", [["Close", null, 1]]);
 function reciterMenu(at) {
   let names5 = () => RECITERS.map(([v, t]) => opt(t, v === P.reciter ? "\u2713" : "", () => {
     if (playing?.full) {
@@ -1016,7 +1019,7 @@ async function begin() {
     newRound();
   }
 }
-var L = null, lib = import("./listen-S55VCSUX.js").then((m) => L = m, () => {
+var L = null, lib = import("./listen-6QFZXTR5.js").then((m) => L = m, () => {
 }), await0 = () => {
   if (!L) throw new Error("loading");
   return L;
@@ -1059,7 +1062,7 @@ function newRound() {
     let early = me.early || [];
     if (me.early = null, S.mic.onAudio) for (let [d, rate] of early) S.mic.onAudio(d, rate);
     me.lastWord = me.loudAt = me.t0 = Date.now();
-    let say = el("p", { textContent: "Go ahead, I'm listening." }), pickMic = el("button", { textContent: "Pick another mic", hidden: !0, onclick: micCard });
+    let say = el("p", { hidden: !0 }), pickMic = el("button", { textContent: "Pick another mic", hidden: !0, onclick: micCard });
     S.mic.onLevel = (v) => {
       let db2 = Math.max(0, Math.min(1, (20 * Math.log10(v + 1e-6) + 65) / 50));
       level(db2), me.dbg.peak = Math.max(me.dbg.peak, v), me.floor = Math.min(v, (me.floor ?? v) * 1.003 + 1e-6), v > Math.max(3e-3, me.floor * 3) && (me.loudAt = Date.now(), me.talk = (me.talk || 0) + 1);
@@ -1075,14 +1078,14 @@ function newRound() {
         }
       } else me.lostAt = null;
       !r.atEnd && me.talk > 100 && now - me.lastWord > 4e3 && unstick(me, r, part), me.dbg.lag = Math.max(me.dbg.lag, me.wait);
-      let quiet2 = now - me.loudAt > 4e3, t = me.dbg.peak < 3e-3 && quiet2 ? "I can't hear you." : me.wait > 2500 ? "I'm " + Math.round(me.wait / 1e3) + " seconds behind. Slow down a little." : r.away !== null ? (r.where ? "You're reading " + names[r.where.surah - 1][0] + " " + r.where.ayah + ". " : "That doesn't match. ") + "Go back to the red word." : quiet2 ? covers() && !me.test ? "Waiting for you. Stuck? Tap Hint." : "Waiting for you." : r.cur < 0 && now - me.t0 > 6e3 ? "I hear you. Start from the first word." : now - me.lastWord > 8e3 ? "I hear you, but I lost your place. Go back a few words." : "", first = now - me.t0 < 2600 && !t ? looping() && S.rounds.length > 1 ? "Round " + S.rounds.length + ". Go ahead." : "Go ahead, I'm listening." : "";
-      (t || first) && say.textContent !== (t || first) && (say.textContent = t || first), say.classList.toggle("calm", !t && !first), pickMic.hidden = !(me.dbg.peak < 3e-3 && quiet2);
+      let quiet2 = now - me.loudAt > 4e3, t = me.dbg.peak < 3e-3 && quiet2 ? "I can't hear you." : me.wait > 2500 ? "I'm " + Math.round(me.wait / 1e3) + " seconds behind. Slow down a little." : r.away !== null ? (r.where ? "You're reading " + names[r.where.surah - 1][0] + " " + r.where.ayah + ". " : "That doesn't match. ") + "Go back to the red word." : quiet2 ? covers() && !me.test ? "Stuck? Tap Hint." : "Waiting for you." : r.cur < 0 && now - me.t0 > 6e3 ? "I hear you. Start from the first word." : now - me.lastWord > 8e3 ? "I hear you, but I lost your place. Go back a few words." : "", first = now - me.t0 < 2600 && !t && looping() && S.rounds.length > 1 ? "Round " + S.rounds.length : "";
+      (t || first) && say.textContent !== (t || first) && (say.textContent = t || first), say.hidden = !t && !first, pickMic.hidden = !(me.dbg.peak < 3e-3 && quiet2);
     }, 200), me.heard = el("div", { className: "heard" }, say, pickMic);
   }
   slim(S.heard, ...S.test ? [ib("test", "Don't know", finish, { id: "dunno" })] : covers() ? [ib("bulb", "Hint", giveHint, { id: "hintb" })] : [], bigStop(S.test ? endTest : halt)), document.body.classList.toggle("told", !!S.test);
 }
 function finding() {
-  let me = S, say = el("p", { textContent: "Go ahead, I'm listening." }), t0 = Date.now(), ring = [], ms = 0, found = !1;
+  let me = S, say = el("p", { hidden: !0 }), t0 = Date.now(), ring = [], ms = 0, found = !1;
   $("rounds").replaceChildren(), status("Recite from anywhere"), me.free = !0, me.wait = 0, me.dbg = { sec: 0, peak: 0, lag: 0, ev: {}, think: [], late: [] };
   let ses = me.session = me.engine.startFreeRecitation(), open1 = P.page, num = (r) => wordAt(r.surah, r.ayah) + r.word - 1, long = (o) => num(o.span.end) - num(o.span.start) + 1;
   ses.subscribe((e) => {
@@ -1111,8 +1114,8 @@ function finding() {
   me.mic.onLevel = (v) => {
     level(Math.max(0, Math.min(1, (20 * Math.log10(v + 1e-6) + 65) / 50)));
   }, me.timer = setInterval(() => {
-    Date.now() - t0 > 12e3 && (say.textContent = "Keep reciting, I'm finding the page.", say.classList.remove("calm"));
-  }, 1e3), slim(el("div", { className: "heard" }, say), bigStop(home)), setTimeout(() => say.classList.add("calm"), 2600);
+    Date.now() - t0 > 12e3 && (say.textContent = "Keep going, I'm finding the page.", say.hidden = !1);
+  }, 1e3), slim(el("div", { className: "heard" }, say), bigStop(home));
 }
 function fromVoice(l) {
   let top = l.map(([d]) => {
@@ -1186,7 +1189,7 @@ async function finish() {
     if (r.settle(), S.test) return testReview(r);
     if (S.part) return partReview(r);
     if (r.cur < 0)
-      return S.rounds.pop(), chips(), closeMic(), status("Nothing heard yet"), dock(el("p", {}, "I didn't hear any words from this range."), bi(ib("x", "Close", home), ...S.step ? [ib("hear", "Listen", () => again(stepListen))] : [], ib("again", "Try again", () => again(), { className: "main" })));
+      return S.rounds.pop(), chips(), closeMic(), status(""), dock(el("div", { className: "pp" }, el("div", { className: "who" }, el("b", { textContent: "I didn't catch that" }), el("small", { textContent: P.focus && !RV ? "Focus is on " + P.focus.name : "Try again, a little louder" })), ib("x", "Close", home), ...S.step ? [ib("hear", "Listen", () => again(stepListen))] : [], ib("mic", "Try again", () => again(), { className: "main" })));
     if (r.graded = !0, S.streak = r.clean && !r.stopped ? S.streak + 1 : 0, S.free) {
       r.stopped = !1;
       let w = r.words[Math.max(0, r.reached - 1)];
@@ -1285,8 +1288,11 @@ var where = (w) => names[w.s - 1][0] + " " + w.a, dock = (...k) => {
   mode(!1), $("dock").replaceChildren(...k);
 }, live = (...k) => {
   mode(!0), $("dock").replaceChildren(...k);
+}, wave = () => {
+  let w = el("div", { id: "wv" }, ...[0, 1, 2, 3, 4].map(() => el("i")));
+  return w.setAttribute("aria-label", "Listening"), w;
 }, slim = (heard2, ...btns) => {
-  mode(!0), document.body.classList.add("slim"), $("dock").replaceChildren(heard2, ...btns);
+  mode(!0), document.body.classList.add("slim"), $("dock").replaceChildren(...heard2 ? [heard2] : [], wave(), ...btns);
 }, level = (v) => $("dock").style.setProperty("--lv", v.toFixed(2));
 function mode(on) {
   noNear();
@@ -1473,7 +1479,7 @@ function testPause() {
   let ok = spotOk(r);
   live(
     el("div", { className: "verdict " + (ok ? "yes" : "no") }, el("b", { textContent: ok ? "Right" : "Missed it" }), el("small", { textContent: ok ? "Ready for the next one." : "Look at the answer. This one comes back at the end." })),
-    bi(ib("x", "Stop", endTest), listenTo(ayahUrls), ib("left", "Next", nextSpot, { className: "main", id: "nextspot" }), heard(r))
+    bi(ib("x", "Stop", endTest), listenTo(ayahUrls), ib("right", "Next", nextSpot, { className: "main", id: "nextspot" }), heard(r))
   );
 }
 function noteSpot() {
@@ -1582,7 +1588,7 @@ function report(r, g) {
     let i = r.idx(e.location);
     return (i === void 0 ? "outside" : e.location.ayah + ":" + e.location.word + " " + r.words[i].text) + " " + e.errorClass.replace("_", " ") + " (" + e.state + (e.confidence ? " " + Math.round(e.confidence * 100) + "%" : "") + ")";
   });
-  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 52.";
+  return "Report: heard " + g.sec.toFixed(0) + "s, loudest " + Math.round(20 * Math.log10(g.peak + 1e-6)) + " dB, words show " + avg(g.late) + " ms late, thinking " + avg(g.think) + " ms, " + (g.lag / 1e3).toFixed(1) + "s behind at most, restarts " + (g.fresh || 0) + ". Suspected: " + (marks.join("; ") || "nothing") + mine(r) + ". Version 53.";
 }
 var heard = (r) => ib("list", "Mistakes", () => mistakes(r), { id: "mistakes" });
 function mistakes(r) {
@@ -1637,7 +1643,7 @@ function stopAudio(keep) {
 }
 var clock = {};
 function times(who = P.reciter) {
-  return clock[who] ??= fetch("data/times/" + who + ".json?v=52").then((r) => {
+  return clock[who] ??= fetch("data/times/" + who + ".json?v=53").then((r) => {
     if (!r.ok) throw new Error(r.status);
     return r.json();
   }).then(([gap, len]) => {
@@ -2174,7 +2180,7 @@ function slip(r, i) {
     }, { className: "cl", id: "spx" })),
     ...said || mine2 ? [el("div", { className: "rw2" }, el("div", {}, el("small", { textContent: "You said" }), line(said || [w.text], alone)), mine2 || "")] : [],
     el("div", { className: "rw2" }, el("div", {}, el("small", { textContent: "Correct" }), line([red(w.text, "gw")])), his),
-    el("div", { className: "two" }, ib("left", "Next", () => go(1), { className: "ar2", id: "spnext", disabled: k < 0 || k >= all.length - 1 }), el("button", { id: "spok", textContent: "I said it right", onclick: () => answer(!0) }), el("button", { className: "m", id: "spno", textContent: "My mistake", onclick: () => answer(!1) }), ib("right", "Back", () => go(-1), { className: "ar2", id: "spback", disabled: k <= 0 }))
+    el("div", { className: "two" }, ib("left", "Back", () => go(-1), { className: "ar2", id: "spback", disabled: k <= 0 }), el("button", { id: "spok", textContent: "I said it right", onclick: () => answer(!0) }), el("button", { className: "m", id: "spno", textContent: "My mistake", onclick: () => answer(!1) }), ib("right", "Next", () => go(1), { className: "ar2", id: "spnext", disabled: k < 0 || k >= all.length - 1 }))
   ), SP = { r, i }, times(), fetchAhead(url(w.s, w.a)), $("slip").hidden = !1, document.body.classList.add("slipping"), document.querySelectorAll("#mushaf .asked").forEach((x) => x.classList.remove("asked"));
   let sp = spans[i + r.base];
   sp?.classList.add("asked"), showPage(sp?.closest(".pg")), document.documentElement.style.setProperty("--sp", $("slip").offsetHeight + "px"), requestAnimationFrame(() => {
@@ -2203,16 +2209,20 @@ function revision() {
     let done = doneWith(k), l = left(k), d = r.day[k];
     return card(done ? "" : l.length || d.list.length, TITLE[k], done ? sayList(d.list) : d.state === "fix" ? sayList(l) + " to fix" : l.length ? l.length < d.list.length ? sayList(l) + (l.length > 1 ? " are left" : " is left") : sayList(l) : "Check how they went", done ? "done" : k === first ? "now" : "", open1(k));
   }, fresh = r.page ? [r.paused ? card("\u2013", "New", "Paused", "", open1("new")) : card(1, "New", "Page " + r.page + halfName() + (r.ready && r.ready !== day() ? ". Did your teacher pass it?" : r.day.newDone ? r.ready ? ", ready for class" : ", not ready yet" : ""), r.day.newDone ? "done" : first === "new" ? "now" : "", open1("new"))] : [], go = daysAround(r);
-  menuPage("Revision", first ? "Today" : "All done for today", el("p", { className: "sub", textContent: plural(all, "page") + "." + (go ? " About " + plural(go, "day") + " to go through all your old pages." : "") }), ...fresh, ...["recent", "old"].filter((k) => listOf(k).length).map(row), el("button", { className: "big", id: "revgo", textContent: first ? PILES.some((k) => listOf(k).length && doneWith(k)) || left(first === "new" ? "recent" : first).length < (r.day[first]?.list.length ?? 0) ? "Carry on" : "Start" : "See tomorrow", onclick: open1() }), planRow());
+  menuPage("Revision", "Revision", ...planRow(open1(), all, go), lab2(first ? "Today" : "All done for today"), ...fresh, ...["recent", "old"].filter((k) => listOf(k).length).map(row));
 }
 var oldPlan = null;
-function planRow() {
-  let row = el("div", { className: "sv" }, el("button", { className: "nm", onclick: () => setup(1) }, el("span", { textContent: "Change my plan" }), el("small", { textContent: "Swipe left to delete it" })), el("button", { className: "del", ariaLabel: "Delete my plan" }));
+function planRow(enter, n, days) {
+  let r = rev(), after = structuredClone(r);
+  after.day.old.state === "go" && check(after, "old");
+  let [first, then] = tomorrow(after), next = [...first, ...then], line = (c, t) => el("small", { className: c, textContent: t }), pen = el("button", { className: "pen", id: "planedit", ariaLabel: "Change my plan", onclick: () => setup(1) });
+  pen.innerHTML = svg("pen");
+  let row = el("div", { className: "sv" }, el("button", { className: "nm", id: "plan", onclick: enter }, el("span", { textContent: "My plan \u203A" }), line("", plural(n, "page") + " today" + (days ? "  \xB7  all old pages in " + plural(days, "day") : "")), ...next.length ? [line("tm", "Tomorrow: " + sayList(next))] : []), pen, el("button", { className: "del", ariaLabel: "Delete my plan" }));
   swipeDel(row, () => {
-    putBack(), oldPlan = db.rev, delete db.rev, save(), revision();
+    RV && leaveRev(), putBack(), oldPlan = db.rev, delete db.rev, save(), revision();
   });
   let g = grp(row);
-  return g.classList.add("plan"), g;
+  return g.classList.add("plan"), [g, el("p", { className: "tip", textContent: "Swipe left to delete it." })];
 }
 var undoPlan = () => grp(el("div", { className: "sv" }, el("span", { className: "nm", textContent: "Plan deleted" }), el("button", { className: "undo", textContent: "Undo", onclick: () => {
   db.rev = oldPlan, oldPlan = null, save(), revision();
@@ -2286,8 +2296,8 @@ function paintRow() {
 }
 function revBar() {
   paintRow(), NAV.next.disabled = !1, NAV.prev.disabled = RV.i <= 0;
-  let to = RV.over ? null : stageAfter(), done = ib(to ? "stage" : "ok", to ? TITLE[to] : "Done", revDone, { id: "rdone", className: "main" }), say = ib("mic", "Recite", revStart, { id: "recite" }), mushaf = ib("book", "Mushaf", leaveRev, { id: "back1" });
-  return RV.pile !== "new" ? bi(NAV.next, done, mushaf, NAV.prev, say) : bi(NAV.next, listenBtn(), done, ib("parts", "Parts", partsPick, { id: "rparts" }), mushaf, NAV.prev, say);
+  let to = RV.over ? null : stageAfter(), done = ib(to ? "right" : "ok", to ? TITLE[to] : "Done", revDone, { id: "rdone", className: "main" }), say = ib("mic", "Recite", revStart, { id: "recite" }), mushaf = ib("book", "Mushaf", leaveRev, { id: "back1" });
+  return RV.pile !== "new" ? bi(mushaf, say, done) : bi(mushaf, listenBtn(), say, ib("parts", "Parts", partsPick, { id: "rparts" }), done);
 }
 var stageAfter = () => PILES.find((k) => k !== RV.pile && !doneWith(k));
 function revDone() {
@@ -2509,7 +2519,7 @@ async function newest() {
     asked = Date.now();
     try {
       let { v } = await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json();
-      if (!v || +v <= 52) return;
+      if (!v || +v <= 53) return;
       let free = () => resting() && !playing && !picked && $("golist").hidden && $("veil").hidden && $("tour").hidden && !dropFor;
       if (!free() || sessionStorage.getItem("went") === v) return;
       sessionStorage.setItem("went", v), await fetch(location.pathname, { cache: "reload" }), free() && location.reload();
@@ -2532,7 +2542,7 @@ async function boot() {
   let m = $("mushaf"), g = null;
   m.addEventListener("touchstart", (e) => {
     let t = e.touches[0];
-    g = null, !(RV || e.touches.length !== 1 || t.clientX < 16 || t.clientX > innerWidth - 16 || busy() || scrolly() || m.querySelectorAll(":scope > .pg:not(.under)").length !== 1) && (g = { x: t.clientX, y: t.clientY, last: [], dx: 0, go: !1 });
+    g = null, !(RV && (playing || RV.over || !$("pop").hidden) || e.touches.length !== 1 || t.clientX < 16 || t.clientX > innerWidth - 16 || busy() || scrolly() || m.querySelectorAll(":scope > .pg:not(.under)").length !== 1) && (g = { x: t.clientX, y: t.clientY, last: [], dx: 0, go: !1 });
   }, { passive: !0 }), m.addEventListener("touchmove", (e) => {
     if (!g) return;
     let t = e.touches[0], mx = t.clientX - g.x, my = t.clientY - g.y;
@@ -2549,7 +2559,10 @@ async function boot() {
     for (g.last.push([e.timeStamp, x]); g.last.length > 2 && e.timeStamp - g.last[0][0] > 90; ) g.last.shift();
     if (dir !== g.dir) {
       g.side?.remove(), g.dir = dir;
-      let n = onScreen() + dir, pg = n === P.page ? inUse().cloneNode(!0) : sidePage(n);
+      let n = RV ? listOf(RV.pile)[RV.i + dir] : onScreen() + dir, pg = RV ? n && (() => {
+        let x2 = pageEl(n, pageWord[n - 1], pageWord[n] ?? flat.length, !1);
+        return RV.pile !== "new" && x2.querySelectorAll(".w").forEach((w) => w.classList.add("hid")), x2;
+      })() : n === P.page ? inUse().cloneNode(!0) : sidePage(n);
       pg?.classList.remove("under"), g.side = pg ? el("div", { className: "ghost" }, pg) : null, g.side && (g.side.style.top = scrollY + "px", g.side.style.left = -dir * innerWidth + "px", m.append(g.side));
     }
     g.dx = g.side ? x : x * 0.25, m.style.transform = "translateX(" + g.dx + "px)";
@@ -2559,6 +2572,15 @@ async function boot() {
     if (g = null, !d || !d.go) return;
     document.body.classList.remove("drag"), m.style.transform = "";
     let [a, z] = [d.last[0], d.last.at(-1)], v = a && z[0] > a[0] ? (z[1] - a[1]) / (z[0] - a[0]) : 0, flick = v * d.dir > 0.18 && Math.abs(d.dx) > 12, far = Math.abs(d.dx) > innerWidth * 0.3 && v * d.dir > -0.15;
+    if (may && RV && (flick || Math.abs(d.dx) > innerWidth * (d.side ? 0.3 : 0.12))) {
+      d.side?.remove();
+      let was = P.page, old = inUse().cloneNode(!0), up = scrollY;
+      if (revStep(d.dir), P.page === was) return d.side ? void 0 : glide2(m, d.dx, () => {
+      });
+      scrollTo(0, 0);
+      let o = el("div", { className: "ghost" }, old);
+      return o.style.top = -up + "px", o.style.left = d.dir * innerWidth + "px", m.append(o), glide2(m, d.dx - d.dir * innerWidth, () => o.remove(), Math.abs(v));
+    }
     if (may && d.side && (flick || far))
       return d.side.remove(), clean(!0), turn(d.dir, d.dx, Math.abs(v));
     glide2(m, d.dx, () => d.side?.remove());
@@ -2566,7 +2588,7 @@ async function boot() {
   m.addEventListener("touchend", () => letGo(!0), { passive: !0 }), m.addEventListener("touchcancel", () => letGo(!1), { passive: !0 }), document.addEventListener("keydown", (e) => {
     /^(INPUT|SELECT)$/.test(e.target.tagName) || e.altKey || e.metaKey || e.ctrlKey || !$("veil").hidden || !$("golist").hidden || dropFor || busy() || (e.key === "ArrowLeft" && turn(1), e.key === "ArrowRight" && turn(-1));
   });
-  for (let [id2, icon, label, fn] of [["tHide", "hide", "Hide", flipHide], ["bMenu", "menu", "Menu", () => goCard()]])
+  for (let [id2, icon, label, fn] of [["tHide", "hide", "Hide", flipHide], ["bMenu", "menu", "Menu", () => goCard()], ["bPlan", "cal", "Plan", revision]])
     face($(id2), icon, label), $(id2).onclick = fn;
   if (document.addEventListener("visibilitychange", () => {
     document.hidden || newest();

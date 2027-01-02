@@ -50,7 +50,7 @@ function goCard(by = "Surah") {
 /** The Menu: a full page with tabs at the bottom. Without a tab name it is a page of its own. */
 function sheetPage(tab, ...k) {
   shutDrop(); const box = $("golist"), tabs = [["List", "list", () => goCard()], ["Revision", "cal", revision], ["Test me", "test", testCard], ["Saved", "saved", savedPage], ["Settings", "gear", settings]];
-  box.replaceChildren(...k, ...(tab ? [el("div", { className: "tb" }, ...tabs.map(([t, icon, fn]) => { const b = ib(icon, t, fn, { className: t === tab ? "on" : "" }); if (t === tab) b.setAttribute("aria-current", "page"); return b; }))] : [])); box.className = tab ? "tabbed" : ""; box.hidden = false;
+  box.replaceChildren(...k, ...(tab ? [el("div", { className: "tb" }, ...tabs.map(([t, icon, fn]) => { const b = ib(icon, t, () => { if (RV && t !== "Revision") leaveRev(); fn(); }, { className: t === tab ? "on" : "" }); if (t === tab) b.setAttribute("aria-current", "page"); return b; }))] : [])); box.className = tab ? "tabbed" : ""; box.hidden = false;
 }
 /** A titled page inside the Menu. */
 const menuPage = (tab, title, ...k) => sheetPage(tab, el("div", { className: "pgx" }, el("div", { className: "pt" }, el("h3", { textContent: title }), el("button", { className: "x", ariaLabel: "Close", textContent: "✕", onclick: shutList })), ...k));
@@ -177,7 +177,7 @@ function listenBtn() {
   const b = ib("hear", "Listen", () => { if (held) { held = false; return; } listen(); }, { id: "listen" }); let t, held = false;
   b.onpointerdown = () => { held = false; if (!playing) t = setTimeout(() => { held = true; reciterMenu(b); }, 450); }; b.onpointerup = b.onpointerleave = b.onpointercancel = () => clearTimeout(t); b.oncontextmenu = (e) => e.preventDefault(); return b;
 }
-const restBar = () => [bi(listenBtn(), ib("mic", "Start", begin, { id: "start", className: "main" }), ib("cal", "Revision", () => rev()?.set ? enterRev() : revision(), { id: "revision" }))];
+const restBar = () => [bi(listenBtn(), ib("mic", "Start", begin, { id: "start", className: "main" }), ib("cal", "Revision", () => rev()?.set ? enterRev() : revision(), { id: "revision" }), ib("test", "Test me", testCard, { id: "testme" }))];
 /** Resting: the text is showing, nothing is running. */
 function home() { PK = null; shutPick(); shutSlip(); if (RV) { shutPop(); P.hide = RV.cover ?? (RV.pile === "new" || RV.look ? "0" : "1"); }
   const r = pagePart(P.page); open("mic", r || pageRange(P.page), !r); paintBar(); status("");
@@ -408,7 +408,7 @@ function newRound() {
       me.dbg.sec += ms / 1000; feed(me, r, d, rate, ms);
     };
     const early = me.early || []; me.early = null; if (S.mic.onAudio) for (const [d, rate] of early) S.mic.onAudio(d, rate);
-    me.lastWord = me.loudAt = me.t0 = Date.now(); const say = el("p", { textContent: "Go ahead, I'm listening." }), pickMic = el("button", { textContent: "Pick another mic", hidden: true, onclick: micCard });
+    me.lastWord = me.loudAt = me.t0 = Date.now(); const say = el("p", { hidden: true }), pickMic = el("button", { textContent: "Pick another mic", hidden: true, onclick: micCard });
     S.mic.onLevel = TEST && window.__mute ? null : (v) => { const db = Math.max(0, Math.min(1, (20 * Math.log10(v + 1e-6) + 65) / 50)); level(db); me.dbg.peak = Math.max(me.dbg.peak, v); 
       me.floor = Math.min(v, (me.floor ?? v) * 1.003 + 1e-6); if (v > Math.max(0.003, me.floor * 3)) { me.loudAt = Date.now(); me.talk = (me.talk || 0) + 1; } }; // louder than the room means a voice
     me.talk = 0; me.floor = undefined;
@@ -417,8 +417,8 @@ function newRound() {
       if (me.free && r.cur < 12 && r.away !== null && r.where && (me.again0 || 0) < 2) { me.lostAt ??= now; if (now - me.lostAt > 1500) { me.lostAt = null; me.again0 = (me.again0 || 0) + 1; r.finish(); S.rounds.pop(); const w = r.strays.get(r.away) || r.where; return goTo(me, { ...w, word: w.word }, me.ring.slice()); } } else me.lostAt = null; // the wrong copy of a similar ayah: in the first words it may still look again
       if (!r.atEnd && me.talk > 100 && now - me.lastWord > 4000) unstick(me, r, part); // over 2 seconds of voice and no word
       me.dbg.lag = Math.max(me.dbg.lag, me.wait);
-      const quiet = now - me.loudAt > 4000, t = me.dbg.peak < 0.003 && quiet ? "I can't hear you." : me.wait > 2500 ? "I'm " + Math.round(me.wait / 1000) + " seconds behind. Slow down a little." : r.away !== null ? (r.where ? "You're reading " + names[r.where.surah - 1][0] + " " + r.where.ayah + ". " : "That doesn't match. ") + "Go back to the red word." : quiet ? covers() && !me.test ? "Waiting for you. Stuck? Tap Hint." : "Waiting for you." : r.cur < 0 && now - me.t0 > 6000 ? "I hear you. Start from the first word." : now - me.lastWord > 8000 ? "I hear you, but I lost your place. Go back a few words." : "";
-      const first = now - me.t0 < 2600 && !t ? (looping() && S.rounds.length > 1 ? "Round " + S.rounds.length + ". Go ahead." : "Go ahead, I'm listening.") : ""; if (t || first) { if (say.textContent !== (t || first)) say.textContent = t || first; } say.classList.toggle("calm", !t && !first); pickMic.hidden = !(me.dbg.peak < 0.003 && quiet);
+      const quiet = now - me.loudAt > 4000, t = me.dbg.peak < 0.003 && quiet ? "I can't hear you." : me.wait > 2500 ? "I'm " + Math.round(me.wait / 1000) + " seconds behind. Slow down a little." : r.away !== null ? (r.where ? "You're reading " + names[r.where.surah - 1][0] + " " + r.where.ayah + ". " : "That doesn't match. ") + "Go back to the red word." : quiet ? covers() && !me.test ? "Stuck? Tap Hint." : "Waiting for you." : r.cur < 0 && now - me.t0 > 6000 ? "I hear you. Start from the first word." : now - me.lastWord > 8000 ? "I hear you, but I lost your place. Go back a few words." : "";
+      const first = now - me.t0 < 2600 && !t && looping() && S.rounds.length > 1 ? "Round " + S.rounds.length : ""; if (t || first) { if (say.textContent !== (t || first)) say.textContent = t || first; } say.hidden = !t && !first; pickMic.hidden = !(me.dbg.peak < 0.003 && quiet);
     }, 200);
     me.heard = el("div", { className: "heard" }, say, pickMic);
   }
@@ -426,7 +426,7 @@ function newRound() {
 }
 /* ---------- find my place: recite from anywhere, it jumps to the page and carries on ---------- */
 function finding() {
-  const me = S, say = el("p", { textContent: "Go ahead, I'm listening." }), t0 = Date.now(); let ring = [], ms = 0, found = false;
+  const me = S, say = el("p", { hidden: true }), t0 = Date.now(); let ring = [], ms = 0, found = false;
   $("rounds").replaceChildren(); status("Recite from anywhere");
   me.free = true; me.wait = 0; me.dbg = { sec: 0, peak: 0, lag: 0, ev: {}, think: [], late: [] };
   const ses = me.session = me.engine.startFreeRecitation(), open1 = P.page, num = (r) => wordAt(r.surah, r.ayah) + r.word - 1, long = (o) => num(o.span.end) - num(o.span.start) + 1;
@@ -440,8 +440,8 @@ function finding() {
   const take = (d, rate) => { if (S !== me || found || me.hold) return; const m = d.length / rate * 1000; ring.push([d, rate, m]); ms += m; while (ms > 20000) ms -= ring.shift()[2]; ses.pushAudio(d, rate).catch(() => {}); };
   me.mic.onAudio = TEST && window.__mute ? null : take; const early = me.early || []; me.early = null; for (const [d, rate] of early) take(d, rate);
   me.mic.onLevel = (v) => { level(Math.max(0, Math.min(1, (20 * Math.log10(v + 1e-6) + 65) / 50))); };
-  me.timer = setInterval(() => { if (Date.now() - t0 > 12000) { say.textContent = "Keep reciting, I'm finding the page."; say.classList.remove("calm"); } }, 1000);
-  slim(el("div", { className: "heard" }, say), bigStop(home)); setTimeout(() => say.classList.add("calm"), 2600);
+  me.timer = setInterval(() => { if (Date.now() - t0 > 12000) { say.textContent = "Keep going, I'm finding the page."; say.hidden = false; } }, 1000);
+  slim(el("div", { className: "heard" }, say), bigStop(home));
 }
 /** The sound from just before they began to speak. */
 function fromVoice(l) {
@@ -493,7 +493,7 @@ async function finish() {
   r.settle(); // stopped early? only the part that was recited gets graded
   if (S.test) return testReview(r);
   if (S.part) return partReview(r);
-  if (r.cur < 0) { S.rounds.pop(); chips(); closeMic(); status("Nothing heard yet"); return dock(el("p", {}, "I didn't hear any words from this range."), bi(ib("x", "Close", home), ...(S.step ? [ib("hear", "Listen", () => again(stepListen))] : []), ib("again", "Try again", () => again(), { className: "main" }))); }
+  if (r.cur < 0) { S.rounds.pop(); chips(); closeMic(); status(""); return dock(el("div", { className: "pp" }, el("div", { className: "who" }, el("b", { textContent: "I didn't catch that" }), el("small", { textContent: P.focus && !RV ? "Focus is on " + P.focus.name : "Try again, a little louder" })), ib("x", "Close", home), ...(S.step ? [ib("hear", "Listen", () => again(stepListen))] : []), ib("mic", "Try again", () => again(), { className: "main" }))); }
   r.graded = true; S.streak = r.clean && !r.stopped ? S.streak + 1 : 0;
   if (S.free) { r.stopped = false; const w = r.words[Math.max(0, r.reached - 1)]; P.page = pageOf(w.s, w.a); save(); } // no fixed end here: wherever they stop is the end
   if (S.step) return stepReview(r);
@@ -548,7 +548,8 @@ function verdict(r, note, streak = 0) {
 }
 const where = (w) => names[w.s - 1][0] + " " + w.a, dock = (...k) => { mode(false); $("dock").replaceChildren(...k); }, live = (...k) => { mode(true); $("dock").replaceChildren(...k); };
 /** Reciting: only a small Stop in the corner, with a ring that moves with the voice. Words show beside it only when there is something to say. */
-const slim = (heard, ...btns) => { mode(true); document.body.classList.add("slim"); $("dock").replaceChildren(heard, ...btns); };
+const wave = () => { const w = el("div", { id: "wv" }, ...[0, 1, 2, 3, 4].map(() => el("i"))); w.setAttribute("aria-label", "Listening"); return w; }; // moves with the voice
+const slim = (heard, ...btns) => { mode(true); document.body.classList.add("slim"); $("dock").replaceChildren(...(heard ? [heard] : []), wave(), ...btns); };
 const level = (v) => $("dock").style.setProperty("--lv", v.toFixed(2));
 /** Reciting: the top bar goes away. Hold the text still when it comes or goes. */
 function mode(on) {
@@ -647,7 +648,7 @@ function testReview(r) {
 function testPause() {
   if (S.test.over) return testDone(); clearInterval(S.timer); stopAudio(); closeMic(); const r = S.round; keepRec(r); const ok = spotOk(r);
   live(el("div", { className: "verdict " + (ok ? "yes" : "no") }, el("b", { textContent: ok ? "Right" : "Missed it" }), el("small", { textContent: ok ? "Ready for the next one." : "Look at the answer. This one comes back at the end." })),
-    bi(ib("x", "Stop", endTest), listenTo(ayahUrls), ib("left", "Next", nextSpot, { className: "main", id: "nextspot" }), heard(r)));
+    bi(ib("x", "Stop", endTest), listenTo(ayahUrls), ib("right", "Next", nextSpot, { className: "main", id: "nextspot" }), heard(r)));
 }
 /** Write down how this spot went. The first try is the one that counts for the score. */
 function noteSpot() { const t = S.test, q = t.qs[t.i], r = S.round; if (!q || !r?.graded) return true; const ok = spotOk(r); q.first ??= ok; return ok; }
@@ -988,7 +989,7 @@ function slip(r, i) {
   $("slip").replaceChildren(el("div", { className: "hd" }, el("span", {}, el("b", { textContent: title }), el("small", { textContent: names[w.s - 1][0] + " " + w.a + (k >= 0 && all.length > 1 ? " · " + (k + 1) + " of " + all.length : "") })), ib("x", "Close", () => { stopAudio(); shutSlip(); }, { className: "cl", id: "spx" })),
     ...(said || mine ? [el("div", { className: "rw2" }, el("div", {}, el("small", { textContent: "You said" }), line(said || [w.text], alone)), mine || "")] : []),
     el("div", { className: "rw2" }, el("div", {}, el("small", { textContent: "Correct" }), line([red(w.text, "gw")])), his),
-    el("div", { className: "two" }, ib("left", "Next", () => go(1), { className: "ar2", id: "spnext", disabled: k < 0 || k >= all.length - 1 }), el("button", { id: "spok", textContent: "I said it right", onclick: () => answer(true) }), el("button", { className: "m", id: "spno", textContent: "My mistake", onclick: () => answer(false) }), ib("right", "Back", () => go(-1), { className: "ar2", id: "spback", disabled: k <= 0 })));
+    el("div", { className: "two" }, ib("left", "Back", () => go(-1), { className: "ar2", id: "spback", disabled: k <= 0 }), el("button", { id: "spok", textContent: "I said it right", onclick: () => answer(true) }), el("button", { className: "m", id: "spno", textContent: "My mistake", onclick: () => answer(false) }), ib("right", "Next", () => go(1), { className: "ar2", id: "spnext", disabled: k < 0 || k >= all.length - 1 })));
   SP = { r, i }; times(); fetchAhead(url(w.s, w.a)); $("slip").hidden = false; document.body.classList.add("slipping"); document.querySelectorAll("#mushaf .asked").forEach((x) => x.classList.remove("asked")); const sp = spans[i + r.base]; sp?.classList.add("asked"); showPage(sp?.closest(".pg"));
   document.documentElement.style.setProperty("--sp", $("slip").offsetHeight + "px"); requestAnimationFrame(() => { if (!SP || !sp) return; const b = sp.getBoundingClientRect(), lo = $("slip").getBoundingClientRect().top, hi = $("bar").getBoundingClientRect().bottom; if (b.bottom > lo - 14 || b.top < hi + 8) scrollBy({ top: b.top - (hi + (lo - hi) * .45), behavior: calm.matches ? "instant" : "smooth" }); });
 }
@@ -1008,13 +1009,14 @@ function revision() {
   startDay(r, day()); save(); const left = (k) => r.day[k].list.filter((p) => r.day[k].state === "go" ? !r.day[k].seen[p] : r.day[k].marks[p] && !r.day[k].fixed[p]), first = PILES.find((k) => !doneWith(k)), all = PILES.reduce((n, k) => n + listOf(k).length, 0), open1 = (k) => () => { shutList(); enterRev(k); };
   const row = (k) => { const done = doneWith(k), l = left(k), d = r.day[k]; return card(done ? "" : l.length || d.list.length, TITLE[k], done ? sayList(d.list) : d.state === "fix" ? sayList(l) + " to fix" : !l.length ? "Check how they went" : l.length < d.list.length ? sayList(l) + (l.length > 1 ? " are left" : " is left") : sayList(l), done ? "done" : k === first ? "now" : "", open1(k)); };
   const fresh = !r.page ? [] : [r.paused ? card("–", "New", "Paused", "", open1("new")) : card(1, "New", "Page " + r.page + halfName() + (r.ready && r.ready !== day() ? ". Did your teacher pass it?" : r.day.newDone ? r.ready ? ", ready for class" : ", not ready yet" : ""), r.day.newDone ? "done" : first === "new" ? "now" : "", open1("new"))], go = daysAround(r);
-  menuPage("Revision", first ? "Today" : "All done for today", el("p", { className: "sub", textContent: plural(all, "page") + "." + (go ? " About " + plural(go, "day") + " to go through all your old pages." : "") }), ...fresh, ...["recent", "old"].filter((k) => listOf(k).length).map(row), el("button", { className: "big", id: "revgo", textContent: !first ? "See tomorrow" : PILES.some((k) => listOf(k).length && doneWith(k)) || left(first === "new" ? "recent" : first).length < (r.day[first]?.list.length ?? 0) ? "Carry on" : "Start", onclick: open1() }), planRow());
+  menuPage("Revision", "Revision", ...planRow(open1(), all, go), lab2(first ? "Today" : "All done for today"), ...fresh, ...["recent", "old"].filter((k) => listOf(k).length).map(row));
 }
-/** Tap to change the plan, swipe to delete it. */
+/** Tap to open the day, the pencil changes the plan, a swipe deletes it. */
 let oldPlan = null;
-function planRow() {
-  const row = el("div", { className: "sv" }, el("button", { className: "nm", onclick: () => setup(1) }, el("span", { textContent: "Change my plan" }), el("small", { textContent: "Swipe left to delete it" })), el("button", { className: "del", ariaLabel: "Delete my plan" }));
-  swipeDel(row, () => { putBack(); oldPlan = db.rev; delete db.rev; save(); revision(); }); const g = grp(row); g.classList.add("plan"); return g;
+function planRow(enter, n, days) {
+  const r = rev(), after = structuredClone(r); if (after.day.old.state === "go") check(after, "old"); const [first, then] = tomorrow(after), next = [...first, ...then], line = (c, t) => el("small", { className: c, textContent: t }), pen = el("button", { className: "pen", id: "planedit", ariaLabel: "Change my plan", onclick: () => setup(1) }); pen.innerHTML = svg("pen");
+  const row = el("div", { className: "sv" }, el("button", { className: "nm", id: "plan", onclick: enter }, el("span", { textContent: "My plan ›" }), line("", plural(n, "page") + " today" + (days ? "  ·  all old pages in " + plural(days, "day") : "")), ...(next.length ? [line("tm", "Tomorrow: " + sayList(next))] : [])), pen, el("button", { className: "del", ariaLabel: "Delete my plan" }));
+  swipeDel(row, () => { if (RV) leaveRev(); putBack(); oldPlan = db.rev; delete db.rev; save(); revision(); }); const g = grp(row); g.classList.add("plan"); return [g, el("p", { className: "tip", textContent: "Swipe left to delete it." })];
 }
 const undoPlan = () => grp(el("div", { className: "sv" }, el("span", { className: "nm", textContent: "Plan deleted" }), el("button", { className: "undo", textContent: "Undo", onclick: () => { db.rev = oldPlan; oldPlan = null; save(); revision(); } })));
 function enterRev(k) {
@@ -1053,10 +1055,10 @@ function paintRow() {
   };
   ROW.replaceChildren(...PILES.filter((k) => k === "new" ? rev().page : listOf(k).length).map(box)); paintBar();
 }
-/** The bottom row: Next, Done and Back. New also has Listen and Parts, to learn the page with. Recite floats above it. */
+/** The bottom row: the arrow to the next pile, Recite, and the way back to the mushaf. New also has Listen and Parts. A swipe turns the pages. */
 function revBar() {
-  paintRow(); NAV.next.disabled = false; NAV.prev.disabled = RV.i <= 0; const to = RV.over ? null : stageAfter(), done = ib(to ? "stage" : "ok", to ? TITLE[to] : "Done", revDone, { id: "rdone", className: "main" }), say = ib("mic", "Recite", revStart, { id: "recite" }), mushaf = ib("book", "Mushaf", leaveRev, { id: "back1" }); if (RV.pile !== "new") return bi(NAV.next, done, mushaf, NAV.prev, say);
-  return bi(NAV.next, listenBtn(), done, ib("parts", "Parts", partsPick, { id: "rparts" }), mushaf, NAV.prev, say);
+  paintRow(); NAV.next.disabled = false; NAV.prev.disabled = RV.i <= 0; const to = RV.over ? null : stageAfter(), done = ib(to ? "right" : "ok", to ? TITLE[to] : "Done", revDone, { id: "rdone", className: "main" }), say = ib("mic", "Recite", revStart, { id: "recite" }), mushaf = ib("book", "Mushaf", leaveRev, { id: "back1" }); if (RV.pile !== "new") return bi(mushaf, say, done);
+  return bi(mushaf, listenBtn(), say, ib("parts", "Parts", partsPick, { id: "rparts" }), done);
 }
 /** The pile that comes after this one, or nothing when this is the last one left. */
 const stageAfter = () => PILES.find((k) => k !== RV.pile && !doneWith(k));
@@ -1149,7 +1151,7 @@ async function boot() {
   // The pages on both sides are drawn ahead of time, so a swipe has nothing left to build. A new swipe can start while the last one is still gliding.
   const m = $("mushaf"); let g = null;
   m.addEventListener("touchstart", (e) => {
-    const t = e.touches[0]; g = null; if (RV || e.touches.length !== 1 || t.clientX < 16 || t.clientX > innerWidth - 16 || busy() || scrolly() || m.querySelectorAll(":scope > .pg:not(.under)").length !== 1) return;
+    const t = e.touches[0]; g = null; if ((RV && (playing || RV.over || !$("pop").hidden)) || e.touches.length !== 1 || t.clientX < 16 || t.clientX > innerWidth - 16 || busy() || scrolly() || m.querySelectorAll(":scope > .pg:not(.under)").length !== 1) return;
     g = { x: t.clientX, y: t.clientY, last: [], dx: 0, go: false };
   }, { passive: true });
   m.addEventListener("touchmove", (e) => {
@@ -1157,18 +1159,19 @@ async function boot() {
     if (!g.go) { if (Math.abs(my) > 8 && Math.abs(my) > Math.abs(mx) * 1.3) { g = null; return; } if (Math.abs(mx) < 4) return; g.go = true; m.getAnimations().forEach((a) => a.cancel()); m.querySelectorAll(".ghost").forEach((x) => x.remove()); // the last page is still gliding in? it lands at once
       document.body.classList.add("drag"); }
     const x = t.clientX - g.x, dir = x > 0 ? 1 : -1; g.last.push([e.timeStamp, x]); while (g.last.length > 2 && e.timeStamp - g.last[0][0] > 90) g.last.shift();
-    if (dir !== g.dir) { g.side?.remove(); g.dir = dir; const n = onScreen() + dir, pg = n === P.page ? inUse().cloneNode(true) : sidePage(n); pg?.classList.remove("under"); g.side = pg ? el("div", { className: "ghost" }, pg) : null; if (g.side) { g.side.style.top = scrollY + "px"; g.side.style.left = -dir * innerWidth + "px"; m.append(g.side); } }
+    if (dir !== g.dir) { g.side?.remove(); g.dir = dir; const n = RV ? listOf(RV.pile)[RV.i + dir] : onScreen() + dir, pg = RV ? n && (() => { const x = pageEl(n, pageWord[n - 1], pageWord[n] ?? flat.length, false); if (RV.pile !== "new") x.querySelectorAll(".w").forEach((w) => w.classList.add("hid")); return x; })() : n === P.page ? inUse().cloneNode(true) : sidePage(n); pg?.classList.remove("under"); g.side = pg ? el("div", { className: "ghost" }, pg) : null; if (g.side) { g.side.style.top = scrollY + "px"; g.side.style.left = -dir * innerWidth + "px"; m.append(g.side); } }
     g.dx = g.side ? x : x * .25; m.style.transform = "translateX(" + g.dx + "px)";
   }, { passive: true });
   const letGo = (may) => {
     const d = g; g = null; if (!d) return; if (!d.go) return; document.body.classList.remove("drag"); m.style.transform = "";
     const [a, z] = [d.last[0], d.last.at(-1)], v = a && z[0] > a[0] ? (z[1] - a[1]) / (z[0] - a[0]) : 0; // how fast the finger was going at the end, in px per ms
     const flick = v * d.dir > .18 && Math.abs(d.dx) > 12, far = Math.abs(d.dx) > innerWidth * .3 && v * d.dir > -.15; // a short quick flick is enough
+    if (may && RV && (flick || Math.abs(d.dx) > innerWidth * (d.side ? .3 : .12))) { d.side?.remove(); const was = P.page, old = inUse().cloneNode(true), up = scrollY; revStep(d.dir); if (P.page === was) return d.side ? undefined : glide(m, d.dx, () => {}); scrollTo(0, 0); const o = el("div", { className: "ghost" }, old); o.style.top = -up + "px"; o.style.left = d.dir * innerWidth + "px"; m.append(o); return glide(m, d.dx - d.dir * innerWidth, () => o.remove(), Math.abs(v)); }
     if (may && d.side && (flick || far)) { d.side.remove(); clean(true); return turn(d.dir, d.dx, Math.abs(v)); } glide(m, d.dx, () => d.side?.remove());
   };
   m.addEventListener("touchend", () => letGo(true), { passive: true }); m.addEventListener("touchcancel", () => letGo(false), { passive: true });
   document.addEventListener("keydown", (e) => { if (/^(INPUT|SELECT)$/.test(e.target.tagName) || e.altKey || e.metaKey || e.ctrlKey || !$("veil").hidden || !$("golist").hidden || dropFor || busy()) return; if (e.key === "ArrowLeft") turn(1); if (e.key === "ArrowRight") turn(-1); });
-  for (const [id, icon, label, fn] of [["tHide", "hide", "Hide", flipHide], ["bMenu", "menu", "Menu", () => goCard()]]) { face($(id), icon, label); $(id).onclick = fn; }
+  for (const [id, icon, label, fn] of [["tHide", "hide", "Hide", flipHide], ["bMenu", "menu", "Menu", () => goCard()], ["bPlan", "cal", "Plan", revision]]) { face($(id), icon, label); $(id).onclick = fn; }
   // On a phone, leaving the page ends the round. On a computer another window may just be on top, so keep listening.
   document.addEventListener("visibilitychange", () => { if (!document.hidden) newest(); }); addEventListener("pageshow", (e) => { if (e.persisted) newest(); }); setTimeout(newest, 1500); if (P.heard === 1 && !TEST) setTimeout(() => lib?.then(() => L?.loadEngine().catch(() => {})), 2500); // they have used Start before: have the listener ready for it
   document.addEventListener("visibilitychange", () => { if (document.hidden && matchMedia("(pointer: coarse)").matches) cutOff(); });
