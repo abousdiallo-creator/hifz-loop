@@ -1,6 +1,15 @@
 // The rules of Revision mode: which pages come today, what happens to them, and what comes tomorrow. No screens here.
-// rev: { page, half, part, known: [{ name, from, to }], learned: [pages], recent, old, last, at, need, stuck, same, ready, paused, day }
+// rev: { page, size, half, part, known: [{ name, from, to }], learned: [pages], recent, old, last, at, need, stuck, same, ready, paused, day }
 const uniq = (a) => [...new Set(a)].sort((x, y) => x - y);
+/** How much one lesson is, in pages: half, 1, 1.5, 2, 3 or 5. Older plans only say half or not. */
+export const sizeOf = (rev) => rev.size ?? (rev.half ? .5 : 1);
+/** Today's lesson from where they are: [{ p, h }], h is 1 for the top half, 2 for the bottom half, 0 for the whole page. */
+function walk(rev) {
+  const all = new Set(knownPages(rev)), size = sizeOf(rev), out = []; let n = size * 2, p = rev.page, h = size % 1 ? rev.part || 1 : 1; const on = () => { h = 1; p++; while (all.has(p)) p++; };
+  while (n > 0 && p && p <= 604) { if (h === 1 && n > 1) { out.push({ p, h: 0 }); n -= 2; on(); } else { out.push({ p, h }); n--; if (h === 1) h = 2; else on(); } }
+  return { out, p: p <= 604 ? p : null, h };
+}
+export const lesson = (rev) => rev.page ? walk(rev).out : [];
 /** Every page they know, in page order. The page being learned is not one of them yet. */
 export const knownPages = (rev) => uniq([...rev.known.flatMap((k) => Array.from({ length: k.to - k.from + 1 }, (_, i) => k.from + i)), ...(rev.learned || [])]).filter((p) => p !== rev.page);
 /** The pages right before the new one. Fewer if they know fewer. Not learning: the last ones they learned. */
@@ -35,10 +44,10 @@ export function remark(rev, which, page, bad) {
 /** More old pages on a day with more time. They join today's pile and one check covers them all. */
 export const canAdd = (rev) => fromBookmark(rev, 1, [...rev.day.old.list, ...rev.need]).length > 0;
 export function addMore(rev) { const p = rev.day.old, more = fromBookmark(rev, rev.old, [...p.list, ...rev.need]); p.list.push(...more); p.fresh = more; p.state = "go"; return more[0]; }
-/** The teacher passed it: the page (or its second half) joins the recent ones and the next page is the new one. */
+/** The teacher passed it: the pages that are finished join the recent ones, and the next lesson starts where this one stopped. */
 export function pass(rev) {
-  rev.ready = null; if (rev.half && rev.part !== 2) { rev.part = 2; rev.day.newDone = false; return; }
-  const was = rev.page; rev.part = 1; const all = new Set([...knownPages(rev), was]); let n = was + 1; while (all.has(n)) n++; rev.learned = uniq([...(rev.learned || []), was]); rev.last = was; rev.page = n <= 604 ? n : null; rev.day.newDone = false; refreshDay(rev);
+  rev.ready = null; rev.day.newDone = false; const { out, p, h } = walk(rev), done = out.filter((x) => x.h !== 1).map((x) => x.p); rev.part = h; if (!done.length) return;
+  rev.learned = uniq([...(rev.learned || []), ...done]); rev.last = done.at(-1); rev.page = p; refreshDay(rev);
 }
 /** -> [pages that come back first, the ones after them] */
 export function tomorrow(rev) { const { list, fresh } = drawOld(rev); return [list.slice(0, list.length - fresh.length), fresh]; }
